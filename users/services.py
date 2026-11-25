@@ -139,7 +139,7 @@ def send_first_access_code(user, message):
 
     site = SiteSettings.load()
     subject = f'Seu código de primeiro acesso à {site.school_name}'
-    body = f'Olá!\n\n{message}\n\nUse o código uma vez para criar sua senha.'
+    body = f'Olá!\n\n{message}\n\nDepois de criar a senha, use seu e-mail e a senha que você escolheu para entrar.'
     return _send_access_message(user, site, 'first_access', subject, body)
 
 

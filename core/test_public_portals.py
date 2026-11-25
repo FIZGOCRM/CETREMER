@@ -92,6 +92,15 @@ class PublicPortalTests(TestCase):
         session=self.client.session;session['member_preview']={'admin_id':self.admin.pk,'student_id':self.student.pk,'log_id':99999};session.save()
         self.assertEqual(self.get('/dashboard/',PRODUCER).status_code,404)
 
+    def test_recovery_links_explain_the_correct_path_on_each_portal(self):
+        producer_login = self.get('/login/', PRODUCER)
+        self.assertContains(producer_login, 'href="/senha/esqueci/"')
+        self.assertNotContains(producer_login, 'href="/primeiro-acesso/"')
+        student_reset = self.get('/senha/esqueci/')
+        self.assertContains(student_reset, 'href="/primeiro-acesso/"')
+        self.assertContains(self.get('/senha/enviado/'), 'href="/primeiro-acesso/"')
+        self.assertNotContains(self.get('/senha/esqueci/', PRODUCER), 'href="/primeiro-acesso/"')
+
     def test_reset_form_only_selects_accounts_for_current_portal(self):
         for host,expected,other in ((STUDENT,self.student,self.admin),(PRODUCER,self.admin,self.student)):
             response=self.get('/senha/esqueci/',host)

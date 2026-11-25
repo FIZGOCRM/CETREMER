@@ -52,7 +52,8 @@ class FirstAccessTests(TestCase):
             'email': user.email, 'code': code,
             'password': 'NewPassword123!', 'password_confirm': 'NewPassword123!',
         }, follow=True)
-        self.assertContains(response, 'Senha criada')
+        self.assertContains(response, 'Senha criada.')
+        self.assertContains(response, 'auth-feedback--success')
         user.refresh_from_db()
         self.assertTrue(user.check_password('NewPassword123!'))
         self.assertFalse(FirstAccessCode.objects.filter(user=user).exists())
@@ -89,6 +90,19 @@ class FirstAccessTests(TestCase):
         self.assertTrue(Enrollment.objects.filter(student=user.student_profile, course=self.course).exists())
         self.assertTrue(FirstAccessCode.objects.filter(user=user).exists())
         self.assertEqual(EmailLog.objects.get(user=user, kind='first_access').status, 'failed')
+
+    def test_first_access_explains_code_format_and_preserves_email_for_retry(self):
+        user, _ = self.create_student_in_panel()
+        self.client.logout()
+        url = reverse('first_access')
+        self.assertContains(self.client.get(url), '10 dígitos')
+        response = self.client.post(url, {
+            'email': user.email, 'code': '012345678',
+            'password': 'NewPassword123!', 'password_confirm': 'NewPassword123!',
+        })
+        self.assertContains(response, 'O código precisa ter 10 dígitos.')
+        self.assertContains(response, f'value="{user.email}"')
+        self.assertFalse(user.has_usable_password())
 
     def test_wrong_expired_and_reused_codes_are_rejected(self):
         user, code = self.create_student_in_panel()

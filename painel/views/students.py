@@ -43,7 +43,7 @@ def deliver_code(request, user, *, replace_existing=True):
 
 def first_access_message(request, user, code):
     destination = user_access_url(request, user, reverse("first_access"))
-    return f"Acesse {destination} com o e-mail {user.email} e o código {code}. Ele vale por 7 dias."
+    return f"Abra {destination} para criar sua senha. Use o e-mail {user.email} e cole o código de 10 dígitos {code}. O código vale por 7 dias."
 
 
 @painel_required

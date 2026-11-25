@@ -1,3 +1,5 @@
+import re
+
 from django.shortcuts import render, redirect
 from django.contrib.auth import authenticate, login, logout
 from django.contrib.auth import views as auth_views
@@ -7,6 +9,7 @@ from django.core.exceptions import ValidationError
 from django.urls import reverse_lazy
 from django.utils.text import slugify
 from django.utils.http import url_has_allowed_host_and_scheme
+from django.views.decorators.cache import never_cache
 from django.db import transaction
 from urllib.parse import urlsplit
 from .first_access import verify_code
@@ -40,7 +43,7 @@ def login_view(request):
         if user is not None:
             login(request, user)
             return redirect(destination(user))
-        error = 'E-mail ou senha incorretos. Confira e tente de novo.'
+        error = 'E-mail ou senha incorretos. Confira os dados ou use a recuperação de senha.'
     return render(request, 'login_admin.html' if producer_access else 'login.html', {'error': error, 'next': next_url})
 
 
@@ -135,10 +138,11 @@ class PasswordResetConfirmView(auth_views.PasswordResetConfirmView):
 
 class PasswordResetCompleteView(auth_views.PasswordResetCompleteView):
     def get(self, request, *args, **kwargs):
-        messages.success(request, 'Senha criada. Entre com seu e-mail e a nova senha.')
+        messages.success(request, 'Senha redefinida. Entre com seu e-mail e a nova senha.')
         return redirect('login')
 
 
+@never_cache
 def first_access_view(request):
     error = None
     if request.method == 'POST':
@@ -148,6 +152,8 @@ def first_access_view(request):
         confirmation = request.POST.get('password_confirm', '')
         if not email or not code or not password or not confirmation:
             error = 'Preencha todos os campos.'
+        elif not re.fullmatch(r'[0-9]{10}', code):
+            error = 'O código precisa ter 10 dígitos.'
         elif password != confirmation:
             error = 'As senhas não coincidem.'
         else:
@@ -155,7 +161,7 @@ def first_access_view(request):
                 user = User.objects.select_for_update().filter(email__iexact=email, role=User.Role.STUDENT, is_active=True).first()
                 credential = FirstAccessCode.objects.select_for_update().filter(user=user).first() if user else None
                 if not user or user.has_usable_password() or not credential or not verify_code(credential, code):
-                    error = 'Código inválido ou expirado. Peça um novo código ao administrador.'
+                    error = 'Código inválido, expirado ou já usado. Confira os 10 dígitos ou peça um novo código à equipe.'
                 else:
                     try:
                         validate_password(password, user=user)
