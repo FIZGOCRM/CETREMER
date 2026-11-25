@@ -124,19 +124,41 @@ def enroll_student_with_plan(*,actor,starts_on,last_day=None,**data):
     return user
 
 
-def send_access_link(user,url):
-    """Record the outcome, but never persist a reset token or first-access code."""
+def send_access_link(user, url):
+    from .models import SiteSettings
+
+    site = SiteSettings.load()
+    kind = 'reset_access' if user.has_usable_password() else 'first_access'
+    subject = f'Seu acesso à {site.school_name}'
+    body = f'Olá! Defina sua senha para acessar {site.school_name}: {url}'
+    return _send_access_message(user, site, kind, subject, body)
+
+
+def send_first_access_code(user, message):
+    from .models import SiteSettings
+
+    site = SiteSettings.load()
+    subject = f'Seu código de primeiro acesso à {site.school_name}'
+    body = f'Olá!\n\n{message}\n\nUse o código uma vez para criar sua senha.'
+    return _send_access_message(user, site, 'first_access', subject, body)
+
+
+def _send_access_message(user, site, kind, subject, body):
+    """Record the delivery outcome without storing access credentials."""
     from uuid import uuid4
-    from .models import SiteSettings,EmailLog
-    site=SiteSettings.load();sent=0;status='not_sent'
-    kind='reset_access' if user.has_usable_password() else 'first_access'
-    subject=f'Seu acesso à {site.school_name}'
+    from .models import EmailLog
+
+    sent = 0
+    status = 'not_sent'
     if site.email_host and user.email and user.is_active:
         try:
-            sent=send_mail(subject,f'Olá! Defina sua senha para acessar {site.school_name}: {url}',None,[user.email],fail_silently=False)
-            status='sent' if sent else 'failed'
-        except Exception:status='failed'
-    EmailLog.objects.create(user=user,kind=kind,reference=str(uuid4()),status=status,subject=subject,body='')
+            sent = send_mail(subject, body, None, [user.email], fail_silently=False)
+            status = 'sent' if sent else 'failed'
+        except Exception:
+            status = 'failed'
+    EmailLog.objects.create(
+        user=user, kind=kind, reference=str(uuid4()), status=status, subject=subject, body='',
+    )
     return sent
 
 @transaction.atomic

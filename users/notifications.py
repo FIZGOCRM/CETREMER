@@ -90,7 +90,7 @@ def email_is_current(log):
 
 def _deliver(log_id, *, preview=False):
     log=EmailLog.objects.select_related('user').get(pk=log_id)
-    if not email_is_current(log):return log
+    if not settings.NOTIFICATION_EMAIL_ENABLED or not email_is_current(log):return log
     if not SiteSettings.load().email_host:
         if preview and settings.DEBUG:
             console = get_connection("django.core.mail.backends.console.EmailBackend")
@@ -130,7 +130,7 @@ def queue_email(user,kind,reference,subject,body,*,send_before=None):
 
 
 def retry_pending_emails():
-    if not SiteSettings.load().email_host:return 0
+    if not settings.NOTIFICATION_EMAIL_ENABLED or not SiteSettings.load().email_host:return 0
     count=0
     for pk in EmailLog.objects.exclude(status='sent').exclude(kind__in=['first_access','reset_access','smtp_test']).values_list('pk',flat=True):
         count+=_deliver(pk).status=='sent'
