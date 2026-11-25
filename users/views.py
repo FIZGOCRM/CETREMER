@@ -43,7 +43,9 @@ def login_view(request):
         if user is not None:
             login(request, user)
             return redirect(destination(user))
-        error = 'E-mail ou senha incorretos. Confira os dados ou use a recuperação de senha.'
+        error = 'E-mail ou senha incorretos. Confira os dados e tente novamente.'
+        if not producer_access:
+            error = 'E-mail ou senha incorretos. Confira os dados ou use a recuperação de senha.'
     return render(request, 'login_admin.html' if producer_access else 'login.html', {'error': error, 'next': next_url})
 
 

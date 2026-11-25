@@ -5,9 +5,9 @@ from django.shortcuts import redirect
 from django.urls import Resolver404, resolve
 
 PRODUCER_ROLES = {'ADMIN', 'CREATOR'}
-SHARED_VIEWS = {'login', 'logout', 'password_reset', 'password_reset_done',
-                'password_reset_confirm', 'password_reset_complete',
-                'verify_certificate', 'material_open', 'course_preview'}
+SHARED_VIEWS = {'login', 'logout', 'verify_certificate', 'material_open', 'course_preview'}
+PASSWORD_RESET_VIEWS = {'password_reset', 'password_reset_done',
+                        'password_reset_confirm', 'password_reset_complete'}
 
 
 def allows_user(portal, user):
@@ -32,6 +32,8 @@ def allows_path(portal, path, *, preview=False):
     administrative = bool(set(match.namespaces) & {'painel', 'admin'}) or path.startswith('/creator/')
     if portal == 'student':
         return not administrative
+    if match.url_name in PASSWORD_RESET_VIEWS:
+        return False
     return administrative or match.url_name in SHARED_VIEWS or preview
 
 
