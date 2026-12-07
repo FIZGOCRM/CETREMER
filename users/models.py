@@ -1,8 +1,6 @@
 from django.db import models
 from django.contrib.auth.models import AbstractUser
-from django.contrib.auth.signals import user_logged_in
 from django.db.models.signals import post_save
-from django.utils import timezone
 from django.dispatch import receiver
 from .validators import only_digits, validate_cpf
 
@@ -19,13 +17,17 @@ class User(AbstractUser):
         default=Role.STUDENT
     )
     avatar = models.ImageField(upload_to='avatars/', null=True, blank=True)
-    pending_email = models.EmailField(blank=True)  # troca de e-mail aguardando confirmação no endereço novo
     bio = models.TextField(blank=True)
 
     def __str__(self):
         return f"{self.username} ({self.get_role_display()})"
 
 class StudentProfile(models.Model):
+    email_new_lessons = models.BooleanField(default=True)
+    email_live_events = models.BooleanField(default=True)
+    last_heartbeat_at = models.DateTimeField(null=True, blank=True)
+    heartbeat_playing = models.BooleanField(default=False)
+    heartbeat_lesson = models.ForeignKey('courses.Lesson', null=True, blank=True, editable=False, on_delete=models.SET_NULL, related_name='+')
     user = models.OneToOneField(User, on_delete=models.CASCADE, related_name='student_profile')
     points = models.PositiveIntegerField(default=0)
     level = models.PositiveIntegerField(default=1)
@@ -33,16 +35,6 @@ class StudentProfile(models.Model):
     full_name = models.CharField(max_length=255, blank=True, null=True, verbose_name="Nome Completo")
     cpf = models.CharField(max_length=11, blank=True, null=True, verbose_name="CPF")
     address = models.TextField(blank=True, null=True, verbose_name="Endereço")
-    display_name = models.CharField(max_length=40, blank=True)
-    whatsapp = models.CharField(max_length=20, blank=True)
-    notify_answers = models.BooleanField(default=True)
-    notify_live = models.BooleanField(default=True)
-    notify_certificate = models.BooleanField(default=True)
-    notify_marketing = models.BooleanField(default=False)
-    dismissed_steps = models.JSONField(default=list, blank=True)
-    staff_notes = models.TextField(blank=True)  # anotações internas da equipe (ficha do aluno, HANDOFF-v2 8.7)
-    first_access_at = models.DateTimeField(null=True, blank=True)
-    access_email_sent_at = models.DateTimeField(null=True, blank=True)
 
     def __str__(self):
         return f"Student: {self.user.username} - Level {self.level}"
@@ -77,13 +69,16 @@ class CreatorProfile(models.Model):
     ai_tutor_enabled = models.BooleanField(default=False, verbose_name="Ativar Tutor de IA?")
     certificate_signature_name = models.CharField(max_length=150, blank=True, null=True, verbose_name="Nome para Assinatura do Certificado")
     certificate_signature_role = models.CharField(max_length=100, blank=True, null=True, verbose_name="Cargo da Assinatura")
-    notify_new_questions = models.BooleanField(default=False, verbose_name="Me avisar por e-mail a cada nova dúvida")
 
     def __str__(self):
         return f"Creator: {self.company_name or self.user.username}"
 
 
 class SiteSettings(models.Model):
+    mentor_display_name = models.CharField(max_length=120, blank=True)
+    mentor_label = models.CharField(max_length=60, blank=True)
+    team_display_name = models.CharField(max_length=120, blank=True)
+    support_email = models.EmailField(blank=True)
     school_name = models.CharField(max_length=80, default='CETREMER')
     logo = models.ImageField(upload_to='site/', blank=True)
     whatsapp = models.CharField(max_length=20, blank=True)
@@ -102,7 +97,6 @@ class SiteSettings(models.Model):
     email_use_tls = models.BooleanField(default=True)
     signer_name = models.CharField(max_length=120, blank=True)
     signer_role = models.CharField(max_length=120, blank=True)
-    signer_registration = models.CharField(max_length=60, blank=True)  # registro profissional do responsável técnico (HANDOFF-v2 8.11)
     signature_image = models.ImageField(upload_to='site/', blank=True)
 
     @classmethod
@@ -116,25 +110,6 @@ class SiteSettings(models.Model):
 
     def __str__(self):
         return self.school_name
-
-
-class Notification(models.Model):
-    KIND = [('answer', 'Resposta'), ('live', 'Aula ao vivo'), ('certificate', 'Certificado'),
-            ('module', 'Módulo liberado'), ('access', 'Acesso')]
-    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='notifications')
-    kind = models.CharField(max_length=20, choices=KIND)
-    title = models.CharField(max_length=120)
-    meta = models.CharField(max_length=160, blank=True)
-    url = models.CharField(max_length=300)
-    created_at = models.DateTimeField(auto_now_add=True)
-    read_at = models.DateTimeField(null=True, blank=True)
-
-    class Meta:
-        ordering = ['-created_at']
-        indexes = [models.Index(fields=['user', 'read_at'])]
-
-    def __str__(self):
-        return f'{self.user_id}: {self.title}'
 
 
 class FirstAccessCode(models.Model):
@@ -160,11 +135,40 @@ def create_user_profile(sender, instance, created, **kwargs):
             # Create a default creator profile for admin to manage items
             CreatorProfile.objects.create(user=instance, company_name="Admin Academy")
 
+class Notification(models.Model):
+    user=models.ForeignKey(User,on_delete=models.CASCADE,related_name='notifications')
+    kind=models.CharField(max_length=40)
+    reference=models.CharField(max_length=180,blank=True)
+    title=models.CharField(max_length=240)
+    body=models.TextField(blank=True)
+    url=models.CharField(max_length=500,blank=True)
+    read_at=models.DateTimeField(null=True,blank=True)
+    created_at=models.DateTimeField(auto_now_add=True)
+    class Meta:
+        ordering=['-created_at','-pk']
+        constraints=[models.UniqueConstraint(fields=['user','kind','reference'],name='notification_user_event_unique')]
 
-@receiver(user_logged_in)
-def remember_first_access(sender, user, **kwargs):
-    """Guarda o primeiro login do aluno (ficha do aluno: "Primeiro acesso")."""
-    profile = getattr(user, 'student_profile', None)
-    if profile is not None and profile.first_access_at is None:
-        profile.first_access_at = timezone.now()
-        profile.save(update_fields=['first_access_at'])
+class EmailLog(models.Model):
+    delivery_token=models.CharField(max_length=32,blank=True,default='')
+    delivery_claimed_at=models.DateTimeField(null=True,blank=True)
+    send_before=models.DateTimeField(null=True,blank=True)
+    user=models.ForeignKey(User,on_delete=models.PROTECT,related_name='email_logs')
+    kind=models.CharField(max_length=40)
+    reference=models.CharField(max_length=180)
+    status=models.CharField(max_length=12,default='not_sent',choices=[('sent','Enviado'),('not_sent','Não enviado'),('failed','Falhou')])
+    subject=models.CharField(max_length=240)
+    body=models.TextField(blank=True)
+    created_at=models.DateTimeField(auto_now_add=True)
+    class Meta:constraints=[models.UniqueConstraint(fields=['kind','reference'],name='email_kind_reference_unique')]
+
+class StudentVisit(models.Model):
+    student=models.ForeignKey(StudentProfile,on_delete=models.PROTECT,related_name='visits')
+    date=models.DateField()
+    first_at=models.DateTimeField(auto_now_add=True)
+    class Meta:constraints=[models.UniqueConstraint(fields=['student','date'],name='student_visit_daily_unique')]
+
+class MemberPreviewLog(models.Model):
+    admin=models.ForeignKey(User,on_delete=models.PROTECT,related_name='member_previews')
+    student=models.ForeignKey(StudentProfile,on_delete=models.PROTECT,related_name='preview_logs')
+    started_at=models.DateTimeField(auto_now_add=True)
+    ended_at=models.DateTimeField(null=True,blank=True)

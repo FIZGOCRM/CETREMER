@@ -64,8 +64,8 @@ class PlatformTestCase(TestCase):
         self.client.force_login(self.student_user)
         lesson_url = reverse('lesson_detail', kwargs={'course_slug': self.course.slug, 'lesson_id': self.lesson.id})
         preview_url = reverse('course_preview', kwargs={'course_slug': self.course.slug})
-        self.assertRedirects(self.client.get(lesson_url), preview_url)
-        self.assertRedirects(self.client.get(reverse('issue_certificate', kwargs={'course_slug': self.course.slug})), preview_url)
+        self.assertEqual(self.client.get(lesson_url).status_code,403)
+        self.assertEqual(self.client.get(reverse('issue_certificate', kwargs={'course_slug': self.course.slug})).status_code,403)
         self.assertFalse(Enrollment.objects.filter(student=self.student_profile, course=self.course).exists())
 
     def test_unenrolled_student_cannot_toggle_progress(self):
@@ -83,7 +83,7 @@ class PlatformTestCase(TestCase):
         url = reverse('lesson_detail', kwargs={'course_slug': self.course.slug, 'lesson_id': second_lesson.id})
         self.assertEqual(self.client.get(url).context['lesson'], second_lesson)
         self.assertEqual(self.client.get(reverse('lesson_detail', kwargs={'course_slug': self.course.slug, 'lesson_id': 999999})).status_code, 404)
-        other_course = Course.objects.create(title='Other', slug='other', creator=self.creator_profile)
+        other_course = Course.objects.create(is_published=True, title='Other', slug='other', creator=self.creator_profile)
         Enrollment.objects.create(student=self.student_profile, course=other_course)
         self.assertEqual(self.client.get(reverse('lesson_detail', kwargs={'course_slug': other_course.slug, 'lesson_id': second_lesson.id})).status_code, 404)
 
@@ -121,13 +121,8 @@ class PlatformTestCase(TestCase):
         Progress.objects.create(student=self.student_profile, lesson=self.lesson, is_completed=True)
         self.client.force_login(self.student_user)
         url = reverse('issue_certificate', kwargs={'course_slug': self.course.slug})
-        issue_url = reverse('certificate_issue', kwargs={'course_slug': self.course.slug})
-        payload = {'full_name': 'Aluno Certificado', 'cpf': '529.982.247-25', 'confirm': '1'}
-        self.assertNotContains(self.client.get(url), 'CERTIFICADO</h1>')
-        self.assertEqual(Certificate.objects.filter(enrollment=enrollment).count(), 0)
-        self.client.post(issue_url, payload)
-        self.client.post(issue_url, payload)
-        self.assertContains(self.client.get(url), 'CERTIFICADO')
+        self.assertEqual(self.client.post(url).status_code, 302)
+        self.assertContains(self.client.get(url), enrollment.certificate.code)
         self.assertContains(self.client.get(url), 'Aluno Certificado')
         self.assertEqual(Certificate.objects.filter(enrollment=enrollment).count(), 1)
         code = enrollment.certificate.code
@@ -136,68 +131,12 @@ class PlatformTestCase(TestCase):
         self.assertContains(response, 'Certificado válido')
         self.assertNotContains(response, '529.982.247-25')
 
-    def test_anonymous_checkout_enrollment(self):
-        """Verifies that a guest user can checkout directly, creating their account and enrollment."""
-        # Process checkout POST without being logged in
-        checkout_url = reverse('process_checkout', kwargs={'course_slug': self.course.slug})
-        response = self.client.post(checkout_url, {
-            'payment_method': 'CREDIT_CARD',
-            'name': 'Novo Aluno',
-            'email': 'novo_aluno@test.com'
-        })
-        self.assertEqual(response.status_code, 200)  # Returns JSON response
-        
-        # Verify a new student account is generated
-        user_exists = User.objects.filter(email='novo_aluno@test.com').exists()
-        self.assertTrue(user_exists)
-        
-        new_user = User.objects.get(email='novo_aluno@test.com')
-        new_profile = new_user.student_profile
-        
-        # Verify enrollment is created for new student
-        enrolled = Enrollment.objects.filter(student=new_profile, course=self.course).exists()
-        self.assertTrue(enrolled)
-        self.assertEqual(Enrollment.objects.get(student=new_profile, course=self.course).source, 'purchase')
-
-    def test_checkout_generates_temporary_password_and_sends_email(self):
-        """Verifies that guest checkout generates a temporary password, sends it via email, and the user can log in with it."""
-        from django.core import mail
-        
-        # Setup creator SMTP configs
-        self.creator_profile.email_host = 'smtp.test.com'
-        self.creator_profile.email_port = 587
-        self.creator_profile.email_username = 'creator_sender@test.com'
-        self.creator_profile.email_password = 'secretpassword'
-        self.creator_profile.save()
-        
-        # Clear outbox
-        mail.outbox = []
-        
-        checkout_url = reverse('process_checkout', kwargs={'course_slug': self.course.slug})
-        response = self.client.post(checkout_url, {
-            'payment_method': 'CREDIT_CARD',
-            'name': 'Estudante Teste',
-            'email': 'estudante_teste@test.com'
-        })
-        self.assertEqual(response.status_code, 200)
-        
-        # Check that email was sent
-        self.assertEqual(len(mail.outbox), 1)
-        sent_email = mail.outbox[0]
-        self.assertEqual(sent_email.from_email, 'creator_sender@test.com')
-        self.assertIn('estudante_teste@test.com', sent_email.to)
-        
-        # Extract temporary password from email body
-        body = sent_email.body
-        self.assertIn("Senha Temporária:", body)
-        
-        # Find password line
-        password_line = [line for line in body.split('\n') if "Senha Temporária:" in line][0]
-        temp_password = password_line.split("Senha Temporária:")[1].strip()
-        
-        # Verify student can authenticate using this temporary password
-        login_success = self.client.login(username="estudante_teste", password=temp_password)
-        self.assertTrue(login_success)
+    def test_anonymous_checkout_is_unavailable_without_gateway(self):
+        url = reverse('process_checkout', kwargs={'course_slug': self.course.slug})
+        response = self.client.post(url, {'name': 'Novo Aluno', 'email': 'novo@test.com'})
+        self.assertEqual(response.status_code, 503)
+        self.assertFalse(User.objects.filter(email='novo@test.com').exists())
+        self.assertFalse(Order.objects.exists())
 
     def test_lesson_toggle_progress(self):
         """Verifies that completing a lesson increments student points, updates rank, and saves progress."""
@@ -223,22 +162,29 @@ class PlatformTestCase(TestCase):
         self.assertEqual(self.student_profile.points, 10)
 
     def test_profile_settings_update(self):
-        """Verifies that an authenticated student can request an e-mail change and change the password."""
+        """Verifies that an authenticated student can edit their username, email, and password."""
         self.client.login(username="test_student", password="testpassword")
+        
+        # Test Profile Update
         settings_url = reverse('settings')
-        response = self.client.post(settings_url, {'section': 'perfil', 'email': 'updated@student.com', 'display_name': 'Test'})
-        self.assertEqual(response.status_code, 302)
-        self.student_user.refresh_from_db()
-        self.assertEqual(self.student_user.pending_email, 'updated@student.com')
-        self.assertNotEqual(self.student_user.email, 'updated@student.com')
-
         response = self.client.post(settings_url, {
-            'section': 'senha',
+            'action': 'profile_account',
+            'username': 'updated_student',
+            'email': 'updated@student.com'
+        })
+        self.assertEqual(response.status_code, 200)
+        self.student_user.refresh_from_db()
+        self.assertEqual(self.student_user.username, 'updated_student')
+        self.assertEqual(self.student_user.email, 'updated@student.com')
+
+        # Test Password Change
+        response = self.client.post(settings_url, {
+            'action': 'password',
             'password_old': 'testpassword',
             'password_new': 'newpassword123',
             'password_confirm': 'newpassword123'
         })
-        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.status_code, 200)
         self.student_user.refresh_from_db()
         self.assertTrue(self.student_user.check_password('newpassword123'))
 
@@ -246,16 +192,18 @@ class PlatformTestCase(TestCase):
         """Verifies that a student can browse the community hub and create discussions."""
         self.client.login(username="test_student", password="testpassword")
         
-        hub_url = reverse('community')
+        hub_url = reverse('community_hub')
         response = self.client.get(hub_url)
         self.assertEqual(response.status_code, 200)
 
+        # Publicação requer ao menos um plano ativo na V1.
+        Enrollment.objects.create(student=self.student_profile, course=self.course)
         # Create hub post
-        create_url = reverse('community_create')
+        create_url = reverse('create_hub_post')
         response = self.client.post(create_url, {
             'title': 'Dúvida Geral',
             'content': 'Como funciona o ACLS?',
-            'course': 'general'
+            'course_id': 'general'
         })
         self.assertEqual(response.status_code, 302)
         from community.models import CommunityPost
@@ -268,54 +216,59 @@ class PlatformTestCase(TestCase):
         self.client.force_login(self.creator_user)
         self.assertEqual(self.client.get(reverse('creator_dashboard')).status_code, 301)
         self.assertEqual(self.client.get(reverse('creator_payments')).status_code, 301)
-        response = self.client.post(reverse('painel:course_create'), {'title': 'Novo Curso Emergência'})
-        self.assertEqual(response.status_code, 302)
-        course = Course.objects.get(title='Novo Curso Emergência')
-        # B2: o diálogo só pede título e categoria; o curso nasce como rascunho com o "Módulo 1".
-        self.assertEqual(course.status, 'draft')
-        self.assertEqual(list(Module.objects.filter(course=course).values_list('title', flat=True)), ['Módulo 1'])
-        Module.objects.filter(course=course).delete()
-        response = self.client.post(reverse('painel:module_create', kwargs={'course_id': course.id}), {'title': 'Módulo Teórico'})
-        self.assertEqual(response.status_code, 302)
-        module = Module.objects.get(course=course)
-        response = self.client.post(reverse('painel:lesson_quick_create', kwargs={'module_id': module.id}), {'title': 'Aula Prática'})
-        self.assertEqual(response.status_code, 302)
-        self.assertTrue(Lesson.objects.filter(module=module, title='Aula Prática', status='draft').exists())
-
-    def test_landing_page_with_hero(self):
-        """Verifies that the landing page renders successfully and passes the active HeroBanner."""
-        from courses.models import HeroBanner
-        HeroBanner.objects.create(
-            title="Custom Banner Title",
-            subtitle="Custom description text",
-            is_active=True
-        )
-        
-        landing_url = reverse('landing')
-        response = self.client.get(landing_url)
-        self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "Custom Banner Title")
-        self.assertContains(response, "Custom description text")
-
-    def test_settings_page_saves_extended_profile(self):
-        """Verifies that the settings forms save the profile and the certificate data for students."""
-        self.client.login(username="test_student", password="testpassword")
-        settings_url = reverse('settings')
-        response = self.client.post(settings_url, {
-            'section': 'perfil', 'email': self.student_user.email, 'display_name': 'Márcio', 'whatsapp': '(67) 99999-0000',
+        response = self.client.post(reverse('painel:course_new'), {
+            'title': 'Novo Curso Emergência', 'description': 'Resgate de alta montanha.',
+            'price': '220.00', 'is_published': 'on',
         })
         self.assertEqual(response.status_code, 302)
+        course = Course.objects.get(title='Novo Curso Emergência')
+        self.assertEqual(course.price, Decimal('220.00'))
+        response = self.client.post(reverse('painel:course_lessons', kwargs={'course_id': course.id}), {
+            'action': 'new_module', 'title': 'Módulo Teórico',
+        })
+        self.assertEqual(response.status_code, 302)
+        module = Module.objects.get(course=course)
+        response = self.client.post(reverse('painel:course_lessons', kwargs={'course_id': course.id}), {
+            'action': 'save_lesson', 'module_id': module.id, 'title': 'Aula Prática',
+        })
+        self.assertEqual(response.status_code, 302)
+        self.assertTrue(Lesson.objects.filter(module=module, title='Aula Prática').exists())
+    def test_legacy_public_landing_redirects_to_member_login(self):
+        # Public sales/catalog are outside the private V1.
+        self.assertRedirects(self.client.get(reverse('landing')),reverse('login'))
+
+    def test_settings_page_saves_extended_profile(self):
+        """Verifies that the settings profile form saves Name, CPF, and Address for students."""
+        self.client.login(username="test_student", password="testpassword")
+        settings_url = reverse('settings')
+        
+        # 1. Update account details
         response = self.client.post(settings_url, {
-            'section': 'certificado',
+            'action': 'profile_account',
+            'username': 'test_student_mod',
+            'email': 'mod@test.com'
+        })
+        self.assertEqual(response.status_code, 200)
+        
+        # 2. Update personal certification details
+        response = self.client.post(settings_url, {
+            'action': 'profile_personal',
             'full_name': 'Márcio Hirade Filho',
             'cpf': '529.982.247-25'
         })
-        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.status_code, 200)
+        
+        # 3. Update residential address details
+        response = self.client.post(settings_url, {
+            'action': 'profile_address',
+            'address': 'Rua Principal, 123 - Campo Grande'
+        })
+        self.assertEqual(response.status_code, 200)
+        
         self.student_profile.refresh_from_db()
         self.assertEqual(self.student_profile.full_name, 'Márcio Hirade Filho')
         self.assertEqual(self.student_profile.cpf, '52998224725')
-        self.assertEqual(self.student_profile.display_name, 'Márcio')
-        self.assertEqual(self.student_profile.whatsapp, '67999990000')
+        self.assertEqual(self.student_profile.address, 'Rua Principal, 123 - Campo Grande')
 
     def test_certificate_blocked_if_incomplete(self):
         """Verifies that a student cannot generate a certificate if they haven't finished 100% of the lessons."""
@@ -324,7 +277,9 @@ class PlatformTestCase(TestCase):
         cert_url = reverse('issue_certificate', kwargs={'course_slug': self.course.slug})
         response = self.client.get(cert_url)
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "Certificado Bloqueado")
+        self.assertContains(response, "Certificado bloqueado")
+        from courses.models import Certificate
+        self.assertFalse(Certificate.objects.filter(enrollment__student=self.student_profile, enrollment__course=self.course).exists())
 
     def test_certificate_allowed_if_complete(self):
         """Verifies that a student gets their certificate once they hit 100% completion progress."""
@@ -340,21 +295,17 @@ class PlatformTestCase(TestCase):
         self.student_profile.save()
         
         cert_url = reverse('issue_certificate', kwargs={'course_slug': self.course.slug})
-        response = self.client.get(cert_url)
-        self.assertContains(response, "Conferir dados e emitir")
-        self.client.post(reverse('certificate_issue', kwargs={'course_slug': self.course.slug}),
-                         {'full_name': 'Aluno Certificado', 'cpf': '529.982.247-25', 'confirm': '1'})
+        self.assertEqual(self.client.post(cert_url).status_code, 302)
         response = self.client.get(cert_url)
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "CERTIFICADO")
+        from courses.models import Certificate
+        self.assertContains(response, Certificate.objects.get(enrollment__student=self.student_profile, enrollment__course=self.course).code)
         self.assertContains(response, "Aluno Certificado")
 
     def test_creator_integrations_route_redirects_to_panel_settings(self):
         self.client.force_login(self.creator_user)
         response = self.client.get(reverse('creator_integrations'))
-        # B1: Configurações é só de administrador; o instrutor é redirecionado e recebe 403 no destino.
-        self.assertRedirects(response, reverse('painel:settings'), status_code=301, target_status_code=403)
-
+        self.assertRedirects(response, reverse('painel:settings'), status_code=301)
     def test_youtube_link_embed_conversion(self):
         """Verifies that watch, youtu.be, and shorts YouTube links are automatically converted to embed format on save."""
         from courses.models import get_embed_url

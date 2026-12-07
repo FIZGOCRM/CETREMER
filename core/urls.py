@@ -1,5 +1,8 @@
+from users import notification_views
+from courses import live_views
+from support import views as support_views
 from django.contrib import admin
-from django.urls import include, path
+from django.urls import include, path, re_path
 from django.conf import settings
 from django.conf.urls.static import static
 from django.views.generic import RedirectView
@@ -7,25 +10,46 @@ from django.views.generic import RedirectView
 from users import views as user_views
 from courses import views as course_views
 from sales import views as sales_views
+from sales.webhook_views import asaas_webhook
 from community import views as community_views
 from courses import student_views
 from courses import certificate_views
-from courses import home_views, live_views, search_views
-from users import account, notification_views
+from courses import player_views
+from courses import note_views
+from courses import quiz_views
+from courses import material_views
 
 urlpatterns = [
+    path('', include('courses.experience_urls')),
+    path('courses/lesson/<int:lesson_id>/reaction/<slug:kind>/', player_views.lesson_reaction, name='lesson_reaction'),
+    path('dashboard/meus-cursos/',student_views.my_courses,name='my_courses'),
+    path('buscar/',student_views.search,name='member_search'),
+    path('notificacoes/',notification_views.notifications,name='notifications'),
+    path('notificacoes/lidas/',notification_views.read_all,name='notifications_read_all'),
+    path('ao-vivo/<int:event_id>/lembrete/',live_views.remind,name='live_remind'),
+    path('ao-vivo/<int:event_id>/<slug:kind>/',live_views.open_link,name='live_link'),
+    path('suporte/',support_views.hub,name='support'),
+    path('suporte/novo/',support_views.new_ticket,name='support_new'),
+    path('suporte/chamados/<int:ticket_id>/',support_views.ticket_detail,name='support_ticket'),
+    path('suporte/chamados/<int:ticket_id>/voto/',support_views.vote,name='support_vote'),
+    re_path(r'^media/materials/', material_views.deny_direct_material),
+    path('materiais/<slug:kind>/<int:material_id>/', material_views.open_material, name='material_open'),
+    path('dashboard/ebooks/', material_views.ebooks, name='ebooks'),
+    path('dashboard/cursos/<slug:course_slug>/avaliacao/', quiz_views.final_assessment, name='final_assessment'),
+    path('quizzes/tentativas/<int:attempt_id>/submit-final/', quiz_views.submit_final, name='submit_final_quiz'),
+    path('quizzes/<int:quiz_id>/start/', quiz_views.start, name='quiz_start'),
+    path('quizzes/tentativas/<int:attempt_id>/answer/', quiz_views.answer, name='quiz_answer'),
+    path('quizzes/tentativas/<int:attempt_id>/finish/', quiz_views.finish, name='quiz_finish'),
+    path('quizzes/tentativas/<int:attempt_id>/', quiz_views.result, name='quiz_result'),
+    path('courses/lesson/<int:lesson_id>/notes/', note_views.notes, name='lesson_notes'),
+    path('courses/lesson/<int:lesson_id>/notes/<int:note_id>/delete/', note_views.delete_note, name='delete_lesson_note'),
+    path('courses/lesson/<int:lesson_id>/heartbeat/', player_views.heartbeat, name='lesson_heartbeat'),
+    path('courses/lesson/<int:lesson_id>/ended/', player_views.ended, name='lesson_ended'),
+    path('webhooks/asaas/', asaas_webhook, name='asaas_webhook'),
     path('admin/', admin.site.urls),
     path('painel/', include('painel.urls')),
-    path('ao-vivo/', live_views.live_classes, name='live_classes'),
-    path('ao-vivo/<int:session_id>/convite.ics', live_views.live_session_ics, name='live_session_ics'),
-    path('busca/', search_views.search, name='search'),
-    path('avisos/lidos/', notification_views.notifications_read_all, name='notifications_read_all'),
-    path('avisos/<int:notification_id>/', notification_views.notification_open, name='notification_open'),
-    path('meus-cursos/<slug:course_slug>/', home_views.course_home, name='course_home'),
-    path('passos/<str:key>/dispensar/', home_views.step_dismiss, name='step_dismiss'),
-    path('passos/<str:key>/restaurar/', home_views.step_restore, name='step_restore'),
+    path('ao-vivo/', live_views.agenda, name='live_classes'),
     path('certificados/', certificate_views.certificates, name='certificates'),
-    path('certificados/<slug:course_slug>/emitir/', certificate_views.certificate_issue, name='certificate_issue'),
     path('certificado/verificar/', certificate_views.verify_certificate, name='verify_certificate'),
     path('senha/esqueci/', user_views.PasswordResetView.as_view(), name='password_reset'),
     path('senha/enviado/', user_views.PasswordResetDoneView.as_view(), name='password_reset_done'),
@@ -37,8 +61,8 @@ urlpatterns = [
     # Creator Portal
     path('creator/', RedirectView.as_view(pattern_name='painel:dashboard', permanent=True), name='creator_dashboard'),
     path('creator/course/new/', RedirectView.as_view(pattern_name='painel:course_new', permanent=True), name='course_create'),
-    path('creator/course/<int:course_id>/edit/', RedirectView.as_view(pattern_name='painel:course_settings', permanent=True), name='course_edit'),
-    path('creator/course/<int:course_id>/builder/', RedirectView.as_view(pattern_name='painel:course_content', permanent=True), name='course_builder'),
+    path('creator/course/<int:course_id>/edit/', RedirectView.as_view(pattern_name='painel:course_edit', permanent=True), name='course_edit'),
+    path('creator/course/<int:course_id>/builder/', RedirectView.as_view(pattern_name='painel:course_lessons', permanent=True), name='course_builder'),
     path('creator/payments/', RedirectView.as_view(pattern_name='painel:settings', permanent=True), name='creator_payments'),
     path('creator/integrations/', RedirectView.as_view(pattern_name='painel:settings', permanent=True), name='creator_integrations'),
     
@@ -58,26 +82,23 @@ urlpatterns = [
     path('courses/<slug:course_slug>/', course_views.course_preview, name='course_preview'),
     
     # Student Area & Player
-    path('dashboard/', home_views.dashboard, name='dashboard'),
-    path('settings/', account.settings_view, name='settings'),
-    path('settings/sair-outros/', account.logout_others, name='logout_others'),
-    path('settings/email/<str:token>/', account.email_confirm, name='email_confirm'),
+    path('dashboard/', student_views.dashboard, name='dashboard'),
+    path('dashboard/cursos/<slug:course_slug>/', student_views.member_course, name='member_course'),
+    path('dashboard/recursos/<slug:section>/', student_views.member_section, name='member_section'),
+    path('settings/', user_views.settings_view, name='settings'),
     path('courses/<slug:course_slug>/lessons/<int:lesson_id>/', student_views.lesson_detail, name='lesson_detail'),
-    path('courses/lesson/<int:lesson_id>/toggle/', student_views.toggle_progress, name='toggle_progress'),
-    path('courses/lesson/<int:lesson_id>/position/', student_views.save_position, name='save_position'),
+    path('courses/lesson/<int:lesson_id>/toggle-progress/', student_views.toggle_progress, name='toggle_progress'),
     path('courses/<slug:course_slug>/certificate/', certificate_views.issue_certificate, name='issue_certificate'),
     
+    path('community/new/', community_views.new_topic, name='community_new'),
+    path('community/posts/<int:post_id>/', community_views.topic, name='community_topic'),
+    path('community/posts/<int:post_id>/action/', community_views.topic_action, name='community_action'),
     # Discussion Forums
-    path('community/', community_views.community, name='community'),
-    path('community/nova/', community_views.community_create, name='community_create'),
-    path('community/sugestoes/', community_views.community_suggest, name='community_suggest'),
-    path('community/<int:post_id>/responder/', community_views.community_reply, name='community_reply'),
-    path('community/<int:post_id>/resolvida/', community_views.community_resolve, name='community_resolve'),
-    path('community/<int:post_id>/apagar/', community_views.community_delete_own, name='community_delete_own'),
+    path('community/', community_views.community_hub, name='community_hub'),
+    path('community/post/new/', community_views.create_hub_post, name='create_hub_post'),
     path('courses/<slug:course_slug>/community/post/', community_views.create_post, name='create_post'),
+    path('community/posts/<int:post_id>/comment/', community_views.create_comment, name='create_comment'),
 ]
 
 if settings.DEBUG:
     urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
-
-handler403 = "core.error_views.permission_denied"

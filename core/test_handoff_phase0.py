@@ -12,13 +12,13 @@ class HandoffPhaseZeroTests(TestCase):
             username='phase0-student', password='StrongPassword123!', role=User.Role.STUDENT,
         )
         self.staff = User.objects.create_user(
-            username='phase0-staff', password='StrongPassword123!', is_staff=True,
+            username='phase0-staff', password='StrongPassword123!', is_staff=True, role=User.Role.ADMIN,
         )
 
     def test_public_placeholders_and_site_context(self):
         response = self.client.get(reverse('password_reset'))
         self.assertContains(response, 'Esqueci minha senha')
-        self.assertContains(response, 'css/cetremer.css')
+        self.assertNotContains(response, 'css/cetremer.css')
         response = self.client.get(reverse('verify_certificate'))
         self.assertContains(response, 'Verificar certificado')
 
@@ -37,8 +37,12 @@ class HandoffPhaseZeroTests(TestCase):
         for name in panel_names:
             response = self.client.get(reverse(f'painel:{name}'))
             self.assertEqual(response.status_code, 200)
-            self.assertTemplateUsed(response, 'base_admin.html')
-            self.assertContains(response, 'css/cetremer.css')
+            if name in ('dashboard','courses','students','community','settings'):
+                self.assertTemplateUsed(response,'base_painel_gomut.html')
+                self.assertNotContains(response,'css/cetremer.css')
+            else:
+                self.assertTemplateUsed(response, 'base_admin.html')
+                self.assertContains(response, 'css/cetremer.css')
 
     def test_complete_lesson_unknown_lesson_returns_404(self):
         self.client.force_login(self.student)

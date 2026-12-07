@@ -1,49 +1,52 @@
 ﻿from django.urls import path
-from . import community_views, content_views, course_views, home_views, import_views, order_views, search_views, settings_views, student_views, views
+from . import views
+from .views import plans
+from .views import quizzes
+from .views import materials
+from .views import preview
+from .views import reports
+from .views import weekly
+from .views import home_features
+from .views import certificates
+from .views import lessons
+from .views.course_management import course_overview_view
+from .views import live
+from .views import support
 
 app_name = 'painel'
 urlpatterns = [
-    path('', home_views.dashboard, name='dashboard'),
-    path('cursos/', home_views.courses, name='courses'),
-    path('cursos/novo/', home_views.course_create, name='course_create'),
-    path('cursos/novo/', home_views.course_create, name='course_new'),  # nome do v1, usado pelo redirect antigo
-    path('cursos/<int:course_id>/duplicar/', home_views.course_duplicate, name='course_duplicate'),
-    path('cursos/<int:course_id>/status/', home_views.course_status, name='course_status'),
-    path('busca/', search_views.painel_search, name='search'),
-    path('cursos/<int:course_id>/conteudo/', content_views.course_content, name='course_content'),
-    path('cursos/<int:course_id>/aulas/<int:lesson_id>/painel/', content_views.lesson_drawer, name='lesson_drawer'),
-    path('modulos/<int:module_id>/aulas/nova/', content_views.lesson_quick_create, name='lesson_quick_create'),
-    path('aulas/<int:lesson_id>/excluir/', content_views.lesson_delete, name='lesson_delete'),
-    path('aulas/<int:lesson_id>/restaurar/', content_views.lesson_restore, name='lesson_restore'),
-    path('materiais/<int:material_id>/excluir/', content_views.material_delete, name='material_delete'),
-    path('cursos/<int:course_id>/modulos/novo/', content_views.module_create, name='module_create'),
-    path('modulos/<int:module_id>/renomear/', content_views.module_rename, name='module_rename'),
-    path('modulos/<int:module_id>/excluir/', content_views.module_delete, name='module_delete'),
-    path('cursos/<int:course_id>/ordem/', views.course_reorder, name='course_reorder'),
-    path('cursos/<int:course_id>/venda/', course_views.course_sales, name='course_sales'),
-    path('cursos/<int:course_id>/configuracoes/', course_views.course_settings, name='course_settings'),
-    path('cursos/<int:course_id>/encontros/salvar/', course_views.live_session_save, name='live_session_save'),
-    path('encontros/<int:session_id>/excluir/', course_views.live_session_delete, name='live_session_delete'),
-    path('cursos/<int:course_id>/excluir/', course_views.course_delete, name='course_delete'),
-    path('cursos/<int:course_id>/certificado-exemplo/', course_views.course_certificate_sample, name='course_certificate_sample'),
-    path('alunos/matricular/', student_views.student_enroll, name='student_enroll'),
-    path('alunos/relatorio/', student_views.students_report, name='students_report'),
-    path('alunos/<int:student_id>/', student_views.student_detail, name='student_detail'),
-    path('alunos/<int:student_id>/acao/', student_views.student_action, name='student_action'),
-    path('alunos/<int:student_id>/anotacoes/', student_views.student_notes, name='student_notes'),
-    path('cursos/<int:course_id>/', content_views.course_edit_redirect, name='course_edit'),
-    path('cursos/<int:course_id>/aulas/', content_views.course_lessons_redirect, name='course_lessons'),
-    path('alunos/', student_views.students, name='students'),
-    path('alunos/exportar/', student_views.students_export, name='students_export'),
-    path('alunos/importar/', import_views.students_import, name='students_import'),
-    path('pedidos/', order_views.orders, name='orders'),
-    path('pedidos/<int:order_id>/acao/', order_views.order_action, name='order_action'),
-    path('pedidos/exportar/', order_views.orders_export, name='orders_export'),
-    path('comunidade/', community_views.community, name='community'),
-    path('comunidade/preferencia/', community_views.community_pref, name='community_pref'),
-    path('comunidade/<int:post_id>/acao/', community_views.community_action, name='community_action'),
-    path('configuracoes/', settings_views.settings, name='settings'),
-    path('configuracoes/equipe/convidar/', settings_views.team_invite, name='team_invite'),
-    path('configuracoes/equipe/<int:user_id>/papel/', settings_views.team_role, name='team_role'),
-    path('configuracoes/equipe/<int:user_id>/remover/', settings_views.team_remove, name='team_remove'),
+    path('visualizar/',preview.preview_choose,name='preview_choose'),
+    path('visualizar/encerrar/',preview.preview_end,name='preview_end'),
+    path('visualizar/<int:student_id>/',preview.preview_start,name='preview_start'),
+    path('relatorios/',reports.reports,name='reports'),
+    path('relatorios/aulas/', reports.lesson_report, name='lesson_metrics'),
+    path('cursos/<int:course_id>/top-10/', weekly.weekly_selection, name='weekly_selection'),
+    path('cursos/<int:course_id>/inicio/', home_features.features, name='home_features'),
+    path('relatorios/exportar/',reports.export_reports,name='reports_export'),
+    path('certificados/',certificates.certificates,name='certificates'),
+    path('aulas/<int:lesson_id>/editar/',lessons.lesson_edit,name='lesson_edit'),
+    path('cursos/<int:course_id>/aulas/nova/', lessons.lesson_edit, name='lesson_new'),
+    path('cursos/<int:course_id>/visao-geral/',course_overview_view,name='course_overview'),
+    path('ao-vivo/',live.live,name='live'),
+    path('chamados/',support.tickets,name='tickets'),
+    path('ajuda/<slug:kind>/',support.support_settings,name='support_settings'),
+    path('cursos/<int:course_id>/materiais/', materials.course_materials, name='course_materials'),
+    path('cursos/<int:course_id>/materiais/<slug:kind>/<int:material_id>/capa/', materials.material_cover, name='material_cover'),
+    path('cursos/<int:course_id>/avaliacao/', quizzes.final_quiz, name='final_quiz'),
+    path('aulas/<int:lesson_id>/quiz/', quizzes.lesson_quiz, name='lesson_quiz'),
+    path('planos/<int:enrollment_id>/', plans.plan_manage, name='plan_manage'),
+    path('vencimentos/', plans.expirations, name='expirations'),
+    path('', views.dashboard, name='dashboard'),
+    path('cursos/', views.courses, name='courses'),
+    path('cursos/novo/', views.course_edit, name='course_new'),
+    path('cursos/<int:course_id>/', views.course_edit, name='course_edit'),
+    path('cursos/<int:course_id>/aulas/', views.course_lessons, name='course_lessons'),
+    path('cursos/<int:course_id>/aulas/ordem/', views.course_reorder, name='course_reorder'),
+    path('alunos/', views.students, name='students'),
+    path('alunos/exportar/', views.students_export, name='students_export'),
+    path('alunos/importar/', views.students_import, name='students_import'),
+    path('pedidos/', views.orders, name='orders'),
+    path('pedidos/exportar/', views.orders_export, name='orders_export'),
+    path('comunidade/', views.community, name='community'),
+    path('configuracoes/', views.settings, name='settings'),
 ]

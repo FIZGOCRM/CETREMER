@@ -1,0 +1,41 @@
+{% extends 'base_painel_gomut.html' %}{% load cetremer %}
+{% block page_title %}Relatórios{% endblock %}
+{% block subtitle %}<p class="gp-subtitle">Acesso e progresso dos alunos.</p>{% endblock %}
+{% block topbar_actions %}
+<nav class="gp-seg" aria-label="Período do relatório">
+  {% for days in periods %}<a class="gp-seg__opt" href="?periodo={{ days }}" {% if report.days == days %}aria-current="true"{% endif %}>{{ days }} dias</a>{% endfor %}
+</nav>
+<a class="btn" href="{% url 'painel:reports_export' %}?periodo={{ report.days }}">Exportar CSV</a>
+{% endblock %}
+{% block content %}
+<section class="gp-kpis gp-report-kpis" aria-label="Indicadores do período">
+  {% include 'painel/partials/kpi.html' with icon='users' title='Acessaram no período' value=report.visiting_students hint='alunos diferentes' %}
+  {% include 'painel/partials/kpi.html' with icon='clock' title='Tempo assistido' value=report.study_seconds|duracao|default:'0 min' hint='somado no período' %}
+  {% include 'painel/partials/kpi.html' with icon='calendar' title='Sem acesso no período' value=report.inactive_current hint='alunos com matrícula ativa' %}
+</section>
+<section class="gp-card gp-card--pad">
+  <h2>Alunos que acessaram por dia</h2>
+  {% if report.first_visit %}<p class="gp-help">O registro diário começou em {{ report.first_visit|date:'d/m/Y' }}. Dias anteriores aparecem zerados.</p>{% endif %}
+  <div class="gp-home-bars">{% for day in report.visits %}
+    <div title="{{ day.date|date:'d/m/Y' }} · {{ day.count }} aluno{{ day.count|pluralize }}">
+      {% if report.days == 7 %}<span>{{ day.count }}</span>{% endif %}
+      <i style="height:{{ day.height }}px"{% if not day.count %} class="zero"{% endif %}></i>
+      {% if report.days == 7 %}<small>{{ day.date|date:'d/m' }}</small>{% endif %}
+    </div>{% endfor %}
+  </div>
+</section>
+<section class="gp-card gp-card--clip">
+  {% include 'painel/partials/report_tabs.html' %}
+  <div class="gp-table-wrap"><table class="gp-table">
+    <thead><tr><th>Curso</th><th>Matrículas</th><th>Progresso médio</th><th>Avaliação final</th></tr></thead>
+    <tbody>{% for row in report.courses %}
+      <tr>
+        <td><a class="gp-link" href="{% url 'painel:course_overview' row.course.pk %}">{{ row.course.title }}</a></td>
+        <td>{{ row.students }}</td>
+        <td>{% if row.progress_pct != None %}<span class="gp-progress gp-student-mini"><span style="width:{{ row.progress_pct|floatformat:'0u' }}%"></span></span> {{ row.progress_pct|floatformat:1 }}%{% else %}Sem matrículas{% endif %}</td>
+        <td><span class="gp-badge {% if row.approved %}gp-badge--ok{% else %}gp-badge--neutral{% endif %}">{% if row.has_final %}{% if row.exam_students %}{{ row.approved }} de {{ row.exam_students }} aprovados{% else %}Sem tentativas concluídas{% endif %}{% else %}Sem avaliação ativa{% endif %}</span></td>
+      </tr>{% empty %}<tr><td colspan="4">Nenhum curso cadastrado. <a href="{% url 'painel:course_new' %}">Criar curso</a></td></tr>{% endfor %}
+    </tbody>
+  </table></div>
+</section>
+{% endblock %}

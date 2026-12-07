@@ -1,0 +1,8 @@
+{% extends 'base_membros.html' %}{% block title %}E-books · {{ site.school_name }}{% endblock %}{% block content %}
+{% if course %}
+<div class="page xp-page">{% include 'partials/experience/course_books.html' %}</div>
+{% else %}
+<div class="page"><header class="page__head"><div><h1 class="page__title">E-books</h1><p class="page__sub">Materiais das aulas e do curso, no visualizador de PDF do navegador.</p></div></header><form method="get" class="ebook-filters"><label>Busca<input class="input" name="q" value="{{ request.GET.q }}" placeholder="Buscar material"></label><label>Tipo{{ form.kind }}</label><label>Curso<select class="select" name="course"><option value="">Todos os cursos</option>{% for course in courses %}<option value="{{ course.pk }}" {% if selected_course == course.pk %}selected{% endif %}>{{ course.title }}</option>{% endfor %}</select></label><button class="btn btn--outline">Filtrar</button></form>{{ form.errors }}{% regroup items by course as groups %}{% for group in groups %}<section class="member-modules"><h2 class="section-title">{{ group.grouper.title }}</h2><div class="ebook-shelf">{% for item in group.list %}
+  {% include 'partials/experience/ebook_card.html' with global_library=True %}
+{% endfor %}</div></section>{% empty %}<section class="empty"><h2>Nenhum material disponível</h2><p>Os materiais aparecem quando publicados e liberados no seu plano.</p></section>{% endfor %}</div>
+{% endif %}{% endblock %}

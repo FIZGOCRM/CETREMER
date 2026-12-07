@@ -1,0 +1,26 @@
+{% extends 'painel/course_base.html' %}{% load static cetremer %}{% block content %}
+<div class="gp-toolbar"><p class="gp-help" data-order-status role="status"><svg class="gp-icon"><use href="#i-grip"/></svg> Arraste para reordenar módulos e aulas</p>
+<div class="gp-pagehead__actions"><button type="button" class="btn btn--ghost" data-expand-modules>Expandir tudo</button><button type="button" class="btn" data-gp-open="#new-module"><svg class="gp-icon"><use href="#i-layers"/></svg>Novo módulo</button><a class="btn btn--primary" href="{% url 'painel:lesson_new' course.pk %}">+ Nova aula</a></div></div>
+{% csrf_token %}<div class="gp-split"><div class="gp-rail" data-course="{{ course.pk }}" data-reorder-url="{% url 'painel:course_reorder' course.pk %}">
+{% for module in modules %}<section class="gp-module" data-module-id="{{ module.pk }}" draggable="true">
+<header class="gp-module__head"><button type="button" class="btn btn--ghost btn--icon gp-handle drag-handle" aria-label="Mover módulo {{ module.title }}. Use as setas para cima e para baixo.">⠿</button>
+<button type="button" class="btn btn--ghost btn--icon" data-module-toggle aria-controls="lessons-{{ module.pk }}" aria-label="Expandir ou recolher {{ module.title }}" aria-expanded="{% if forloop.counter <= 3 %}true{% else %}false{% endif %}">⌄</button>
+<span class="gp-module__num">{{ forloop.counter }}</span><div class="gp-list__body"><h2 class="gp-section-title">{{ module.title }}</h2><p class="gp-help">Liberado no mês {{ module.release_month }} do plano · {{ module.lessons_list|length }} aula{{ module.lessons_list|length|pluralize }}</p></div>
+<span class="gp-badge {% if module.status == 'published' %}gp-badge--ok{% else %}gp-badge--neutral{% endif %}">{{ module.get_status_display }}</span>
+<button type="button" class="btn btn--ghost btn--sm" data-gp-open="#module-{{ module.pk }}">Editar módulo</button></header>
+<div id="lessons-{{ module.pk }}" {% if forloop.counter > 3 %}hidden{% endif %}>
+<ul class="module__list gp-module__lessons" data-module-id="{{ module.pk }}">{% for lesson in module.lessons_list %}
+<li class="builder-lesson gp-lesson" data-lesson-id="{{ lesson.pk }}" draggable="true"><button type="button" class="btn btn--ghost btn--icon gp-handle drag-handle" aria-label="Mover aula {{ lesson.title }}. Use as setas para cima e para baixo.">⠿</button>
+<span class="gp-lesson__thumb">{% if lesson.cover %}<img src="{{ lesson.cover.url }}" alt="">{% else %}<svg class="gp-icon"><use href="#i-play"/></svg>{% endif %}</span>
+<div class="gp-list__body"><a class="gp-list__title" href="{% url 'painel:lesson_edit' lesson.pk %}">{{ lesson.title }}</a><p class="gp-help">Vídeo {{ lesson.duration_seconds|mmss }} · {{ lesson.material_count }} {{ lesson.material_count|pluralize:'material,materiais' }}{% if lesson.quiz %} · quiz{% endif %}</p></div>
+<span class="gp-badge {% if lesson.status == 'published' %}gp-badge--ok{% else %}gp-badge--neutral{% endif %}">{{ lesson.get_status_display }}</span><a class="btn btn--sm" href="{% url 'painel:lesson_edit' lesson.pk %}">Editar</a></li>{% endfor %}</ul>
+<div class="course-module-foot"><a class="btn btn--brand-ghost btn--sm" href="{% url 'painel:lesson_new' course.pk %}?modulo={{ module.pk }}">+ Adicionar aula em {{ module.title }}</a>
+<details><summary class="gp-help">Criar rascunho rápido</summary><form method="post" class="course-actions" data-quick-lesson>{% csrf_token %}<input type="hidden" name="module_id" value="{{ module.pk }}"><input type="hidden" name="action" value="quick_lesson"><input class="gp-input" name="title" placeholder="Título da nova aula" aria-label="Título da nova aula" required maxlength="200"><button class="btn btn--sm">Criar rascunho</button></form></details></div>
+</div></section>
+{% empty %}<div class="gp-card gp-empty"><h2>Organize o conteúdo</h2><p>Crie um módulo ou adicione a primeira aula.</p></div>{% endfor %}</div>
+<aside class="gp-rail"><section class="gp-card gp-card--pad"><h2 class="gp-section-title">Pronto para os alunos</h2>
+<ul class="course-checklist">{% for ready,label,link in readiness %}<li><svg class="gp-icon" data-ready="{{ ready|yesno:'yes,no' }}"><use href="{% if ready %}#i-check-circle{% else %}#i-alert{% endif %}"/></svg>{% if ready %}{{ label }}{% else %}<a class="gp-link" href="{{ link }}">{{ label }}</a>{% endif %}</li>{% endfor %}</ul></section>
+<section class="gp-card gp-card--pad gp-card--stack" data-final-assessment><h2 class="gp-section-title">Avaliação final</h2><p class="gp-help">Opcional. Quando ativa, exige 70% de acerto para liberar o certificado.</p><a class="gp-link" href="{% url 'painel:final_quiz' course.pk %}">Gerenciar avaliação →</a></section>
+<section class="gp-card gp-card--pad gp-card--stack"><h2 class="gp-section-title">Materiais do curso</h2><a class="gp-link" href="{% url 'painel:course_materials' course.pk %}">Abrir biblioteca →</a></section></aside></div>
+{% include 'painel/course_module_dialog.html' with module=None %}{% for module in modules %}{% include 'painel/course_module_dialog.html' %}{% endfor %}
+{% endblock %}{% block extra_js %}{{ block.super }}<script defer src="{% static 'js/painel-grade.js' %}"></script>{% endblock %}

@@ -1,0 +1,5 @@
+<div class="ebook-shelf">
+  {% for card in group.books %}{% for item in card.books %}
+    {% include 'partials/experience/ebook_card.html' with extra=forloop.counter0 %}
+  {% endfor %}{% endfor %}
+</div>

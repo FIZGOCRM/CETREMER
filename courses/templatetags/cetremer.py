@@ -65,6 +65,12 @@ def cpf(value):
 
 
 @register.filter
+def cpf_masked(value):
+    digits = ''.join(ch for ch in str(value or '') if ch.isdigit())
+    return '***.***.***-'+digits[-2:] if len(digits) == 11 else 'Não informado'
+
+
+@register.filter
 def iniciais(name):
     parts = [p for p in str(name or "").replace("_", " ").split() if p]
     if not parts:
@@ -94,3 +100,21 @@ def pct(done, total):
     if total <= 0:
         return 0
     return round(done * 100 / total)
+
+@register.filter
+def brand_lead(name):
+    name=str(name or '')
+    return name[:-7] if name.lower().endswith('simples') else name
+
+@register.filter
+def brand_tail(name):
+    name=str(name or '')
+    return name[-7:] if name.lower().endswith('simples') else ''
+
+
+@register.simple_tag(takes_context=True)
+def panel_query(context, **changes):
+    params = context["request"].GET.copy()
+    for key, value in changes.items():
+        params[key] = value
+    return "?" + params.urlencode()
