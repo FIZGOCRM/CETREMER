@@ -7,18 +7,19 @@ from django.utils import timezone
 from users.models import FirstAccessCode
 
 
-def issue_code(user):
-    """Return a code once for an administrator to deliver outside the platform."""
+def issue_code(user, *, replace_existing=True):
+    """Return the new code for delivery, leaving existing codes intact if requested."""
     code = f'{secrets.randbelow(10**10):010d}'
-    FirstAccessCode.objects.update_or_create(
-        user=user,
-        defaults={
-            'code_hash': make_password(code),
-            'expires_at': timezone.now() + timedelta(days=7),
-            'failed_attempts': 0,
-        },
-    )
-    return code
+    defaults = {
+        'code_hash': make_password(code),
+        'expires_at': timezone.now() + timedelta(days=7),
+        'failed_attempts': 0,
+    }
+    if replace_existing:
+        FirstAccessCode.objects.update_or_create(user=user, defaults=defaults)
+        return code
+    _, created = FirstAccessCode.objects.get_or_create(user=user, defaults=defaults)
+    return code if created else None
 
 
 def verify_code(credential, code):

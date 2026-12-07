@@ -42,6 +42,7 @@ class AuthenticationFlowTests(TestCase):
         response = self.client.post(confirm.request['PATH_INFO'], {
             'new_password1': 'NewPassword123!', 'new_password2': 'NewPassword123!',
         }, follow=True)
-        self.assertContains(response, 'Senha criada')
+        self.assertContains(response, 'Senha redefinida.')
+        self.assertContains(response, 'auth-feedback--success')
         user.refresh_from_db()
         self.assertTrue(user.check_password('NewPassword123!'))

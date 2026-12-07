@@ -195,3 +195,16 @@ body[data-member-preview=true] #view { padding-top:48px; }.member-preview-banner
 @media print { .member-preview-banner { display:none!important; } }
 
 .notification-topic { display:flex; align-items:center; gap:8px; font-size:12px; font-weight:600; color:var(--c-text-2); }
+
+.auth-feedback {
+  margin: 12px 0;
+  padding: 12px 14px;
+  border: 1px solid currentColor;
+  border-radius: 6px;
+  line-height: 1.45;
+}
+.auth-feedback--success { background: #143323; color: #a0f2bd; }
+.auth-feedback--error { background: #3b1c23; color: #ffc1c7; }
+.auth-feedback .errorlist { margin: 0; padding-left: 1.1em; color: inherit; }
+.auth-alternative { margin-top: 20px; }
+.auth-alternative a { text-decoration: underline; }
