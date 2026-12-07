@@ -1,6 +1,10 @@
 {% load static cetremer %}
 <nav class="gp-sidebar" id="producer-sidebar" aria-label="Painel do produtor">
-  <a class="gp-brand" href="{% url 'painel:dashboard' %}"><img src="{% static 'gomut/marca/gomut-logo.png' %}" alt="GoMut" height="28"></a>
+  {# REDESIGN: duas marcas; o CSS mostra uma por tema #}
+  <a class="gp-brand" href="{% url 'painel:dashboard' %}">
+    <img class="gp-brand__logo gp-brand__logo--dark" src="{% static 'gomut/marca/gomut-lockup-escuro.png' %}" alt="GoMut" width="85" height="23">
+    <img class="gp-brand__logo gp-brand__logo--light" src="{% static 'gomut/marca/gomut-lockup-claro.png' %}" alt="" aria-hidden="true" width="85" height="23">
+  </a>
   <div class="gp-school"><span class="gp-school-id">{{ site.school_name|iniciais }}</span><span>{{ site.school_name }}<small>Escola</small></span></div>
   {% for label, items in panel_nav %}
   <div class="gp-nav">{% if label %}<p class="gp-nav__group">{{ label }}</p>{% endif %}

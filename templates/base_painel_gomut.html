@@ -1,13 +1,21 @@
 {% load static cetremer %}<!doctype html>
-<html lang="pt-BR" data-area="painel">
+<html lang="pt-BR" data-area="painel" data-theme="dark">
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  {# REDESIGN: aplica o tema salvo antes da pintura (evita piscar). Sem back. #}
+  <script>(function(){try{var t=localStorage.getItem("gp-theme");if(t!=="light"&&t!=="dark"){t=window.matchMedia("(prefers-color-scheme: light)").matches?"light":"dark"}document.documentElement.setAttribute("data-theme",t)}catch(e){}})();</script>
+  <meta name="color-scheme" content="dark light">
   <title>{% block page_title_text %}Painel do produtor{% endblock %} · GoMut</title>
+  {# REDESIGN: pré-carrega as duas fontes mais usadas #}
+  <link rel="preload" href="{% static 'gomut/painel/fonts/geist-variable.ttf' %}" as="font" type="font/ttf" crossorigin>
+  <link rel="preload" href="{% static 'gomut/painel/fonts/outfit-variable.ttf' %}" as="font" type="font/ttf" crossorigin>
   <link rel="stylesheet" href="{% static 'gomut/painel/fonts.css' %}">
   <link rel="stylesheet" href="{% static 'gomut/painel/tokens.css' %}">
   <link rel="stylesheet" href="{% static 'gomut/painel/gomut-painel.css' %}">
   <link rel="stylesheet" href="{% static 'gomut/painel/aplicacao.css' %}">
   {% block extra_css %}{% endblock %}
+  {# REDESIGN: SEMPRE o último CSS, depois de extra_css (cursos.css etc.) #}
+  <link rel="stylesheet" href="{% static 'gomut/painel/redesign/redesign.css' %}">
 </head>
 <body class="gp-body" data-page="coprodutor">
 {% include 'painel/partials/sprite.svg' %}
@@ -30,5 +38,6 @@
 <script defer src="{% static 'gomut/painel/aplicacao.js' %}"></script>
 <script defer src="{% static 'gomut/painel/painel.js' %}"></script>
 <script defer src="{% static 'js/gomut/panel.js' %}"></script>
+<script defer src="{% static 'gomut/painel/redesign/theme.js' %}"></script>
 {% block extra_js %}{% endblock %}
 </body></html>
