@@ -5,5 +5,10 @@
     {% include 'painel/partials/icon.html' with icon='search' %}
     <label class="gp-sr-only" for="gp-quick">Buscar aluno</label><input class="gp-input" id="gp-quick" name="q" placeholder="Buscar aluno" data-gp-quicksearch autocomplete="off"><span class="gp-kbd" aria-hidden="true">Ctrl K</span>
   </form>
+  {# REDESIGN: alternar tema (só visual, theme.js) #}
+  <button type="button" class="btn btn--icon gp-theme-toggle" data-gp-theme-toggle aria-pressed="false" aria-label="Usar tema claro" title="Usar tema claro">
+    <svg class="gp-icon gp-icon--sun" aria-hidden="true" focusable="false"><use href="#i-sun"></use></svg>
+    <svg class="gp-icon gp-icon--moon" aria-hidden="true" focusable="false"><use href="#i-moon"></use></svg>
+  </button>
   <a class="btn btn--sm" href="{% url 'painel:preview_choose' %}?next={{ request.get_full_path|urlencode }}">{% include 'painel/partials/icon.html' with icon='eye' %}Ver como aluno</a>
 </header>
