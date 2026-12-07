@@ -3,6 +3,7 @@ services:
   web:
     environment:
       DJANGO_SETTINGS_MODULE: core.settings_public
+      GUNICORN_CMD_ARGS: "--no-control-socket"
       GOMUT_NOTIFICATION_EMAIL_ENABLED: "False"
       GOMUT_STUDENT_HOST: emergensimples.gomut.com.br
       GOMUT_PRODUCER_HOST: painel.emergensimples.gomut.com.br
