@@ -92,12 +92,40 @@ class PublicPortalTests(TestCase):
         session=self.client.session;session['member_preview']={'admin_id':self.admin.pk,'student_id':self.student.pk,'log_id':99999};session.save()
         self.assertEqual(self.get('/dashboard/',PRODUCER).status_code,404)
 
-    def test_reset_form_only_selects_accounts_for_current_portal(self):
-        for host,expected,other in ((STUDENT,self.student,self.admin),(PRODUCER,self.admin,self.student)):
-            response=self.get('/senha/esqueci/',host)
-            form=response.context['form']
-            self.assertEqual([u.pk for u in form.get_users(expected.email)],[expected.pk])
-            self.assertEqual(list(form.get_users(other.email)),[])
+    def test_producer_login_has_no_recovery_or_first_access_link(self):
+        producer_login = self.get('/login/', PRODUCER)
+        self.assertNotContains(producer_login, 'href="/senha/esqueci/"')
+        self.assertNotContains(producer_login, 'href="/primeiro-acesso/"')
+        failed = self.client.post('/login/', {'username': self.admin.email, 'password': 'wrong-password'},
+                                  HTTP_HOST=PRODUCER, secure=True)
+        self.assertNotContains(failed, 'use a recuperação de senha')
+
+    def test_producer_host_blocks_password_reset_even_in_student_preview(self):
+        from users.member_preview import begin_preview, SESSION_KEY
+
+        paths = ('/senha/esqueci/', '/senha/enviado/', '/senha/nova/usuario/token/', '/senha/pronto/')
+        for path in paths:
+            with self.subTest(path=path):
+                self.assertEqual(self.get(path, PRODUCER).status_code, 404)
+        response = self.client.post(paths[0], {'email': self.admin.email}, HTTP_HOST=PRODUCER, secure=True)
+        self.assertEqual(response.status_code, 404)
+        self.client.force_login(self.admin)
+        session = self.client.session
+        session[SESSION_KEY] = begin_preview(self.admin, self.student)
+        session.save()
+        for path in paths:
+            with self.subTest(preview_path=path):
+                self.assertEqual(self.get(path, PRODUCER).status_code, 404)
+
+    def test_student_recovery_links_keep_first_access_available(self):
+        self.assertContains(self.get('/login/'), 'href="/senha/esqueci/"')
+        self.assertContains(self.get('/senha/esqueci/'), 'href="/primeiro-acesso/"')
+        self.assertContains(self.get('/senha/enviado/'), 'href="/primeiro-acesso/"')
+
+    def test_student_reset_form_excludes_producer_accounts(self):
+        form = self.get('/senha/esqueci/').context['form']
+        self.assertEqual([user.pk for user in form.get_users(self.student.email)], [self.student.pk])
+        self.assertEqual(list(form.get_users(self.admin.email)), [])
 
     @override_settings(EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend')
     def test_password_reset_email_keeps_token_on_https_and_current_portal(self):
@@ -118,16 +146,16 @@ class PublicPortalTests(TestCase):
         url=delivery.call_args.args[1]
         self.assertTrue(url.startswith('https://'+STUDENT+'/senha/nova/'),'Student access must lead to the student portal')
 
-    def test_reset_confirmation_refuses_a_token_for_the_other_role(self):
+    def test_student_reset_confirmation_refuses_a_producer_token(self):
         from django.contrib.auth.tokens import default_token_generator
         from django.utils.http import urlsafe_base64_encode
         from django.utils.encoding import force_bytes
-        for user,wrong_host in ((self.admin,STUDENT),(self.student,PRODUCER)):
-            uid=urlsafe_base64_encode(force_bytes(user.pk))
-            token=default_token_generator.make_token(user)
-            response=self.get('/senha/nova/'+uid+'/'+token+'/',wrong_host)
-            self.assertEqual(response.status_code,200)
-            self.assertFalse(response.context['validlink'])
+
+        uid = urlsafe_base64_encode(force_bytes(self.admin.pk))
+        token = default_token_generator.make_token(self.admin)
+        response = self.get('/senha/nova/' + uid + '/' + token + '/')
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(response.context['validlink'])
 
     def test_health_is_minimal_and_internal_login_is_not_another_portal(self):
         self.assertEqual(self.get('/healthz/','127.0.0.1').status_code,200)

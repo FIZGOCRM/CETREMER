@@ -53,6 +53,21 @@ class NotificationTests(TestCase):
             retry_pending_emails();retry_pending_emails();self.assertEqual(send.call_count,1)
         self.assertEqual(EmailLog.objects.get().status,'sent')
 
+    @override_settings(NOTIFICATION_EMAIL_ENABLED=False)
+    def test_notifications_stay_in_app_when_only_access_email_is_enabled(self):
+        from users.models import EmailLog, Notification
+        from users.notifications import notify, retry_pending_emails
+
+        site = SiteSettings.load()
+        site.email_host = 'smtp.example.org'
+        site.save(update_fields=['email_host'])
+        with patch('users.notifications.send_mail') as send:
+            notify(self.user, 'test', 'private-notice', 'Aviso', email=True)
+            self.assertEqual(retry_pending_emails(), 0)
+        self.assertTrue(Notification.objects.filter(user=self.user, kind='test').exists())
+        self.assertEqual(EmailLog.objects.get(user=self.user, kind='test').status, 'not_sent')
+        send.assert_not_called()
+
     def test_new_lesson_only_notifies_after_module_available(self):
         from users.notifications import run_daily_notifications
         from users.models import Notification

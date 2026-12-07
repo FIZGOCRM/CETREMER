@@ -27,16 +27,23 @@ from sales.migration_import import parse_subscription_csv
 from sales.migration_services import import_subscription_periods
 from users.first_access import issue_code
 from users.importing import parse_student_csv
-from users.models import FirstAccessCode
-from users.services import enroll_student_with_plan, import_students
+from users.services import enroll_student_with_plan, import_students, send_first_access_code
 
 User = get_user_model()
 
 from .common import access_email, page, report_access_delivery
 
 
-def deliver_code(request, user):
-    request.session["panel_access_code"] = {"user": user.pk, "code": issue_code(user)}
+def deliver_code(request, user, *, replace_existing=True):
+    code = issue_code(user, replace_existing=replace_existing)
+    if code is not None:
+        request.session["panel_access_code"] = {"user": user.pk, "code": code}
+    return code
+
+
+def first_access_message(request, user, code):
+    destination = user_access_url(request, user, reverse("first_access"))
+    return f"Abra {destination} para criar sua senha. Use o e-mail {user.email} e cole o código de 10 dígitos {code}. O código vale por 7 dias."
 
 
 @painel_required
@@ -80,12 +87,13 @@ def students(request):
                 return _students_page(request, ids, creation_form=form)
             if user:
                 messages.success(request, "Cadastro e plano criados. Confira as datas antes de entregar o acesso.")
-                if (
-                    not user.has_usable_password()
-                    and not FirstAccessCode.objects.filter(user=user).exists()
-                ):
-                    deliver_code(request, user)
-                if request.POST.get("send_email"):
+                code = None
+                if not user.has_usable_password():
+                    code = deliver_code(request, user, replace_existing=False)
+                if code and request.POST.get("send_first_access", "1") == "1":
+                    sent = send_first_access_code(user, first_access_message(request, user, code))
+                    report_access_delivery(request, sent)
+                elif request.POST.get("send_email"):
                     try:
                         sent = access_email(request, user)
                     except (OSError, SMTPException):
@@ -249,8 +257,7 @@ def _students_page(request, ids, *, creation_form=None):
     delivery = request.session.get("panel_access_code")
     if selected and delivery and delivery["user"] == selected.pk:
         delivery = request.session.pop("panel_access_code")
-        destination = user_access_url(request, selected, reverse("first_access"))
-        delivery["message"] = f"Acesse {destination} com o e-mail {selected.email} e o código {delivery['code']}. Ele vale por 7 dias."
+        delivery["message"] = first_access_message(request, selected, delivery["code"])
     else:
         delivery = None
     response = page(

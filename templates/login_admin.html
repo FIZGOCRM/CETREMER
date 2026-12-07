@@ -27,7 +27,7 @@
 <div>
 <h2>Painel do produtor</h2>
 <p>Entre para gerenciar cursos, alunos e conteúdos.</p>
-</div>{% for message in messages %}<p class="tag tag--line" role="status">{{ message }}</p>{% endfor %}{% if error %}<p class="tag tag--line" role="alert">{{ error }}</p>{% endif %}<div class="field">
+</div>{% include 'registration/auth_feedback.html' %}<div class="field">
 <label class="sr-only" for="username">E-mail</label>
 <input class="input" id="username" name="username" type="email" placeholder="Seu e-mail" autocomplete="username" required value="{{ request.POST.username|default:'' }}">
 </div>

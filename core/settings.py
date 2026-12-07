@@ -177,3 +177,4 @@ LOGOUT_REDIRECT_URL = 'landing'
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
 EMAIL_TIMEOUT = 15
+NOTIFICATION_EMAIL_ENABLED = os.environ.get('GOMUT_NOTIFICATION_EMAIL_ENABLED', 'True') == 'True'
