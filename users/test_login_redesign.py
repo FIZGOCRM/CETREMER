@@ -42,7 +42,7 @@ class LoginRedesignTests(TestCase):
             response=self.client.get(path,follow=True)
             self.assertTemplateUsed(response,'login_admin.html')
             self.assertContains(response,'Painel do produtor')
-            self.assertContains(response,'css/gomut/login.css')
+            self.assertContains(response,'gomut/painel/redesign/login.css')
             self.assertNotContains(response,'member-login__box')
             self.assertEqual(response.context['next'],path)
 
