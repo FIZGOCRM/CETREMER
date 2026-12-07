@@ -67,7 +67,8 @@ class LoginRedesignTests(TestCase):
         response=self.client.post('/login/?next=/painel/alunos/',{'username':self.admin.username,'password':'ExamplePassword123!'},follow=True)
         self.assertEqual(response.request['PATH_INFO'],'/painel/alunos/')
         self.assertTemplateUsed(response,'base_painel_gomut.html')
-        self.assertContains(response,'gomut/marca/gomut-logo.png')
+        self.assertContains(response,'gomut/marca/gomut-lockup-escuro.png')
+        self.assertContains(response,'gomut/marca/gomut-lockup-claro.png')
         self.assertNotContains(response,'member-login__box')
 
     def test_producer_logout_returns_to_gomut_login_student_logout_to_member(self):
