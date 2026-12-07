@@ -1,41 +1,80 @@
-{% extends 'base_gomut.html' %}{% load static %}{% block area %}login{% endblock %}{% block theme_color %}#142724{% endblock %}{% block title %}Entrar · GoMut{% endblock %}{% block extra_css %}<link rel="stylesheet" href="{% static 'css/gomut/login.css' %}">{% endblock %}{% block body %}
-<main class="auth gm-login">
-<header class="gm-login__barra">
-<span class="gm-login__logo">
-<img src="{% static 'gomut/marca/gomut-logo.png' %}" alt="GoMut" width="1568" height="432">
-</span>
-{% if not request.portal %}<div class="dd gm-login__menu">
-<button type="button" class="gm-login__link" data-dropdown aria-haspopup="true" aria-expanded="false" aria-controls="login-menu">Entrar {% include 'partials/gomut/icon.html' with name='down' %}</button>
-<div class="dd__panel dd__panel--menu" id="login-menu">
-<a class="dd__item" href="{% url 'login' %}?acesso=admin">{% include 'partials/gomut/icon.html' with name='sliders' %}Gerenciar meus negócios</a>
-<a class="dd__item" href="{% url 'login' %}">{% include 'partials/gomut/icon.html' with name='play' %}Acessar minhas compras</a>
-</div>
-</div>{% endif %}
-</header>
-<div class="gm-login__palco">
-<div class="gm-login__texto">
-<h1>
-<span>Força para fazer</span> avançar.</h1>
-<p>Uma proposta de experiência com clareza, presença e ação.</p>
-</div>
-<div class="gm-login__marca">
-<div class="gm-login__arte" aria-hidden="true">
-<img src="{% static 'gomut/marca/gomut-go-mamute-vidro-4k.png' %}" alt="" width="3840" height="1965">
-</div>
-</div>
-<form class="gm-login__cartao form" method="post" action="{% url 'login' %}?acesso=admin">{% csrf_token %}<input type="hidden" name="next" value="{{ next }}">
-<div>
-<h2>Painel do produtor</h2>
-<p>Entre para gerenciar cursos, alunos e conteúdos.</p>
-</div>{% include 'registration/auth_feedback.html' %}<div class="field">
-<label class="sr-only" for="username">E-mail</label>
-<input class="input" id="username" name="username" type="email" placeholder="Seu e-mail" autocomplete="username" required value="{{ request.POST.username|default:'' }}">
-</div>
-<div class="field">
-<label class="sr-only" for="password">Senha</label>
-<input class="input" id="password" name="password" type="password" placeholder="Sua senha" autocomplete="current-password" required>
-</div>
-<button class="btn btn--block gm-login__entrar" type="submit">Entrar</button>
-</form>
-</div>
-</main>{% endblock %}
+{% load static %}<!doctype html>
+<html lang="pt-BR" data-area="painel-login" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+{# REDESIGN: aplica o tema salvo (o mesmo "gp-theme" do painel) antes da pintura #}
+<script>(function(){try{var t=localStorage.getItem("gp-theme");if(t!=="light"&&t!=="dark"){t=window.matchMedia("(prefers-color-scheme: light)").matches?"light":"dark"}document.documentElement.setAttribute("data-theme",t)}catch(e){}})();</script>
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#071a17">
+<title>Entrar · Painel do produtor · GoMut</title>
+<link rel="preload" href="{% static 'gomut/painel/fonts/geist-variable.ttf' %}" as="font" type="font/ttf" crossorigin>
+<link rel="preload" href="{% static 'gomut/painel/fonts/outfit-variable.ttf' %}" as="font" type="font/ttf" crossorigin>
+<link rel="stylesheet" href="{% static 'gomut/painel/redesign/login.css' %}">
+</head>
+<body class="gl-body">
+<main class="gl">
+  <section class="gl-stage" aria-label="GoMut · Painel do produtor">
+    <div class="gl-stage__glow" aria-hidden="true"></div>
+    <img class="gl-stage__art" src="{% static 'gomut/marca/gomut-go-mamute-vidro-4k.png' %}" alt="" aria-hidden="true" width="3840" height="1965" decoding="async">
+    <img class="gl-stage__logo gl-rise" src="{% static 'gomut/marca/gomut-lockup-escuro.png' %}" alt="GoMut" width="96" height="26">
+    <div class="gl-stage__body">
+      <p class="gl-stage__eyebrow gl-rise gl-d1"><i aria-hidden="true"></i>Painel do produtor · Emergensimples</p>
+      <h1 class="gl-stage__title gl-rise gl-d2">Força para fazer <em>avançar.</em></h1>
+      <p class="gl-stage__lead gl-rise gl-d3">Cursos, alunos e atendimento da sua escola em um só lugar.</p>
+      <ul class="gl-feats gl-rise gl-d4">
+        <li><span class="gl-feats__icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5zM4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/></svg></span><span><b>Cursos e aulas</b><small>Publique, organize a trilha e acompanhe cada aula.</small></span></li>
+        <li><span class="gl-feats__icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg></span><span><b>Alunos e acessos</b><small>Matrículas, planos e vencimentos sob controle.</small></span></li>
+        <li><span class="gl-feats__icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></span><span><b>Atendimento</b><small>Comunidade e chamados num lugar só.</small></span></li>
+      </ul>
+    </div>
+    <div class="gl-stage__foot gl-rise gl-d5" aria-hidden="true"><span>GoMut</span><span>Emergensimples</span></div>
+  </section>
+
+  <section class="gl-side">
+    <div class="gl-side__top">
+      <button type="button" class="gl-theme" data-gp-theme-toggle aria-pressed="false" aria-label="Usar tema claro" title="Usar tema claro">
+        <svg class="gl-theme__sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+        <svg class="gl-theme__moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9z"/></svg>
+      </button>
+    </div>
+    <div class="gl-side__center">
+      <form class="gl-form" method="post" action="{% url 'login' %}?acesso=admin">{% csrf_token %}<input type="hidden" name="next" value="{{ next }}">
+        <span class="gl-form__mark gl-rise gl-d1" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 11h14a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2zM7 11V7a5 5 0 0 1 10 0v4"/></svg></span>
+        <p class="gl-sr">Painel do produtor</p>
+        <h2 class="gl-form__title gl-rise gl-d2">Entrar no painel</h2>
+        <p class="gl-form__sub gl-rise gl-d2">Use o e-mail e a senha da sua conta de produtor.</p>
+        {% include 'registration/auth_feedback.html' %}
+        <div class="gl-field gl-rise gl-d3">
+          <div class="gl-field__row"><label for="username">E-mail</label></div>
+          <div class="gl-input">
+            <svg class="gl-input__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM22 6l-10 7L2 6"/></svg>
+            <input id="username" name="username" type="email" placeholder="voce@suaescola.com.br" autocomplete="username" required value="{{ request.POST.username|default:'' }}"{% if error %} aria-invalid="true"{% endif %}>
+          </div>
+        </div>
+        <div class="gl-field gl-rise gl-d3">
+          <div class="gl-field__row"><label for="password">Senha</label></div>
+          <div class="gl-input">
+            <svg class="gl-input__icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6M15.5 7.5l3 3L22 7l-3-3"/></svg>
+            <input id="password" name="password" type="password" placeholder="Sua senha" autocomplete="current-password" required{% if error %} aria-invalid="true"{% endif %}>
+            <button type="button" class="gl-input__eye" data-gl-reveal="password" aria-label="Mostrar senha" aria-pressed="false">
+              <svg class="gl-eye-on" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
+              <svg class="gl-eye-off" viewBox="0 0 24 24" aria-hidden="true"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-10-8-10-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 10 8 10 8a18.5 18.5 0 0 1-2.16 3.19M14.12 14.12a3 3 0 1 1-4.24-4.24M1 1l22 22"/></svg>
+            </button>
+          </div>
+        </div>
+        <button class="gl-submit gl-rise gl-d4" type="submit">Entrar <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 5l7 7-7 7"/></svg></button>
+        <p class="gl-safe gl-rise gl-d5"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10zM9 12l2 2 4-4"/></svg>Conexão protegida</p>
+      </form>
+    </div>
+    <div class="gl-side__foot"><span>© {% now "Y" %} GoMut</span><span class="gl-mono">{{ request.get_host }}</span></div>
+  </section>
+</main>
+<script defer src="{% static 'gomut/painel/redesign/theme.js' %}"></script>
+<script>
+/* REDESIGN: mostrar/ocultar senha — só visual, nada vai ao servidor */
+document.addEventListener("click",function(e){var b=e.target.closest("[data-gl-reveal]");if(!b)return;var i=document.getElementById(b.getAttribute("data-gl-reveal"));if(!i)return;var show=i.type==="password";i.type=show?"text":"password";b.setAttribute("aria-pressed",show?"true":"false");b.setAttribute("aria-label",show?"Ocultar senha":"Mostrar senha");});
+document.addEventListener("submit",function(e){var b=e.target.querySelector(".gl-submit");if(b){b.classList.add("is-loading");b.setAttribute("aria-busy","true");}});
+</script>
+</body>
+</html>
