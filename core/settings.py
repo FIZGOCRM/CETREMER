@@ -153,7 +153,7 @@ MEDIA_ROOT = BASE_DIR / 'media'
 MATERIAL_MAX_MB = 20
 GOMUT_DEMO_MODE = os.environ.get('GOMUT_DEMO_MODE', 'False').lower() in ('true', '1', 'yes')
 
-# Configuração única do Asaas; campos históricos no banco não são utilizados.
+# O ambiente do Asaas é definido no servidor. Campos históricos não são utilizados.
 # Nesta etapa, habilitar consultas/webhook não habilita criação de cobranças.
 ASAAS_ENVIRONMENT = os.environ.get('ASAAS_ENVIRONMENT', 'sandbox')
 ASAAS_API_ENABLED = os.environ.get('ASAAS_API_ENABLED', 'False').lower() in ('true', '1', 'yes')

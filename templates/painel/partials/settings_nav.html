@@ -3,5 +3,7 @@
 <a class="gp-subnav__item" href="{% url 'painel:settings' %}?aba=plano" {% if tab == 'plano' %}aria-current="page"{% endif %}>Plano do aluno</a>
 <a class="gp-subnav__item" href="{% url 'painel:support_settings' 'faq' %}" {% if tab == 'ajuda' or kind %}aria-current="page"{% endif %}>Central de ajuda</a>
 <a class="gp-subnav__item" href="{% url 'painel:settings' %}?aba=certificado" {% if tab == 'certificado' %}aria-current="page"{% endif %}>Certificado</a>
+{% if request.user.role == 'ADMIN' %}<a class="gp-subnav__item" href="{% url 'painel:settings' %}?aba=pagamentos" {% if tab == 'pagamentos' %}aria-current="page"{% endif %}>Pagamentos</a>
+{% endif %}
 <a class="gp-subnav__item" href="{% url 'painel:settings' %}?aba=email" {% if tab == 'email' %}aria-current="page"{% endif %}>Envio de e-mails</a>
 <a class="gp-subnav__item" href="{% url 'painel:settings' %}?aba=avisos" {% if tab == 'avisos' %}aria-current="page"{% endif %}>Avisos</a></nav>
