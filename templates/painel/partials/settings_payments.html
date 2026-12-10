@@ -22,6 +22,7 @@
   <summary>{% if asaas_connection %}Substituir{% else %}Definir chave{% endif %}</summary>
   <form method="post" class="gp-form gp-stack">
     {% csrf_token %}
+    <input type="hidden" name="connection_version" value="{{ connection_version }}">
     {{ form.as_p }}
     <button class="btn btn--primary" name="action" value="connect"{% if not asaas_api_enabled %} disabled{% endif %}>Salvar pagamentos</button>
   </form>
@@ -29,6 +30,7 @@
 
 <form method="post" class="gp-actions">
   {% csrf_token %}
+  <input type="hidden" name="connection_version" value="{{ connection_version }}">
   <button class="btn btn--outline" name="action" value="test_connection"{% if not asaas_api_enabled or not asaas_connection %} disabled{% endif %}>Testar conexão</button>
   {% if asaas_connection %}
     <button class="btn btn--outline" name="action" value="disconnect">Desconectar</button>

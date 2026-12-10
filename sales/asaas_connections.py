@@ -5,6 +5,7 @@ from django.conf import settings
 from django.core.exceptions import ImproperlyConfigured, PermissionDenied
 from django.db import IntegrityError, transaction
 from django.utils import timezone
+from django.views.decorators.debug import sensitive_variables
 
 from core.crypto import decrypt, encrypt
 from sales.gateway_models import AsaasConnection, GatewayCharge, GatewayEnvironment
@@ -24,6 +25,7 @@ def current_asaas_connection() -> AsaasConnection | None:
     return AsaasConnection.objects.filter(environment=settings.ASAAS_ENVIRONMENT).first()
 
 
+@sensitive_variables("api_key")
 def _client(api_key):
     environment = settings.ASAAS_ENVIRONMENT
     for prefix, key_environment in (
@@ -55,10 +57,21 @@ def _verification_fields(result, actor):
     )
 
 
-def connect_asaas(api_key: str, *, actor: User) -> AsaasConnection:
+def asaas_connection_version(connection: AsaasConnection | None) -> str:
+    return f"{connection.pk}:{connection.updated_at.isoformat()}" if connection else ""
+
+
+def _require_version(connection, expected_version):
+    if expected_version is not None and expected_version != asaas_connection_version(connection):
+        raise AsaasError("connection_changed")
+
+
+@sensitive_variables("api_key")
+def connect_asaas(api_key: str, *, actor: User, expected_version: str | None = None) -> AsaasConnection:
     _require_admin(actor)
     client = _client(api_key)
     connection = current_asaas_connection()
+    _require_version(connection, expected_version)
     result = client.get_account_verification()
     if connection and connection.wallet_id != result.wallet_id:
         raise AsaasError("account_mismatch")
@@ -82,6 +95,7 @@ def connect_asaas(api_key: str, *, actor: User) -> AsaasConnection:
         raise AsaasError("connection_changed") from None
 
 
+@sensitive_variables("api_key")
 def verify_asaas_connection(*, actor: User) -> AccountVerification:
     _require_admin(actor)
     connection = current_asaas_connection()
@@ -102,9 +116,10 @@ def verify_asaas_connection(*, actor: User) -> AccountVerification:
 
 
 @transaction.atomic
-def disconnect_asaas(*, actor: User) -> None:
+def disconnect_asaas(*, actor: User, expected_version: str | None = None) -> None:
     _require_admin(actor)
     connection = current_asaas_connection()
+    _require_version(connection, expected_version)
     if connection is None:
         return
     if GatewayCharge.objects.filter(environment=connection.environment).exists():

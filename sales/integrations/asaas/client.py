@@ -8,6 +8,8 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
+from django.views.decorators.debug import sensitive_variables
+
 from .config import AsaasConfig
 from .dto import AccountVerification, PaymentPage, PaymentSnapshot, resource_id
 from .errors import AsaasError
@@ -25,6 +27,7 @@ class AsaasClient:
         self.config = config or AsaasConfig.from_settings()
         self.transport = transport or build_opener(NoRedirect()).open
 
+    @sensitive_variables("request", "body", "payload")
     def _get(self, path, params=None):
         self.config.validate_api()
         url = self.config.base_url + path
@@ -78,6 +81,7 @@ class AsaasClient:
             code = "request_rejected"
         return AsaasError(code, http_status=status)
 
+    @sensitive_variables("details", "records", "wallets")
     def get_account_verification(self) -> AccountVerification:
         wallets = self._get("/wallets/")
         records = wallets.get("data")

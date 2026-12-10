@@ -2,11 +2,11 @@ from django.contrib import messages
 from django.conf import settings as django_settings
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.views.decorators.cache import never_cache
-from django.views.decorators.debug import sensitive_post_parameters
+from django.views.decorators.debug import sensitive_post_parameters, sensitive_variables
 from django.views.decorators.http import require_http_methods
 
 from sales.asaas_connections import (
-    connect_asaas, current_asaas_connection, disconnect_asaas, verify_asaas_connection,
+    asaas_connection_version, connect_asaas, current_asaas_connection, disconnect_asaas, verify_asaas_connection,
 )
 from sales.gateway_models import GatewayEnvironment
 from sales.integrations.asaas.errors import AsaasError
@@ -55,6 +55,7 @@ _ASAAS_ERRORS = {
 
 @never_cache
 @require_http_methods(["GET", "HEAD", "POST"])
+@sensitive_variables("api_key")
 def _payments_settings(request):
     if request.user.role != User.Role.ADMIN or not request.user.is_active:
         raise PermissionDenied
@@ -65,6 +66,7 @@ def _payments_settings(request):
 
     if request.method == "POST":
         back = reverse("painel:settings") + "?aba=pagamentos"
+        expected_version = request.POST.get("connection_version", "")
         try:
             if action == "connect":
                 if not form.is_valid():
@@ -72,7 +74,7 @@ def _payments_settings(request):
                 else:
                     api_key = form.cleaned_data["asaas_api_key"]
                     if api_key:
-                        connect_asaas(api_key, actor=request.user)
+                        connect_asaas(api_key, actor=request.user, expected_version=expected_version)
                         messages.success(request, "Conexão com o Asaas confirmada.")
                         return redirect(back)
                     if connection is not None:
@@ -84,7 +86,7 @@ def _payments_settings(request):
                 messages.success(request, "Conexão com o Asaas confirmada.")
                 return redirect(back)
             elif action == "disconnect":
-                disconnect_asaas(actor=request.user)
+                disconnect_asaas(actor=request.user, expected_version=expected_version)
                 messages.success(request, "Conexão com o Asaas removida do CETREMER.")
                 return redirect(back)
             else:
@@ -105,6 +107,7 @@ def _payments_settings(request):
         "form": form,
         "tab": "pagamentos",
         "asaas_connection": connection,
+        "connection_version": asaas_connection_version(connection),
         "asaas_environment": dict(GatewayEnvironment.choices).get(
             django_settings.ASAAS_ENVIRONMENT, "Configuração pendente",
         ),
