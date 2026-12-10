@@ -169,6 +169,8 @@ ASAAS_CHECKOUT_METHODS = tuple(value.strip() for value in os.environ.get(
 ).split(',') if value.strip())
 ASAAS_PILOT_COURSE = os.environ.get('ASAAS_PILOT_COURSE', '')
 ASAAS_PILOT_EMAIL = os.environ.get('ASAAS_PILOT_EMAIL', '')
+ASAAS_PILOT_AMOUNT = os.environ.get('ASAAS_PILOT_AMOUNT', '')
+ASAAS_ALLOW_LEGACY_WEBHOOK = True
 
 AUTH_USER_MODEL = 'users.User'
 AUTHENTICATION_BACKENDS = ['users.backends.EmailBackend', 'django.contrib.auth.backends.ModelBackend']

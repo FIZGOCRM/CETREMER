@@ -6,7 +6,7 @@ from sales.integrations.asaas.errors import AsaasError
 
 
 class Command(BaseCommand):
-    help = "Register the webhook for the connected Asaas Sandbox account."
+    help = "Register or confirm the webhook for the connected Asaas account."
 
     def handle(self, **options):
         try:

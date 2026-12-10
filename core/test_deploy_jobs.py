@@ -37,6 +37,27 @@ class DeploymentJobsTests(SimpleTestCase):
             with patch.dict(os.environ, ASAAS_WEBHOOK_ENABLED='False'):
                 self.assertEqual(jobs.due_jobs(now, {}), [])
 
+    def test_production_scheduler_runs_inbox_with_public_settings_and_keeps_other_jobs(self):
+        jobs = self.module('deploy.jobs')
+        now = datetime(2026, 12, 10, 14, 22)
+        state = {}
+        commands = []
+
+        def runner(command, timeout):
+            commands.append(command)
+            return subprocess.CompletedProcess(command, 0)
+
+        with patch.dict(os.environ, DJANGO_SETTINGS_MODULE='core.settings_deploy',
+                        GOMUT_ENVIRONMENT='production', ASAAS_WEBHOOK_ENABLED='True'):
+            jobs.run_pending(now, state, runner=runner)
+        checkout_calls = [command for command in commands if 'process_asaas_events' in command]
+        self.assertEqual(len(checkout_calls), 1)
+        self.assertIn('--settings=core.settings_public', checkout_calls[0])
+        self.assertIn('run_daily_notifications', state)
+        self.assertIn('run_live_reminders', state)
+        self.assertIn('backup', state)
+        self.assertEqual(state['process_asaas_events'], '2026-12-10T14:22')
+
     def test_one_timeout_does_not_starve_other_jobs(self):
         jobs=self.module('deploy.jobs')
         self.assertTrue(hasattr(jobs,'run_pending'),'A failed job must be isolated from subsequent work')

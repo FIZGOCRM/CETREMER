@@ -174,21 +174,21 @@ def webhook_config(connection):
     if connection:
         token = _secret(connection.webhook_token_encrypted) if connection.webhook_token_encrypted else ""
         config = replace(config, webhook_token=token)
+    elif not settings.ASAAS_ALLOW_LEGACY_WEBHOOK:
+        raise AsaasError("not_connected")
     config.validate_webhook()
     return config
 
 
 @sensitive_variables("token")
 def configure_asaas_webhook(*, environment):
-    if environment != GatewayEnvironment.SANDBOX or environment != settings.ASAAS_ENVIRONMENT:
+    if environment not in GatewayEnvironment.values or environment != settings.ASAAS_ENVIRONMENT:
         raise AsaasError("environment_mismatch")
     if not settings.ASAAS_WEBHOOK_ENABLED:
         raise AsaasError("integration_disabled")
     connection = current_asaas_connection()
     if connection is None or connection.approval_status != "APPROVED":
         raise AsaasError("not_connected")
-    if connection.webhook_id:
-        return connection.webhook_id
     url = checkout_origin() + reverse("asaas_webhook")
     email = settings.ASAAS_WEBHOOK_EMAIL
     try:
@@ -197,10 +197,21 @@ def configure_asaas_webhook(*, environment):
         raise AsaasError("invalid_configuration") from None
 
     client = client_for_connection(connection)
-    name = f"CETREMER Sandbox {connection.pk}"
+    if environment == GatewayEnvironment.PRODUCTION:
+        verified = client.get_account_verification()
+        if verified.wallet_id != connection.wallet_id:
+            raise AsaasError("account_mismatch")
+        if verified.approval_status != "APPROVED":
+            raise AsaasError("account_approval_pending")
+
+    name = f"CETREMER {connection.get_environment_display()} {connection.pk}"
     matches = client.find_webhooks(name=name, url=url)
     if len(matches) > 1:
         raise AsaasError("webhook_review_required")
+    if connection.webhook_id:
+        if matches != [connection.webhook_id]:
+            raise AsaasError("webhook_review_required")
+        return connection.webhook_id
 
     if matches:
         if not connection.webhook_token_encrypted or not connection.webhook_attempted_at:

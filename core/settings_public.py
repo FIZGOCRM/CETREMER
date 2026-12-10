@@ -51,7 +51,8 @@ SESSION_COOKIE_HTTPONLY = True
 SECURE_CONTENT_TYPE_NOSNIFF = True
 # Account verification is opt-in via ASAAS_API_ENABLED. Legacy API keys stay disabled here.
 ASAAS_ENVIRONMENT = "production"
-ASAAS_CHECKOUT_MODE = "off"
-ASAAS_WEBHOOK_ENABLED = False
+ASAAS_CHECKOUT_ORIGIN = "https://" + PUBLIC_PORTALS["student"]
+ASAAS_CHECKOUT_MODE = "pilot" if ASAAS_CHECKOUT_MODE == "pilot" else "off"
+ASAAS_ALLOW_LEGACY_WEBHOOK = False
 ASAAS_API_KEY = ''
 ASAAS_WEBHOOK_TOKEN = ''

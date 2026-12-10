@@ -3,7 +3,7 @@
 from datetime import timedelta
 
 from django.conf import settings
-from django.db import OperationalError
+from django.db import IntegrityError, OperationalError
 from django.db.models import F, Q
 from django.utils import timezone
 
@@ -19,7 +19,7 @@ MAX_ATTEMPTS = 8
 
 
 def process_asaas_events(*, limit):
-    if not settings.ASAAS_WEBHOOK_ENABLED or settings.ASAAS_ENVIRONMENT != GatewayEnvironment.SANDBOX:
+    if not settings.ASAAS_WEBHOOK_ENABLED or settings.ASAAS_ENVIRONMENT not in GatewayEnvironment.values:
         return 0
     now = timezone.now()
     available = WebhookEvent.objects.filter(
@@ -43,10 +43,13 @@ def process_asaas_events(*, limit):
         status, code, retry_at = STATUS.PROCESSED, "", None
         try:
             code = apply_checkout_event(event) or ""
-        except (AsaasError, OperationalError) as error:
+        except (AsaasError, IntegrityError, OperationalError) as error:
             if isinstance(error, AsaasError):
                 code = error.code
                 retryable = error.retryable or code in RETRYABLE
+            elif isinstance(error, IntegrityError):
+                code = "checkout_database_conflict"
+                retryable = False
             else:
                 code = "database_unavailable"
                 retryable = True

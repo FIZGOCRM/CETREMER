@@ -1,6 +1,6 @@
 # Integração Asaas no CETREMER
 
-A conexão do painel consulta a carteira e a aprovação cadastral antes de salvar a chave criptografada. A compra avulsa por Pix e cartão à vista opera no Sandbox isolado. As configurações públicas mantêm a abertura de checkout e o webhook financeiro desligados. A conexão pode ser publicada separadamente para que o titular cadastre a chave diretamente no painel. [Guia da Danubia](guia-asaas-danubia.md)
+A conexão do painel consulta a carteira e a aprovação cadastral antes de salvar a chave criptografada. A compra avulsa por Pix e cartão à vista foi ensaiada no Sandbox isolado. Em produção, o webhook e o piloto têm controles independentes e ficam desligados por padrão. [Guia da Danubia](guia-asaas-danubia.md)
 
 ## Conexão da conta
 
@@ -37,6 +37,13 @@ Os comandos `reconcile_asaas_charges` continuam disponíveis para conferir regis
 - Um replay identificado, com dados fictícios e consultas à API real do Sandbox, confirmou o cartão histórico `pay_0_i1bku8jc2u0n7w` e o estorno Pix histórico `pay_0_wmi4488lzc3n00`. O resultado local foi um pedido de cartão pago, um único registro de primeiro acesso e o encerramento apenas do período vinculado ao Pix. Reenvios foram deduplicados. O SMTP desse ambiente estava desativado.
 - A nova tentativa no checkout hospedado encontrou a mensagem do Asaas “Tente novamente e verifique o recaptcha”. Nesta rodada ficaram pendentes a renderização do QR e do Pix copia e cola, aprovação e recusa de um cartão novo, e a conclusão de uma nova compra no navegador. Os testes automatizados e o replay não substituem essa etapa. [Cartões e procedimentos de teste do Asaas](https://docs.asaas.com/docs/faq-sandbox)
 
-## Publicação
+## Publicação e piloto em produção
 
-A versão de conexão pode chegar a produção com o checkout desligado. Depois de o titular conectar e testar a conta de produção, cabe à FIZGO preparar webhook, piloto e liberação financeira em uma entrega própria. A rodada de Sandbox não habilita pagamentos nem altera a conta de produção.
+1. No painel **Pagamentos**, conferir ambiente **Produção**, titular, **Conta aprovada** e **Testar conexão**. O release da conexão já está publicado.
+2. Ensaiar `sales.0007_connected_checkout` em uma cópia isolada de produção e conferir o grafo. Manter `ASAAS_CHECKOUT_MODE=off` na troca do web e scheduler. Aguardar a janela aprovada e verificar o backup consistente antes da migração.
+3. Configurar `ASAAS_WEBHOOK_ENABLED=True` com `ASAAS_WEBHOOK_EMAIL` de uma caixa monitorada. A origem é o host do aluno e a URL é `https://emergensimples.gomut.com.br/webhooks/asaas/`. Primeiro conferir a rota por HTTPS. Com o token ainda ausente, responde 503. O mesmo caminho no painel do produtor responde 404. Executar `python -B manage.py configure_asaas_webhook` no web. O comando consulta novamente a carteira e a aprovação antes de criar o webhook. Depois de configurado, uma requisição sem token recebe 401.
+4. Conferir o scheduler. Somente o job `process_asaas_events` recebe `core.settings_public`, preservando os settings das rotinas de aviso, lembrete e backup. Em triagem, consultar eventos pendentes, em retentativa ou em revisão por ID e código de erro.
+5. Para um piloto autorizado, definir `ASAAS_PILOT_EMAIL`, `ASAAS_PILOT_COURSE`, `ASAAS_PILOT_AMOUNT` (valor exato esperado, como `9.00`) e `ASAAS_CHECKOUT_METHODS` com a modalidade da rodada. A oferta do curso precisa estar ativa, ser avulsa e ter prazo e valor definidos. Em seguida, usar `ASAAS_CHECKOUT_MODE=pilot`. O checkout exige o login daquele aluno, limita a compra à oferta configurada e recusa adicionais. O piloto autenticado verifica o acesso do aluno existente, enquanto o envio inicial para conta nova está coberto pelos testes da aplicação.
+6. Verificar retorno, evento real, pedido, acesso, método e reenvio. Para pausar novas vendas, retornar a `ASAAS_CHECKOUT_MODE=off` e manter o webhook e o agendador funcionando para receber pagamentos e estornos de sessões anteriores. O valor `public` mantém o checkout desligado neste release. A abertura geral depende de uma entrega posterior.
+
+Se o webhook estiver em produção e houver compras abertas, preservar a rota, o token e a fila durante a reversão de novas vendas. A troca da imagem precisa manter a capacidade de processar as compras existentes. Qualquer restauração do banco exige avaliação das gravações desde o backup.

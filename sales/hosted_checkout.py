@@ -1,7 +1,7 @@
 """Hosted checkout and fulfillment bounded by the Asaas configuration."""
 
 from datetime import date, timedelta
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 from uuid import UUID, uuid4
 
 from django.conf import settings
@@ -36,7 +36,8 @@ CHECKOUT_NOT_LINKED = "checkout_not_linked"
 
 def checkout_connection(request, course):
     mode = settings.ASAAS_CHECKOUT_MODE
-    if settings.ASAAS_ENVIRONMENT != "sandbox" or mode not in {"pilot", "public"}:
+    environment = settings.ASAAS_ENVIRONMENT
+    if mode != "pilot" and (environment != "sandbox" or mode != "public"):
         return None
     methods = settings.ASAAS_CHECKOUT_METHODS
     if not methods or not set(methods).issubset(PAYMENT_LABELS):
@@ -62,14 +63,26 @@ def checkout_connection(request, course):
     return connection
 
 
-def checkout_offer(course):
+def checkout_offer(course, *, connection=None):
     offers = list(Offer.objects.filter(
         course=course, kind=Offer.Kind.ONE_OFF, is_active=True, access_days__gt=0, amount__gt=0,
     ).order_by("pk")[:2])
-    return offers[0] if len(offers) == 1 else None
+    if len(offers) != 1:
+        return None
+    offer = offers[0]
+    if connection and connection.environment == "production":
+        try:
+            approved_amount = Decimal(settings.ASAAS_PILOT_AMOUNT)
+        except (InvalidOperation, TypeError, ValueError):
+            return None
+        if not approved_amount.is_finite() or offer.amount != approved_amount:
+            return None
+    return offer
 
 
 def available_bumps(course):
+    if settings.ASAAS_ENVIRONMENT == "production":
+        return []
     return [(bump, offer) for bump in OrderBump.objects.filter(
         parent_course=course, bump_course__is_published=True, discount_price__gt=0,
     ).exclude(bump_course=course).select_related("bump_course").order_by("pk")
@@ -82,7 +95,7 @@ def session_key(course_id):
 
 def checkout_context(request, course):
     connection = checkout_connection(request, course)
-    offer = checkout_offer(course) if connection else None
+    offer = checkout_offer(course, connection=connection) if connection else None
     if offer:
         key = session_key(course.pk)
         if BROWSER_SESSION not in request.session:
@@ -109,6 +122,10 @@ def prepare_checkout(reference, course, offer, *, connection, browser_id, email,
     existing = HostedCheckout.objects.filter(pk=reference, **identity).first()
     if existing:
         return existing, False
+    if connection.environment == "production" and HostedCheckout.objects.filter(
+        connection=connection, course=course, email=email, status=STATUS.PENDING,
+    ).exists():
+        raise ValidationError("Já existe uma compra pendente para este piloto. Retome na sessão original.")
     if User.objects.filter(email__iexact=email).exclude(role=User.Role.STUDENT, is_active=True).exists():
         raise ValidationError("Não foi possível usar este e-mail para a compra.")
     choices = {str(bump.pk): (bump, term) for bump, term in available_bumps(course)}

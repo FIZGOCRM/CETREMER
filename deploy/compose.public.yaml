@@ -29,7 +29,10 @@ services:
       traefik.http.routers.gomut-public.tls.certresolver: letsencrypt
   scheduler:
     environment:
+      GOMUT_ENVIRONMENT: production
       GOMUT_NOTIFICATION_EMAIL_ENABLED: "False"
+      GOMUT_STUDENT_HOST: emergensimples.gomut.com.br
+      GOMUT_PRODUCER_HOST: painel.emergensimples.gomut.com.br
 networks:
   proxy:
     external: true

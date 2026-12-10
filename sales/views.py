@@ -61,7 +61,7 @@ def process_checkout(request, course_slug):
     if request.user.is_authenticated and request.user.role != User.Role.STUDENT:
         return json_error("Acesso exclusivo para alunos.", status=403, code="student_required")
     connection = checkout_connection(request, course)
-    offer = checkout_offer(course) if connection else None
+    offer = checkout_offer(course, connection=connection) if connection else None
     if not offer:
         return json_error(
             "Compras online temporariamente indisponíveis. Entre em contato com a equipe.",

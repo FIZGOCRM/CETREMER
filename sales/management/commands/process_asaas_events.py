@@ -4,7 +4,7 @@ from sales.asaas_events import process_asaas_events
 
 
 class Command(BaseCommand):
-    help = "Process a bounded batch of receipts from the configured Asaas Sandbox account."
+    help = "Process a bounded batch of receipts from the configured Asaas account."
 
     def add_arguments(self, parser):
         parser.add_argument("--limit", type=int, default=20)
