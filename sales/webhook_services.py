@@ -6,9 +6,18 @@ import re
 from decimal import Decimal, InvalidOperation
 
 from django.db import transaction
+from django.utils import timezone
 
-from .gateway_models import WebhookEvent
+from .gateway_models import AsaasConnection, WebhookEvent
+from .integrations.asaas.client import checkout_uuid
 from .integrations.asaas.errors import AsaasError
+
+
+EVENTS = (
+    "CHECKOUT_CREATED", "CHECKOUT_PAID", "CHECKOUT_CANCELED", "CHECKOUT_EXPIRED",
+    "PAYMENT_CONFIRMED", "PAYMENT_RECEIVED", "PAYMENT_REFUNDED",
+    "PAYMENT_PARTIALLY_REFUNDED", "PAYMENT_CHARGEBACK_REQUESTED",
+)
 
 
 class EventConflict(Exception):
@@ -122,6 +131,7 @@ def minimize_event(payload):
         for key, limit in [
             ("customer", 100),
             ("externalReference", 200),
+            ("checkoutSession", 100),
             ("subscription", 100),
             ("status", 60),
             ("billingType", 30),
@@ -132,13 +142,24 @@ def minimize_event(payload):
         clean.update(_financial_metadata(resource))
         result[name] = clean
         resource_id = resource_id or clean["id"]
+    if event_type.startswith("CHECKOUT_"):
+        checkout = payload.get("checkout")
+        if not isinstance(checkout, dict):
+            raise AsaasError("invalid_event")
+        resource_id = checkout_uuid(checkout.get("id"))
+        clean = {"id": resource_id}
+        if checkout.get("externalReference"):
+            clean["externalReference"] = _text(checkout["externalReference"], 200)
+        if checkout.get("link"):
+            clean["link"] = _text(checkout["link"], 500)
+        result["checkout"] = clean
     if event_type.startswith("PAYMENT_") and "payment" not in result:
         raise AsaasError("invalid_event")
     return result, resource_id
 
 
 @transaction.atomic
-def receive_event(payload, *, environment):
+def receive_event(payload, *, environment, connection=None):
     if environment not in {"sandbox", "production"}:
         raise AsaasError("invalid_configuration")
     clean, resource_id = minimize_event(payload)
@@ -149,12 +170,17 @@ def receive_event(payload, *, environment):
         environment=environment,
         event_id=clean["id"],
         defaults={
+            "connection": connection,
             "event_type": clean["event"],
             "resource_id": resource_id,
             "payload": clean,
             "fingerprint": fingerprint,
         },
     )
-    if not created and event.fingerprint != fingerprint:
+    if not created and (event.fingerprint != fingerprint or event.connection_id != getattr(connection, "pk", None)):
         raise EventConflict("Conflicting webhook ID")
+    if connection and event.event_type in EVENTS:
+        AsaasConnection.objects.filter(pk=connection.pk, webhook_verified_at__isnull=True).update(
+            webhook_verified_at=timezone.now(),
+        )
     return event, not created

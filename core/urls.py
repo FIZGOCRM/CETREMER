@@ -77,6 +77,7 @@ urlpatterns = [
     # Sales Checkouts
     path('courses/<slug:course_slug>/checkout/', sales_views.checkout, name='checkout'),
     path('courses/<slug:course_slug>/checkout/process/', sales_views.process_checkout, name='process_checkout'),
+    path('checkout/asaas/<uuid:checkout_id>/', sales_views.hosted_checkout_status, name='hosted_checkout_status'),
     
     # Public Course Preview
     path('courses/<slug:course_slug>/', course_views.course_preview, name='course_preview'),

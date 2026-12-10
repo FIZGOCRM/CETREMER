@@ -37,6 +37,7 @@ if _environment not in {'production','homolog'}:
 SESSION_COOKIE_NAME = f'gomut_{_environment}_session'
 CSRF_COOKIE_NAME = f'gomut_{_environment}_csrf'
 SECURE_CONTENT_TYPE_NOSNIFF = True
+ASAAS_CHECKOUT_MODE = "off"
 ASAAS_API_ENABLED = False
 ASAAS_WEBHOOK_ENABLED = False
 ASAAS_API_KEY = ''

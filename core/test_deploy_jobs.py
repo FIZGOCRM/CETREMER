@@ -1,6 +1,7 @@
 from datetime import datetime
 import importlib
 import json
+import os
 from pathlib import Path
 import sqlite3
 import tempfile
@@ -26,6 +27,15 @@ class DeploymentJobsTests(SimpleTestCase):
         state={'run_daily_notifications':'2026-11-17','run_live_reminders':'2026-11-17T14:15','backup':'2026-11-17'}
         self.assertEqual(jobs.due_jobs(datetime(2026,11,17,14,29),state),[])
         self.assertEqual(jobs.due_jobs(datetime(2026,11,17,14,30),state),[('run_live_reminders','2026-11-17T14:30')])
+
+    def test_private_asaas_sandbox_only_processes_its_inbox(self):
+        jobs = self.module('deploy.jobs')
+        now = datetime(2026, 12, 10, 14, 22)
+        with patch.dict(os.environ, DJANGO_SETTINGS_MODULE='core.settings_asaas_sandbox', ASAAS_WEBHOOK_ENABLED='True'):
+            self.assertEqual(jobs.due_jobs(now, {}), [('process_asaas_events', '2026-12-10T14:22')])
+            self.assertEqual(jobs.due_jobs(now, {'process_asaas_events': '2026-12-10T14:22'}), [])
+            with patch.dict(os.environ, ASAAS_WEBHOOK_ENABLED='False'):
+                self.assertEqual(jobs.due_jobs(now, {}), [])
 
     def test_one_timeout_does_not_starve_other_jobs(self):
         jobs=self.module('deploy.jobs')

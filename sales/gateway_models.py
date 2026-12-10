@@ -21,6 +21,11 @@ class AsaasConnection(models.Model):
     approval_status = models.CharField(max_length=60)
     api_key_encrypted = models.TextField(editable=False)
     verified_at = models.DateTimeField()
+    webhook_id = models.CharField(max_length=100, blank=True)
+    webhook_token_encrypted = models.TextField(editable=False, blank=True)
+    webhook_attempted_at = models.DateTimeField(null=True, blank=True)
+    webhook_configured_at = models.DateTimeField(null=True, blank=True)
+    webhook_verified_at = models.DateTimeField(null=True, blank=True)
     updated_at = models.DateTimeField(auto_now=True)
     updated_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name="+",
@@ -108,6 +113,20 @@ class GatewayAttempt(models.Model):
 
 
 class WebhookEvent(models.Model):
+    class Status(models.TextChoices):
+        RECEIVED = "received", "Recebido, sem efeito financeiro"
+        PROCESSING = "processing", "Processando"
+        RETRY = "retry", "Aguardando nova tentativa"
+        PROCESSED = "processed", "Processado"
+        REVIEW = "review", "Revisao necessaria"
+
+    connection = models.ForeignKey(
+        AsaasConnection, null=True, blank=True, on_delete=models.PROTECT, related_name="webhook_events",
+    )
+    attempts = models.PositiveSmallIntegerField(default=0)
+    next_attempt_at = models.DateTimeField(null=True, blank=True)
+    lease_until = models.DateTimeField(null=True, blank=True)
+    last_error_code = models.CharField(max_length=60, blank=True)
     environment = models.CharField(max_length=12, choices=GatewayEnvironment.choices)
     event_id = models.CharField(max_length=200)
     event_type = models.CharField(max_length=100)
@@ -116,8 +135,8 @@ class WebhookEvent(models.Model):
     fingerprint = models.CharField(max_length=64)
     status = models.CharField(
         max_length=12,
-        default="received",
-        choices=[("received", "Recebido, sem efeito financeiro")],
+        default=Status.RECEIVED,
+        choices=Status.choices,
     )
     received_at = models.DateTimeField(auto_now_add=True)
 
@@ -128,6 +147,7 @@ class WebhookEvent(models.Model):
                 name="webhook_environment_event_unique",
             )
         ]
+        indexes = [models.Index(fields=["connection", "status", "next_attempt_at"], name="asaas_inbox_queue_idx")]
 
     def __str__(self):
         return f"{self.environment} · {self.event_id} · {self.event_type}"

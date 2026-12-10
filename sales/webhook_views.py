@@ -3,6 +3,7 @@
 import json
 from decimal import Decimal
 
+from django.conf import settings
 from django.db import DatabaseError
 from django.http import JsonResponse
 from django.utils.crypto import constant_time_compare
@@ -11,7 +12,7 @@ from django.views.decorators.http import require_POST
 
 from core.http import json_error
 
-from .integrations.asaas.config import AsaasConfig
+from .asaas_connections import current_asaas_connection, webhook_config
 from .integrations.asaas.errors import AsaasError
 from .webhook_services import EventConflict, receive_event
 
@@ -21,10 +22,12 @@ MAX_WEBHOOK_BYTES = 128 * 1024
 @csrf_exempt
 @require_POST
 def asaas_webhook(request):
-    config = AsaasConfig.from_settings()
     try:
-        config.validate_webhook()
-    except AsaasError:
+        if not settings.ASAAS_WEBHOOK_ENABLED:
+            raise AsaasError("integration_disabled")
+        connection = current_asaas_connection()
+        config = webhook_config(connection)
+    except (AsaasError, DatabaseError):
         return json_error(
             "Recepção de eventos indisponível.", status=503, code="webhook_unavailable"
         )
@@ -34,7 +37,7 @@ def asaas_webhook(request):
         return json_error(
             "Autenticação inválida.", status=401, code="invalid_webhook_token"
         )
-    if config.environment == "production" and not request.is_secure():
+    if (connection or config.environment == "production") and not request.is_secure():
         return json_error("HTTPS obrigatório.", status=400, code="https_required")
     if request.content_type != "application/json":
         return json_error("Envie JSON.", status=415, code="json_required")
@@ -50,7 +53,7 @@ def asaas_webhook(request):
                 "Evento muito grande.", status=413, code="event_too_large"
             )
         payload = json.loads(body, parse_float=Decimal)
-        _, duplicate = receive_event(payload, environment=config.environment)
+        _, duplicate = receive_event(payload, environment=config.environment, connection=connection)
     except (ValueError, UnicodeError, RecursionError, AsaasError):
         return json_error("Evento inválido.", status=400, code="invalid_event")
     except EventConflict:

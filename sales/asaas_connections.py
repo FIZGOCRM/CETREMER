@@ -1,9 +1,15 @@
 """Connect, verify and rotate the credential for the configured Asaas environment."""
 
+from dataclasses import replace
+from secrets import token_urlsafe
+from urllib.parse import urlsplit
+
 from cryptography.fernet import InvalidToken
 from django.conf import settings
-from django.core.exceptions import ImproperlyConfigured, PermissionDenied
+from django.core.exceptions import ImproperlyConfigured, PermissionDenied, ValidationError
+from django.core.validators import validate_email
 from django.db import IntegrityError, transaction
+from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.debug import sensitive_variables
 
@@ -14,6 +20,8 @@ from sales.integrations.asaas.config import AsaasConfig
 from sales.integrations.asaas.dto import AccountVerification
 from sales.integrations.asaas.errors import AsaasError
 from users.models import User
+
+from .webhook_services import EVENTS
 
 
 def _require_admin(actor):
@@ -122,8 +130,106 @@ def disconnect_asaas(*, actor: User, expected_version: str | None = None) -> Non
     _require_version(connection, expected_version)
     if connection is None:
         return
-    if GatewayCharge.objects.filter(environment=connection.environment).exists():
+    from .models import HostedCheckout
+
+    if (connection.webhook_attempted_at or connection.webhook_id
+        or connection.webhook_events.exists() or HostedCheckout.objects.filter(connection=connection).exists()
+        or GatewayCharge.objects.filter(environment=connection.environment).exists()):
         raise AsaasError("financial_history")
     deleted, _ = _unchanged(connection).delete()
     if deleted != 1:
         raise AsaasError("connection_changed")
+
+
+def checkout_origin():
+    try:
+        origin = urlsplit(settings.ASAAS_CHECKOUT_ORIGIN)
+        if (
+            origin.scheme == "https" and origin.hostname and origin.username is None
+            and origin.password is None and origin.port in (None, 443)
+            and origin.path in ("", "/") and not origin.query and not origin.fragment
+        ):
+            return origin.geturl().rstrip("/")
+    except ValueError:
+        pass
+    raise AsaasError("invalid_configuration")
+
+
+def _secret(ciphertext):
+    try:
+        return decrypt(ciphertext)
+    except (InvalidToken, ImproperlyConfigured, ValueError):
+        raise AsaasError("invalid_configuration") from None
+
+
+def client_for_connection(connection):
+    if connection.environment != settings.ASAAS_ENVIRONMENT:
+        raise AsaasError("environment_mismatch")
+    return _client(_secret(connection.api_key_encrypted))
+
+
+@sensitive_variables("token")
+def webhook_config(connection):
+    config = AsaasConfig.from_settings()
+    if connection:
+        token = _secret(connection.webhook_token_encrypted) if connection.webhook_token_encrypted else ""
+        config = replace(config, webhook_token=token)
+    config.validate_webhook()
+    return config
+
+
+@sensitive_variables("token")
+def configure_asaas_webhook(*, environment):
+    if environment != GatewayEnvironment.SANDBOX or environment != settings.ASAAS_ENVIRONMENT:
+        raise AsaasError("environment_mismatch")
+    if not settings.ASAAS_WEBHOOK_ENABLED:
+        raise AsaasError("integration_disabled")
+    connection = current_asaas_connection()
+    if connection is None or connection.approval_status != "APPROVED":
+        raise AsaasError("not_connected")
+    if connection.webhook_id:
+        return connection.webhook_id
+    url = checkout_origin() + reverse("asaas_webhook")
+    email = settings.ASAAS_WEBHOOK_EMAIL
+    try:
+        validate_email(email)
+    except ValidationError:
+        raise AsaasError("invalid_configuration") from None
+
+    client = client_for_connection(connection)
+    name = f"CETREMER Sandbox {connection.pk}"
+    matches = client.find_webhooks(name=name, url=url)
+    if len(matches) > 1:
+        raise AsaasError("webhook_review_required")
+
+    if matches:
+        if not connection.webhook_token_encrypted or not connection.webhook_attempted_at:
+            raise AsaasError("webhook_review_required")
+        remote_id = matches[0]
+    else:
+        if connection.webhook_attempted_at:
+            raise AsaasError("webhook_review_required")
+        token = token_urlsafe(36)
+        claimed = _unchanged(connection).filter(webhook_attempted_at__isnull=True).update(
+            webhook_token_encrypted=encrypt(token), webhook_attempted_at=timezone.now(),
+        )
+        if not claimed:
+            raise AsaasError("connection_changed")
+        try:
+            remote_id = client.create_webhook({
+                "name": name, "url": url, "email": email, "authToken": token,
+                "enabled": True, "interrupted": False, "sendType": "SEQUENTIALLY",
+                "apiVersion": 3, "events": list(EVENTS),
+            })
+        except AsaasError as error:
+            if error.code in {"request_rejected", "authentication_failed", "rate_limited"}:
+                AsaasConnection.objects.filter(pk=connection.pk, webhook_id="").update(
+                    webhook_attempted_at=None, webhook_token_encrypted="",
+                )
+            raise
+    changed = AsaasConnection.objects.filter(pk=connection.pk, webhook_id="").update(
+        webhook_id=remote_id, webhook_configured_at=timezone.now(),
+    )
+    if not changed and not AsaasConnection.objects.filter(pk=connection.pk, webhook_id=remote_id).exists():
+        raise AsaasError("connection_changed")
+    return remote_id
