@@ -3,6 +3,7 @@
 import uuid
 from decimal import Decimal
 
+from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.validators import MinValueValidator
 from django.db import models
@@ -11,6 +12,22 @@ from django.db import models
 class GatewayEnvironment(models.TextChoices):
     SANDBOX = "sandbox", "Sandbox"
     PRODUCTION = "production", "Produção"
+
+
+class AsaasConnection(models.Model):
+    environment = models.CharField(max_length=12, choices=GatewayEnvironment.choices, unique=True)
+    wallet_id = models.CharField(max_length=100)
+    display_name = models.CharField(max_length=160)
+    approval_status = models.CharField(max_length=60)
+    api_key_encrypted = models.TextField(editable=False)
+    verified_at = models.DateTimeField()
+    updated_at = models.DateTimeField(auto_now=True)
+    updated_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name="+",
+    )
+
+    def __str__(self):
+        return f"{self.get_environment_display()} · {self.display_name}"
 
 
 class GatewayCharge(models.Model):

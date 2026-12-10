@@ -1,6 +1,7 @@
 """Read-only Asaas client with fixed destinations and no automatic redirects/retries."""
 
 import json
+import re
 from decimal import Decimal
 from http.client import HTTPException
 from urllib.error import HTTPError, URLError
@@ -8,7 +9,7 @@ from urllib.parse import urlencode
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 from .config import AsaasConfig
-from .dto import PaymentPage, PaymentSnapshot, resource_id
+from .dto import AccountVerification, PaymentPage, PaymentSnapshot, resource_id
 from .errors import AsaasError
 
 MAX_RESPONSE_BYTES = 512 * 1024
@@ -76,6 +77,30 @@ class AsaasClient:
         else:
             code = "request_rejected"
         return AsaasError(code, http_status=status)
+
+    def get_account_verification(self) -> AccountVerification:
+        wallets = self._get("/wallets/")
+        records = wallets.get("data")
+        if (
+            not isinstance(records, list)
+            or len(records) != 1
+            or wallets.get("hasMore") is not False
+            or not isinstance(records[0], dict)
+        ):
+            raise AsaasError("invalid_response")
+        wallet_id = records[0].get("id")
+        if not isinstance(wallet_id, str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,100}", wallet_id):
+            raise AsaasError("invalid_response")
+        approval_status = self._get("/myAccount/status/").get("general")
+        if not isinstance(approval_status, str) or not re.fullmatch(r"[A-Z_]{1,60}", approval_status):
+            raise AsaasError("invalid_response")
+        details = self._get("/myAccount/commercialInfo/")
+        names = (details.get("companyName"), details.get("name"))
+        display_name = next(
+            (name.strip()[:160] for name in names if isinstance(name, str) and name.strip()),
+            f"Carteira final {wallet_id[-4:]}",
+        )
+        return AccountVerification(wallet_id, display_name, approval_status)
 
     def get_payment(self, payment_id):
         resource_id(payment_id, "pay_")

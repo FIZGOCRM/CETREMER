@@ -7,6 +7,7 @@ from django.db import models
 from courses.models import Course
 from users.models import StudentProfile
 
+from .gateway_models import AsaasConnection as AsaasConnection
 from .gateway_models import GatewayAttempt as GatewayAttempt
 from .gateway_models import GatewayCharge as GatewayCharge
 from .gateway_models import WebhookEvent as WebhookEvent

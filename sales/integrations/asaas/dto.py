@@ -79,3 +79,10 @@ class PaymentSnapshot:
 class PaymentPage:
     payments: tuple[PaymentSnapshot, ...]
     has_more: bool
+
+
+@dataclass(frozen=True)
+class AccountVerification:
+    wallet_id: str
+    display_name: str
+    approval_status: str
