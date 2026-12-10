@@ -1,0 +1,36 @@
+<h2>Pagamentos</h2>
+<p>Conecte a conta Asaas que receberá as vendas dos cursos.</p>
+<dl>
+  <dt>Ambiente</dt>
+  <dd>{{ asaas_environment }}</dd>
+  <dt>Conexão</dt>
+  {% if asaas_connection %}
+    <dd>{{ asaas_connection.display_name }}</dd>
+    <dd>{% if asaas_connection.approval_status == 'APPROVED' %}Conta aprovada{% else %}Aprovação cadastral pendente{% endif %}</dd>
+    <dt>Último teste</dt>
+    <dd>{{ asaas_connection.verified_at|date:"d/m/Y H:i" }}</dd>
+  {% else %}
+    <dd>Não conectada</dd>
+  {% endif %}
+</dl>
+<p class="muted">As vendas online estão desativadas.</p>
+{% if not asaas_api_enabled %}
+  <p class="muted">A configuração do Asaas está pausada neste servidor.</p>
+{% endif %}
+
+<details{% if form.is_bound %} open{% endif %}>
+  <summary>{% if asaas_connection %}Substituir{% else %}Definir chave{% endif %}</summary>
+  <form method="post" class="gp-form gp-stack">
+    {% csrf_token %}
+    {{ form.as_p }}
+    <button class="btn btn--primary" name="action" value="connect"{% if not asaas_api_enabled %} disabled{% endif %}>Salvar pagamentos</button>
+  </form>
+</details>
+
+<form method="post" class="gp-actions">
+  {% csrf_token %}
+  <button class="btn btn--outline" name="action" value="test_connection"{% if not asaas_api_enabled or not asaas_connection %} disabled{% endif %}>Testar conexão</button>
+  {% if asaas_connection %}
+    <button class="btn btn--outline" name="action" value="disconnect">Desconectar</button>
+  {% endif %}
+</form>

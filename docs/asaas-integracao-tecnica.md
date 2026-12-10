@@ -1,24 +1,24 @@
 # Asaas: infraestrutura de integração preparada
 
-Esta etapa entrega consultas, registros técnicos e recepção de eventos. **Não cria cobranças/assinaturas no Asaas, não aprova pedidos e não renova acesso.** O checkout continua indisponível enquanto as regras comerciais são confirmadas e o fluxo financeiro não está implementado.
+Esta etapa entrega conexão pelo painel, consultas, registros técnicos e a base para recepção de eventos. **Não cria cobranças/assinaturas no Asaas, não aprova pedidos e não renova acesso.** O checkout continua indisponível enquanto as regras comerciais são confirmadas e o fluxo financeiro não está implementado.
 
 ## Organização
 
 | Componente | Responsabilidade |
 | --- | --- |
 | `sales/integrations/asaas/config.py` | Configuração única do servidor, ambiente, validação e indicadores públicos sem segredos. |
-| `sales/integrations/asaas/client.py` | Consultar cobrança por ID e pesquisar por referência, com transporte injetável, timeout e destinos fixos. |
+| `sales/integrations/asaas/client.py` | Consultar a conta, consultar cobranças por ID e pesquisar por referência, com transporte injetável, timeout e destinos fixos. |
 | `sales/integrations/asaas/dto.py` | Converter a resposta em metadados tipados: ID, cliente, valor, status, meio, vencimento e referência. |
 | `sales/gateway_models.py` | Cobranças locais de integração, tentativas de conferência e caixa de entrada de eventos. |
 | `sales/payment_services.py` | Preparação local idempotente e conferência de correspondência com o provedor. |
 | `sales/webhook_services.py` | Minimização, impressão de conteúdo e persistência idempotente por ambiente/ID. |
 | `sales/webhook_views.py` | Adaptador HTTP que autentica, limita e recebe JSON; não executa regras financeiras. |
 
-Os models técnicos são descobertos pelo Django através de `sales/models.py`. A migration `sales.0005_gateway_records_webhook_inbox` cria as estruturas. Foi verificada em banco de teste; antes de atualizar uma instalação real, fazer backup e aplicar `python manage.py migrate` no ambiente correspondente.
+Os models técnicos são descobertos pelo Django através de `sales/models.py`. A migration `sales.0005_gateway_records_webhook_inbox` cria os registros técnicos. A `sales.0006_asaas_connection` adiciona o vínculo criptografado por ambiente. Foi verificada em banco de teste; antes de atualizar uma instalação real, fazer backup e aplicar `python manage.py migrate` no ambiente correspondente.
 
-## Configuração única
+## Conectar uma conta Asaas existente
 
-Configurar no ambiente protegido do servidor ou `.env` não versionado:
+O administrador abre **Configurações → Pagamentos**, informa a chave dedicada e salva. A aplicação verifica a carteira e a situação cadastral antes de gravar. A chave fica criptografada no servidor, e a página mostra o ambiente, a conta, a aprovação e o último teste. A FIZGO controla a disponibilidade do teste no ambiente protegido do servidor.
 
 ```dotenv
 ASAAS_ENVIRONMENT=sandbox
@@ -31,13 +31,13 @@ ASAAS_TIMEOUT=10
 
 - API e webhook ficam desativados por padrão e possuem habilitação independente. Alterar essas flags não disponibiliza criação de cobranças nesta versão.
 - Os únicos ambientes aceitos são `sandbox` e `production`, associados aos hosts HTTPS oficiais. A integração não aceita URL base configurável nem segue redirecionamentos. O cliente envia `access_token` e `User-Agent`; requisições GET não têm body. [Autenticação Asaas](https://docs.asaas.com/docs/autentica%C3%A7%C3%A3o-1).
-- `ASAAS_API_KEY` é a credencial da conta daquele ambiente. Não inserir no frontend, logs ou repositório. [Gestão de chaves](https://docs.asaas.com/docs/chaves-de-api).
+- `ASAAS_API_KEY` permanece como configuração legada de consultas técnicas em ambientes privados. A conexão do painel usa exclusivamente a chave armazenada para o ambiente. Em `core.settings_public`, o ambiente é produção, a chave legada fica vazia e o webhook permanece desligado. [Gestão de chaves](https://docs.asaas.com/docs/chaves-de-api)
 - `ASAAS_WEBHOOK_TOKEN` é um segredo próprio de 32 a 255 caracteres, sem espaços, diferente da chave da API. A implementação aceita caracteres ASCII imprimíveis. Configurar o mesmo valor como token de autenticação do webhook. O Asaas o envia em `asaas-access-token`. [Recepção de eventos](https://docs.asaas.com/docs/receba-eventos-do-asaas-no-seu-endpoint-de-webhook).
 - Timeout de 1 a 30 segundos, padrão 10. Falhas são classificadas sem persistir mensagens ou respostas brutas que possam conter segredos.
 
 Os campos históricos de gateway em `CreatorProfile` e `SiteSettings` foram preservados no banco, mas **não são consultados pela integração nem editados pelo painel/Django Admin**. Não há fallback automático para esses valores. Uma futura remoção dos campos exige revisão própria dos dados.
 
-O painel mostra somente ambiente e se a configuração local está habilitada. Isso não comprova conexão, aprovação da conta ou homologação.
+O teste da conta usa consultas ao Asaas sem gerar cobranças. Uma chave de outra carteira, uma falha de rede ou uma troca concorrente preservam a conexão existente. A aprovação cadastral permite seguir com homologação. O checkout permanece indisponível nesta entrega. [Guia da Danubia](guia-asaas-danubia.md)
 
 ## Webhook: recebimento não é aprovação
 

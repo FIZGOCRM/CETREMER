@@ -19,3 +19,12 @@ class SiteConfigurationForm(forms.ModelForm):
   super().__init__(*args,**kwargs)
   keys=SECTIONS.get(section,[]) if section is not None else set(self.data)|set(self.files)
   self.fields={key:field for key,field in self.fields.items() if key in keys}
+
+
+class AsaasConnectionForm(forms.Form):
+    asaas_api_key = forms.CharField(
+        label="Chave da API", required=False, max_length=8192,
+        widget=forms.PasswordInput(
+            render_value=False, attrs={"autocomplete": "off", "spellcheck": "false"},
+        ),
+    )
