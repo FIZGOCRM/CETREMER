@@ -1,20 +1,55 @@
-"""Read-only Asaas client with fixed destinations and no automatic redirects/retries."""
+"""Asaas client with fixed destinations and no automatic redirects/retries."""
 
 import json
 import re
 from decimal import Decimal
 from http.client import HTTPException
 from urllib.error import HTTPError, URLError
-from urllib.parse import urlencode
+from urllib.parse import parse_qs, urlencode, urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
+from uuid import UUID
 
 from django.views.decorators.debug import sensitive_variables
 
 from .config import AsaasConfig
-from .dto import AccountVerification, PaymentPage, PaymentSnapshot, resource_id
+from .dto import AccountVerification, CheckoutSnapshot, PaymentPage, PaymentSnapshot, resource_id
 from .errors import AsaasError
 
 MAX_RESPONSE_BYTES = 512 * 1024
+
+
+CHECKOUT_HOSTS = {"sandbox": "sandbox.asaas.com", "production": "asaas.com"}
+CHECKOUT_PATH = re.compile(r"/(?:[0-9]+/)?checkoutSession/show(?:/([a-zA-Z0-9-]+))?/?$")
+
+
+def checkout_uuid(value):
+    try:
+        return str(UUID(str(value)))
+    except (ValueError, TypeError, AttributeError):
+        raise AsaasError("invalid_checkout_id") from None
+
+
+def hosted_url(checkout_id, environment, link=None):
+    checkout_id = checkout_uuid(checkout_id)
+    host = CHECKOUT_HOSTS[environment]
+    if link is None:
+        return f"https://{host}/checkoutSession/show?{urlencode({'id': checkout_id})}"
+    try:
+        parsed = urlsplit(link)
+        match = CHECKOUT_PATH.fullmatch(parsed.path)
+        ident = match.group(1) if match else None
+        if match and not ident:
+            ident = (parse_qs(parsed.query).get("id") or [""])[0]
+        if (
+            len(link) <= 500 and parsed.scheme == "https"
+            and parsed.netloc in {host, f"www.{host}"}
+            and ident and checkout_uuid(ident) == checkout_id
+        ):
+            return link
+    except (TypeError, ValueError, AttributeError):
+        pass
+    raise AsaasError("invalid_checkout_url")
+
 
 
 class NoRedirect(HTTPRedirectHandler):
@@ -27,21 +62,25 @@ class AsaasClient:
         self.config = config or AsaasConfig.from_settings()
         self.transport = transport or build_opener(NoRedirect()).open
 
-    @sensitive_variables("request", "body", "payload")
     def _get(self, path, params=None):
+        return self._request(path, params=params)
+
+    @sensitive_variables("data", "headers", "request", "body", "payload")
+    def _request(self, path, *, params=None, data=None):
         self.config.validate_api()
         url = self.config.base_url + path
         if params:
             url += "?" + urlencode(params)
-        request = Request(
-            url,
-            method="GET",
-            headers={
-                "access_token": self.config.api_key,
-                "User-Agent": "CETREMER/1.0",
-                "Accept": "application/json",
-            },
-        )
+        headers = {
+            "access_token": self.config.api_key,
+            "User-Agent": "CETREMER/1.0",
+            "Accept": "application/json",
+        }
+        body = None
+        if data is not None:
+            headers["Content-Type"] = "application/json"
+            body = json.dumps(data, allow_nan=False).encode()
+        request = Request(url, data=body, method="POST" if body is not None else "GET", headers=headers)
         try:
             with self.transport(
                 request, timeout=float(self.config.timeout)
@@ -136,6 +175,42 @@ class AsaasClient:
         return PaymentPage(
             tuple(PaymentSnapshot.from_payload(item) for item in data), has_more
         )
+
+    @sensitive_variables("body")
+    def create_webhook(self, body):
+        return checkout_uuid(self._request("/webhooks", data=body).get("id"))
+
+    @sensitive_variables("payload", "records")
+    def find_webhooks(self, *, name, url):
+        payload = self._get("/webhooks", {"limit": 20, "offset": 0})
+        records = payload.get("data")
+        if not isinstance(records, list) or payload.get("hasMore") is not False:
+            raise AsaasError("invalid_response")
+        return [
+            checkout_uuid(record.get("id"))
+            for record in records
+            if isinstance(record, dict) and (record.get("name"), record.get("url")) == (name, url)
+        ]
+
+    def create_checkout(self, reference, items, callback_url, *, billing_types):
+        reference = checkout_uuid(reference)
+        payload = self._request("/checkouts", data={
+            "billingTypes": list(billing_types),
+            "chargeTypes": ["DETACHED"],
+            "minutesToExpire": 60,
+            "externalReference": reference,
+            "callback": {field: callback_url for field in ("successUrl", "cancelUrl", "expiredUrl")},
+            "items": items,
+        })
+        identity = checkout_uuid(payload.get("id"))
+        return CheckoutSnapshot(identity, hosted_url(identity, self.config.environment, payload.get("link")))
+
+    def find_checkout_payments(self, checkout_id):
+        payload = self._get("/payments", {"checkoutSession": checkout_uuid(checkout_id), "limit": 2, "offset": 0})
+        data, has_more = payload.get("data"), payload.get("hasMore")
+        if not isinstance(data, list) or len(data) > 2 or not isinstance(has_more, bool):
+            raise AsaasError("invalid_response")
+        return PaymentPage(tuple(PaymentSnapshot.from_payload(item) for item in data), has_more)
 
     def create_payment(self, **kwargs):
         raise AsaasError("billing_not_enabled")
