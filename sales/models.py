@@ -1,6 +1,7 @@
 from decimal import Decimal
 from uuid import uuid4
 
+from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.validators import MinValueValidator
 from django.db import models
@@ -185,6 +186,7 @@ class HostedCheckout(models.Model):
     environment = models.CharField(max_length=12)
     connection = models.ForeignKey("sales.AsaasConnection", on_delete=models.PROTECT, related_name="checkouts")
     billing_types = models.JSONField()
+    buyer = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
     browser_id = models.UUIDField()
     course = models.ForeignKey(Course, on_delete=models.PROTECT)
     email = models.EmailField()
@@ -198,6 +200,11 @@ class HostedCheckout(models.Model):
 
     class Meta:
         constraints = [
+            models.UniqueConstraint(
+                fields=["connection", "course", "buyer"],
+                condition=models.Q(environment="production", status="PENDING", buyer__isnull=False),
+                name="one_pending_production_pilot",
+            ),
             models.UniqueConstraint(fields=["environment", "provider_id"],
                 condition=~models.Q(provider_id=""), name="hosted_checkout_provider_unique"),
             models.UniqueConstraint(fields=["environment", "payment_id"],

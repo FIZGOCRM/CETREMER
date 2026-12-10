@@ -42,6 +42,8 @@ def checkout_connection(request, course):
     methods = settings.ASAAS_CHECKOUT_METHODS
     if not methods or not set(methods).issubset(PAYMENT_LABELS):
         return None
+    if environment == "production" and len(methods) != 1:
+        return None
     if mode == "pilot" and not (
         request.user.is_authenticated and request.user.is_active
         and request.user.role == User.Role.STUDENT
@@ -113,19 +115,31 @@ def checkout_context(request, course):
     }
 
 
+def matches_pilot_snapshot(checkout, offer):
+    return (
+        offer and checkout.amount == offer.amount
+        and tuple(checkout.billing_types) == tuple(settings.ASAAS_CHECKOUT_METHODS)
+    )
+
+
 @transaction.atomic
-def prepare_checkout(reference, course, offer, *, connection, browser_id, email, name, selection):
+def prepare_checkout(reference, course, offer, *, connection, browser_id, buyer, email, name, selection):
     identity = {
         "course": course, "environment": connection.environment,
         "connection": connection, "browser_id": browser_id,
     }
     existing = HostedCheckout.objects.filter(pk=reference, **identity).first()
+    if connection.environment == "production":
+        if buyer is None:
+            raise ValidationError("Entre com a conta autorizada para o piloto.")
+        if existing and (existing.buyer_id != buyer.pk or not matches_pilot_snapshot(existing, offer)):
+            raise ValidationError("A autorização do piloto mudou. Confira o checkout anterior com a equipe.")
+        if not existing and HostedCheckout.objects.filter(
+            connection=connection, course=course, buyer=buyer, status=STATUS.PENDING,
+        ).exists():
+            raise ValidationError("Já existe uma compra pendente para este piloto. Retome na sessão original.")
     if existing:
         return existing, False
-    if connection.environment == "production" and HostedCheckout.objects.filter(
-        connection=connection, course=course, email=email, status=STATUS.PENDING,
-    ).exists():
-        raise ValidationError("Já existe uma compra pendente para este piloto. Retome na sessão original.")
     if User.objects.filter(email__iexact=email).exclude(role=User.Role.STUDENT, is_active=True).exists():
         raise ValidationError("Não foi possível usar este e-mail para a compra.")
     choices = {str(bump.pk): (bump, term) for bump, term in available_bumps(course)}
@@ -148,7 +162,7 @@ def prepare_checkout(reference, course, offer, *, connection, browser_id, email,
         raise ValidationError("Revise o prazo de acesso dos cursos selecionados.")
     checkout, created = HostedCheckout.objects.get_or_create(
         pk=reference, **identity, defaults={
-            "email": email, "name": name, "amount": amount,
+            "buyer": buyer, "email": email, "name": name, "amount": amount,
             "billing_types": list(settings.ASAAS_CHECKOUT_METHODS),
         },
     )
@@ -238,9 +252,14 @@ def _apply_payment(checkout_id, payment):
     items = list(checkout.items.select_related("course").order_by("pk"))
     if not items:
         raise AsaasError("checkout_items_missing")
+    if checkout.environment == "production" and checkout.buyer_id is None:
+        raise AsaasError("checkout_buyer_missing")
     for item in items:
         try:
-            user = enroll_student(course=item.course, email=checkout.email, full_name=checkout.name, source="purchase")
+            user = enroll_student(
+                course=item.course, student_id=checkout.buyer_id, email=checkout.email,
+                full_name=checkout.name, source="purchase",
+            )
         except ValidationError:
             raise AsaasError("checkout_student_unavailable") from None
         if not user.is_active:

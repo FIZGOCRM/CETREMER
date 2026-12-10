@@ -1,3 +1,4 @@
+from datetime import date
 from decimal import Decimal
 from unittest.mock import patch
 
@@ -9,11 +10,11 @@ from django.utils import timezone
 
 from core.crypto import encrypt
 from core.portal_routing import allows_path
-from courses.models import Course
+from courses.models import Course, Enrollment
 from users.models import User
 
 from .asaas_connections import configure_asaas_webhook
-from .integrations.asaas.dto import AccountVerification, CheckoutSnapshot
+from .integrations.asaas.dto import AccountVerification, CheckoutSnapshot, PaymentPage, PaymentSnapshot
 from .integrations.asaas.errors import AsaasError
 from .models import AsaasConnection, HostedCheckout, Offer, OrderBump, WebhookEvent
 
@@ -34,6 +35,7 @@ CHECKOUT_ID = "f6b4c216-7879-453d-b993-ede4bcba674f"
     ASAAS_PILOT_EMAIL=EMAIL,
     ASAAS_PILOT_COURSE="approved-pilot",
     ASAAS_PILOT_AMOUNT="9.00",
+    ASAAS_CHECKOUT_METHODS=("CREDIT_CARD",),
     ASAAS_CHECKOUT_ORIGIN=f"https://{STUDENT_HOST}",
     ASAAS_WEBHOOK_EMAIL="alerts@example.test",
 )
@@ -67,6 +69,9 @@ class ProductionPilotTests(TestCase):
             self.assertEqual(self.client.post(self.submit, self.data).status_code, 503)
         with self.settings(ASAAS_PILOT_AMOUNT="8.99"):
             self.assertEqual(self.client.post(self.submit, self.data).status_code, 503)
+        for methods in ((), ("PIX", "CREDIT_CARD")):
+            with self.settings(ASAAS_CHECKOUT_METHODS=methods):
+                self.assertEqual(self.client.post(self.submit, self.data).status_code, 503)
         self.assertContains(self.client.get(self.url), "Pagar no Asaas")
         response = self.client.post(self.submit, self.data)
         self.assertEqual(response.status_code, 302)
@@ -146,3 +151,46 @@ class ProductionPilotTests(TestCase):
         self.assertEqual(other_browser.post(self.submit, self.data).status_code, 400)
         self.assertEqual(HostedCheckout.objects.count(), 1)
         client.return_value.create_checkout.assert_called_once()
+
+    @patch("sales.hosted_checkout.client_for_connection")
+    def test_changed_method_never_reopens_the_previous_checkout(self, client):
+        client.return_value.config.environment = "production"
+        client.return_value.create_checkout.return_value = CheckoutSnapshot(
+            CHECKOUT_ID, f"https://asaas.com/checkoutSession/show/{CHECKOUT_ID}",
+        )
+        self.client.force_login(self.student)
+        with self.settings(ASAAS_CHECKOUT_METHODS=("CREDIT_CARD",)):
+            self.client.get(self.url)
+            self.assertEqual(self.client.post(self.submit, self.data).status_code, 302)
+        purchase = HostedCheckout.objects.get()
+        with self.settings(ASAAS_CHECKOUT_METHODS=("PIX",)):
+            self.assertEqual(self.client.post(self.submit, self.data).status_code, 400)
+            status = self.client.get(reverse("hosted_checkout_status", args=[purchase.pk]))
+            self.assertNotContains(status, CHECKOUT_ID)
+        client.return_value.create_checkout.assert_called_once()
+
+    @patch("sales.hosted_checkout.client_for_connection")
+    def test_paid_pilot_assigns_access_to_authenticated_buyer_after_email_change(self, client):
+        api = client.return_value
+        api.config.environment = "production"
+        api.create_checkout.return_value = CheckoutSnapshot(
+            CHECKOUT_ID, f"https://asaas.com/checkoutSession/show/{CHECKOUT_ID}",
+        )
+        self.client.force_login(self.student)
+        self.client.get(self.url)
+        self.assertEqual(self.client.post(self.submit, self.data).status_code, 302)
+        purchase = HostedCheckout.objects.get()
+        User.objects.filter(pk=self.student.pk).update(email="changed@example.test")
+        api.find_checkout_payments.return_value = PaymentPage((PaymentSnapshot(
+            "pay_pilot", "cus_pilot", purchase.amount, "CONFIRMED", "CREDIT_CARD",
+            date(2026, 12, 10), str(purchase.pk),
+        ),), False)
+        receipt = self.client.post(reverse("asaas_webhook"), {
+            "id": "evt_paid_pilot", "event": "CHECKOUT_PAID",
+            "checkout": {"id": CHECKOUT_ID, "externalReference": str(purchase.pk)},
+        }, content_type="application/json", secure=True, HTTP_ASAAS_ACCESS_TOKEN=TOKEN)
+        self.assertEqual(receipt.status_code, 200)
+        call_command("process_asaas_events")
+        enrollment = Enrollment.objects.get(course=self.course)
+        self.assertEqual(enrollment.student.user_id, self.student.pk)
+        self.assertFalse(User.objects.filter(email=EMAIL).exists())

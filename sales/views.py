@@ -3,7 +3,7 @@
 from django import forms
 from django.conf import settings
 from django.core.exceptions import ValidationError
-from django.db import OperationalError
+from django.db import IntegrityError, OperationalError
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.cache import never_cache
@@ -16,7 +16,7 @@ from users.models import User
 
 from .hosted_checkout import (
     BROWSER_SESSION, checkout_connection, checkout_context, checkout_offer, checkout_route,
-    open_hosted_checkout, prepare_checkout, session_key,
+    matches_pilot_snapshot, open_hosted_checkout, prepare_checkout, session_key,
 )
 from .integrations.asaas.errors import AsaasError
 from .models import HostedCheckout
@@ -81,10 +81,11 @@ def process_checkout(request, course_slug):
         try:
             purchase, created = prepare_checkout(
                 reference, course, offer, connection=connection, browser_id=request.session[BROWSER_SESSION],
+                buyer=request.user if request.user.is_authenticated else None,
                 email=form.cleaned_data["email"].lower(),
                 name=form.cleaned_data["name"], selection=set(request.POST.getlist("bumps")),
             )
-        except OperationalError:
+        except (IntegrityError, OperationalError):
             return json_error(
                 "A compra está sendo processada. Aguarde e tente novamente.",
                 status=503, code="checkout_busy",
@@ -115,4 +116,12 @@ def hosted_checkout_status(request, checkout_id):
     )
     if request.session.get(BROWSER_SESSION) != str(purchase.browser_id):
         raise Http404
-    return render(request, "sales/hosted_checkout_status.html", {"purchase": purchase})
+    show_provider_link = purchase.environment == "sandbox"
+    if request.user.is_authenticated and request.user.pk == purchase.buyer_id:
+        connection = checkout_connection(request, purchase.course)
+        if connection and purchase.connection_id == connection.pk:
+            offer = checkout_offer(purchase.course, connection=connection)
+            show_provider_link = show_provider_link or matches_pilot_snapshot(purchase, offer)
+    return render(request, "sales/hosted_checkout_status.html", {
+        "purchase": purchase, "show_provider_link": show_provider_link,
+    })
