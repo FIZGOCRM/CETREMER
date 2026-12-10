@@ -206,3 +206,60 @@ class HostedCheckoutTests(TestCase):
         with self.settings(ASAAS_ENVIRONMENT="production", ASAAS_CHECKOUT_MODE="public"):
             self.assertEqual(self.client.post(reverse("process_checkout", args=[self.course.slug])).status_code, 503)
         self.api.create_checkout.assert_not_called()
+
+    def test_expired_pending_checkout_does_not_grant_access(self):
+        _, purchase = self.start()
+        self.assertEqual(self.webhook(purchase, "CHECKOUT_EXPIRED", "evt_expired").status_code, 200)
+        call_command("process_asaas_events")
+        purchase.refresh_from_db()
+        self.assertEqual(purchase.status, HostedCheckout.Status.EXPIRED)
+        self.assertFalse(Enrollment.objects.exists())
+        self.assertFalse(Order.objects.exists())
+
+    def test_partial_refund_goes_to_review_without_ending_access(self):
+        _, purchase = self.start()
+        payment = self.provider_paid(purchase, method="CREDIT_CARD")
+        self.api.find_checkout_payments.return_value = PaymentPage((payment,), False)
+        self.assertEqual(self.webhook(purchase, "CHECKOUT_PAID", "evt_paid").status_code, 200)
+        call_command("process_asaas_events")
+        response = self.client.post(reverse("asaas_webhook"), {
+            "id": "evt_partial", "event": "PAYMENT_PARTIALLY_REFUNDED",
+            "payment": {"id": payment.gateway_id},
+        }, content_type="application/json", HTTP_ASAAS_ACCESS_TOKEN=TOKEN, secure=True)
+        self.assertEqual(response.status_code, 200)
+        call_command("process_asaas_events")
+        self.assertEqual(WebhookEvent.objects.get(event_id="evt_partial").status, "review")
+        self.assertEqual(Order.objects.get().status, Order.Status.COMPLETED)
+        self.assertTrue(access_decision(Enrollment.objects.get()).allowed)
+
+    def test_wrong_provider_reference_goes_to_review(self):
+        _, purchase = self.start()
+        payment = self.provider_paid(purchase)
+        self.api.find_checkout_payments.return_value = PaymentPage((
+            PaymentSnapshot(payment.gateway_id, payment.customer_id, payment.amount, payment.status,
+                            payment.billing_type, payment.due_on, "reference-for-another-checkout"),
+        ), False)
+        self.assertEqual(self.webhook(purchase, "CHECKOUT_PAID", "evt_bad_reference").status_code, 200)
+        call_command("process_asaas_events")
+        self.assertEqual(WebhookEvent.objects.get(event_id="evt_bad_reference").status, "review")
+        self.assertFalse(Order.objects.exists())
+
+    def test_payment_before_checkout_link_is_reconciled_after_link_arrives(self):
+        self.api.create_checkout.side_effect = AsaasError("network_error")
+        _, purchase = self.start()
+        payment = self.provider_paid(purchase)
+        self.api.find_checkout_payments.return_value = PaymentPage((payment,), False)
+        response = self.client.post(reverse("asaas_webhook"), {
+            "id": "evt_before_link", "event": "PAYMENT_RECEIVED",
+            "payment": {"id": payment.gateway_id, "checkoutSession": CHECKOUT_ID},
+        }, content_type="application/json", HTTP_ASAAS_ACCESS_TOKEN=TOKEN, secure=True)
+        self.assertEqual(response.status_code, 200)
+        call_command("process_asaas_events")
+        self.assertFalse(Order.objects.exists())
+
+        self.assertEqual(self.webhook(purchase, "CHECKOUT_CREATED", "evt_link_after_payment").status_code, 200)
+        call_command("process_asaas_events")
+        call_command("process_asaas_events")
+        purchase.refresh_from_db()
+        self.assertEqual(purchase.status, HostedCheckout.Status.PAID)
+        self.assertEqual(Order.objects.count(), 1)

@@ -10,6 +10,14 @@ from zoneinfo import ZoneInfo
 
 
 def due_jobs(now,state):
+    if os.environ.get('DJANGO_SETTINGS_MODULE') == 'core.settings_asaas_sandbox':
+        minute = now.strftime('%Y-%m-%dT%H:%M')
+        if (
+            os.environ.get('ASAAS_WEBHOOK_ENABLED', '').lower() in ('true', '1', 'yes')
+            and state.get('process_asaas_events') != minute
+        ):
+            return [('process_asaas_events', minute)]
+        return []
     day=now.strftime('%Y-%m-%d')
     slot=now.replace(minute=now.minute//15*15).strftime('%Y-%m-%dT%H:%M')
     result=[]
@@ -17,13 +25,6 @@ def due_jobs(now,state):
         result.append(('run_daily_notifications',day))
     if state.get('run_live_reminders')!=slot:
         result.append(('run_live_reminders',slot))
-    minute = now.strftime('%Y-%m-%dT%H:%M')
-    if (
-        os.environ.get('DJANGO_SETTINGS_MODULE') == 'core.settings_asaas_sandbox'
-        and os.environ.get('ASAAS_WEBHOOK_ENABLED', '').lower() in ('true', '1', 'yes')
-        and state.get('process_asaas_events') != minute
-    ):
-        result.append(('process_asaas_events', minute))
     if (now.hour,now.minute)>=(4,15) and state.get('backup')!=day:
         result.append(('backup',day))
     return result

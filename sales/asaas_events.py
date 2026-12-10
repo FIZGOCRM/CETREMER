@@ -8,8 +8,9 @@ from django.db.models import F, Q
 from django.utils import timezone
 
 from .gateway_models import GatewayEnvironment, WebhookEvent
-from .hosted_checkout import apply_checkout_event
+from .hosted_checkout import CHECKOUT_NOT_LINKED, apply_checkout_event
 from .integrations.asaas.errors import AsaasError
+from .models import HostedCheckout
 
 
 STATUS = WebhookEvent.Status
@@ -41,7 +42,7 @@ def process_asaas_events(*, limit):
         event = claim.select_related("connection").get()
         status, code, retry_at = STATUS.PROCESSED, "", None
         try:
-            apply_checkout_event(event)
+            code = apply_checkout_event(event) or ""
         except (AsaasError, OperationalError) as error:
             if isinstance(error, AsaasError):
                 code = error.code
@@ -54,5 +55,13 @@ def process_asaas_events(*, limit):
                 status = STATUS.RETRY
                 retry_at = timezone.now() + timedelta(seconds=min(1800, 30 * 2 ** (event.attempts - 1)))
         claim.update(status=status, next_attempt_at=retry_at, lease_until=None, last_error_code=code)
+        # Cover a link committed by another process while this receipt was still leased.
+        if code == CHECKOUT_NOT_LINKED and HostedCheckout.objects.filter(
+            connection_id=event.connection_id, environment=event.environment,
+            provider_id=event.payload["payment"]["checkoutSession"],
+        ).exists():
+            WebhookEvent.objects.filter(pk=receipt_id, last_error_code=code).update(
+                status=STATUS.RECEIVED, last_error_code="",
+            )
         processed += 1
     return processed

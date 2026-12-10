@@ -1,105 +1,42 @@
-# Asaas: infraestrutura de integração preparada
+# Integração Asaas no CETREMER
 
-Esta etapa entrega conexão pelo painel, consultas, registros técnicos e a base para recepção de eventos. **Não cria cobranças/assinaturas no Asaas, não aprova pedidos e não renova acesso.** O checkout continua indisponível enquanto as regras comerciais são confirmadas e o fluxo financeiro não está implementado.
+A conexão do painel consulta a carteira e a aprovação cadastral antes de salvar a chave criptografada. A compra avulsa por Pix e cartão à vista opera no Sandbox isolado. As configurações públicas mantêm a abertura de checkout e o webhook financeiro desligados. A conexão pode ser publicada separadamente para que o titular cadastre a chave diretamente no painel. [Guia da Danubia](guia-asaas-danubia.md)
 
-## Organização
+## Conexão da conta
 
-| Componente | Responsabilidade |
-| --- | --- |
-| `sales/integrations/asaas/config.py` | Configuração única do servidor, ambiente, validação e indicadores públicos sem segredos. |
-| `sales/integrations/asaas/client.py` | Consultar a conta, consultar cobranças por ID e pesquisar por referência, com transporte injetável, timeout e destinos fixos. |
-| `sales/integrations/asaas/dto.py` | Converter a resposta em metadados tipados: ID, cliente, valor, status, meio, vencimento e referência. |
-| `sales/gateway_models.py` | Cobranças locais de integração, tentativas de conferência e caixa de entrada de eventos. |
-| `sales/payment_services.py` | Preparação local idempotente e conferência de correspondência com o provedor. |
-| `sales/webhook_services.py` | Minimização, impressão de conteúdo e persistência idempotente por ambiente/ID. |
-| `sales/webhook_views.py` | Adaptador HTTP que autentica, limita e recebe JSON; não executa regras financeiras. |
+Em **Configurações → Pagamentos**, um administrador informa a chave dedicada. A aplicação verifica ambiente, carteira e situação cadastral. O painel mostra a conta vinculada, a aprovação e o último teste. A troca de chave exige a mesma carteira. Uma conexão com webhook provisionado ou histórico financeiro requer revisão operacional para desvinculação.
 
-Os models técnicos são descobertos pelo Django através de `sales/models.py`. A migration `sales.0005_gateway_records_webhook_inbox` cria os registros técnicos. A `sales.0006_asaas_connection` adiciona o vínculo criptografado por ambiente. Foi verificada em banco de teste; antes de atualizar uma instalação real, fazer backup e aplicar `python manage.py migrate` no ambiente correspondente.
+O cliente usa os hosts oficiais fixos, ignora redirecionamentos da API e aplica timeout de 1 a 30 segundos. A chave do ambiente, o token do webhook e os corpos brutos das respostas ficam fora dos registros operacionais. Os campos históricos de `CreatorProfile` e `SiteSettings` não são fontes de credenciais. [Chaves de API do Asaas](https://docs.asaas.com/docs/chaves-de-api)
 
-## Conectar uma conta Asaas existente
+## Operação no Sandbox
 
-O administrador abre **Configurações → Pagamentos**, informa a chave dedicada e salva. A aplicação verifica a carteira e a situação cadastral antes de gravar. A chave fica criptografada no servidor, e a página mostra o ambiente, a conta, a aprovação e o último teste. A FIZGO controla a disponibilidade do teste no ambiente protegido do servidor.
+1. Usar `core.settings_asaas_sandbox` com banco, uploads e login próprios. O proxy fornece HTTPS, repassa o protocolo e restringe o navegador à homologação. A rota de eventos fica acessível ao Asaas e usa seu próprio token.
+2. Definir `ASAAS_API_ENABLED=True` e `ASAAS_WEBHOOK_ENABLED=True`, informar `ASAAS_CHECKOUT_ORIGIN` com a origem HTTPS e `ASAAS_WEBHOOK_EMAIL` para alertas do webhook. `ASAAS_SANDBOX_PATH_PREFIX` acompanha o prefixo removido pelo proxy quando a homologação tem um caminho próprio no host.
+3. Aplicar as migrations e conectar a conta Sandbox no painel até aparecer **Conta aprovada**. Rodar `python manage.py configure_asaas_webhook`. A aplicação gera um token exclusivo, guarda-o criptografado e registra o ID externo. Se a criação tiver resultado incerto, o comando procura o webhook desta instalação antes de tomar outra ação. Uma configuração ambígua exige revisão.
+4. Usar `ASAAS_CHECKOUT_MODE=pilot` com `ASAAS_PILOT_COURSE` e `ASAAS_PILOT_EMAIL` para limitar a compra a uma oferta e a um aluno autenticado de teste. `ASAAS_CHECKOUT_METHODS` recebe `PIX`, `CREDIT_CARD` ou ambos. O modo `public` do Sandbox também exige que o webhook já tenha recebido evento autenticado. O modo `off` bloqueia novas compras e permite concluir as compras anteriores enquanto o webhook estiver ativo.
+5. Executar o scheduler dedicado ao Sandbox ou chamar `python manage.py process_asaas_events --limit 20`. O comando aceita até 100 eventos e retenta falhas temporárias com atraso progressivo. Eventos em `review` exigem verificação da referência, do pagamento e do código de erro. [Configuração do webhook no Asaas](https://docs.asaas.com/docs/criar-novo-webhook-pela-api)
 
-```dotenv
-ASAAS_ENVIRONMENT=sandbox
-ASAAS_API_ENABLED=False
-ASAAS_API_KEY=
-ASAAS_WEBHOOK_ENABLED=False
-ASAAS_WEBHOOK_TOKEN=
-ASAAS_TIMEOUT=10
-```
+A migration `sales.0005_gateway_records_webhook_inbox` contém os registros antigos de conferência, a `0006_asaas_connection` adiciona a conexão e a `0007_connected_checkout` adiciona as sessões de compra, os itens, os dados de webhook e a fila. As migrations existentes permanecem no grafo.
 
-- API e webhook ficam desativados por padrão e possuem habilitação independente. Alterar essas flags não disponibiliza criação de cobranças nesta versão.
-- Os únicos ambientes aceitos são `sandbox` e `production`, associados aos hosts HTTPS oficiais. A integração não aceita URL base configurável nem segue redirecionamentos. O cliente envia `access_token` e `User-Agent`; requisições GET não têm body. [Autenticação Asaas](https://docs.asaas.com/docs/autentica%C3%A7%C3%A3o-1).
-- `ASAAS_API_KEY` permanece como configuração legada de consultas técnicas em ambientes privados. A conexão do painel usa exclusivamente a chave armazenada para o ambiente. Em `core.settings_public`, o ambiente é produção, a chave legada fica vazia e o webhook permanece desligado. [Gestão de chaves](https://docs.asaas.com/docs/chaves-de-api)
-- `ASAAS_WEBHOOK_TOKEN` é um segredo próprio de 32 a 255 caracteres, sem espaços, diferente da chave da API. A implementação aceita caracteres ASCII imprimíveis. Configurar o mesmo valor como token de autenticação do webhook. O Asaas o envia em `asaas-access-token`. [Recepção de eventos](https://docs.asaas.com/docs/receba-eventos-do-asaas-no-seu-endpoint-de-webhook).
-- Timeout de 1 a 30 segundos, padrão 10. Falhas são classificadas sem persistir mensagens ou respostas brutas que possam conter segredos.
+## Recebimento e confirmação financeira
 
-Os campos históricos de gateway em `CreatorProfile` e `SiteSettings` foram preservados no banco, mas **não são consultados pela integração nem editados pelo painel/Django Admin**. Não há fallback automático para esses valores. Uma futura remoção dos campos exige revisão própria dos dados.
+O adaptador recebe `POST /webhooks/asaas/`, valida `asaas-access-token` e HTTPS, limita JSON a 128 KiB, persiste apenas campos necessários e responde antes de consultar o pagamento. Um reenvio equivalente recebe HTTP 200 e reutiliza o evento existente. Um evento com o mesmo ID e metadados divergentes recebe 409. Token ausente ou inválido recebe 401 quando o webhook está configurado, e indisponibilidade da recepção retorna 503. [Eventos de checkout no Asaas](https://docs.asaas.com/docs/eventos-para-checkout)
 
-O teste da conta usa consultas ao Asaas sem gerar cobranças. Uma chave de outra carteira, uma falha de rede ou uma troca concorrente preservam a conexão existente. A aprovação cadastral permite seguir com homologação. O checkout permanece indisponível nesta entrega. [Guia da Danubia](guia-asaas-danubia.md)
+O comprador é encaminhado ao Asaas com os itens e valores da oferta cadastrada. O retorno ao site só exibe o estado. O worker exige um evento da conta vinculada e confere a compra no Asaas antes de registrar o pedido, atribuir o prazo de acesso ou disparar o primeiro acesso. Um estorno integral confirmado encerra apenas o período da compra. Estorno parcial e contestação vão para revisão. Cancelamento ou expiração sem pagamento não geram pedido ou matrícula.
 
-## Webhook: recebimento não é aprovação
+Se o e-mail de primeiro acesso falhar, o pedido e o período continuam válidos. A falha fica no histórico de e-mails do aluno. Em **Alunos → Acesso**, a equipe pode usar **Enviar primeiro acesso por e-mail** ou **Gerar novo código de acesso**. O reenvio automático do e-mail fica pendente antes do piloto financeiro em produção.
 
-Rota preparada: `POST /webhooks/asaas/`.
+Os comandos `reconcile_asaas_charges` continuam disponíveis para conferir registros antigos de `GatewayCharge`. Sua conferência técnica não aprova pedidos. Seu resultado é independente das sessões do checkout hospedado.
 
-1. Validar a configuração e comparar o token antes de ler/persistir o evento.
-2. Em produção, exigir que o Django reconheça HTTPS. A configuração de um proxy confiável deve ser tratada na implantação; não confiar em headers encaminhados por qualquer origem.
-3. Aceitar somente JSON até 128 KiB e validar campos do envelope.
-4. Preservar apenas campos permitidos: identidade/referência do recurso, valores, estado, datas financeiras e detalhes reduzidos de estorno/encargos. Dados de cartão, tokens, documentos e o payload bruto completo não são armazenados.
-5. Persistir com unicidade de ambiente + ID do evento e responder HTTP 200. Reenvio equivalente retorna 200 sem criar outro registro. Divergência nos metadados suportados retorna 409, preservando o primeiro evento. Diferenças apenas em campos descartados não constituem conflito.
+## Homologação de 10/12/2026
 
-Eventos desconhecidos são guardados com o envelope mínimo, sem executar efeitos. Os registros permanecem em `received` e **ainda não existe worker de aprovação financeira**. Eventos de split e outros produtos fora do escopo não têm tratamento financeiro. O payload minimizado não substitui um arquivo integral do evento nem a consulta do estado atual na API.
+- A implantação privada em `/asaas-conexao-v2/` retornou HTTP 200 em `/healthz/`. A homologação anterior também respondeu 200. As duas usam bancos separados.
+- A conta Sandbox foi conectada pela aba Pagamentos e retornou **Conta aprovada**. Duas execuções do provisionamento retornaram o mesmo webhook `a5743ab6-de3a-4fa9-bbfc-ed79c145e7b5`.
+- O checkout `ad6435f6-e0a2-480d-8ac0-fba48db22967` foi criado por R$ 9,00 com Pix e cartão. O envio repetido reutilizou a mesma sessão. O evento `CHECKOUT_CREATED` foi recebido em HTTPS, autenticado e processado. O pedido continuou pendente.
+- O checkout `37b0952c-9b87-4b11-a80e-c088df5d4a02` foi cancelado pela API oficial do Sandbox. O `CHECKOUT_CANCELED` recebido pelo CETREMER encerrou a sessão sem criar pedido.
+- Um replay identificado, com dados fictícios e consultas à API real do Sandbox, confirmou o cartão histórico `pay_0_i1bku8jc2u0n7w` e o estorno Pix histórico `pay_0_wmi4488lzc3n00`. O resultado local foi um pedido de cartão pago, um único registro de primeiro acesso e o encerramento apenas do período vinculado ao Pix. Reenvios foram deduplicados. O SMTP desse ambiente estava desativado.
+- A nova tentativa no checkout hospedado encontrou a mensagem do Asaas “Tente novamente e verifique o recaptcha”. Nesta rodada ficaram pendentes a renderização do QR e do Pix copia e cola, aprovação e recusa de um cartão novo, e a conclusão de uma nova compra no navegador. Os testes automatizados e o replay não substituem essa etapa. [Cartões e procedimentos de teste do Asaas](https://docs.asaas.com/docs/faq-sandbox)
 
-O Asaas recomenda persistir e confirmar a recepção antes de processamento demorado; eventos podem ser reenviados. [Funcionamento de webhooks](https://docs.asaas.com/docs/about-webhooks). Campos financeiros conhecidos e eventos de estorno são descritos na [referência de cobranças](https://docs.asaas.com/docs/webhook-para-cobrancas).
+## Publicação
 
-| Resposta | Significado nesta implementação |
-| --- | --- |
-| 200 | Persistido ou reenvio equivalente. Não significa matrícula liberada. |
-| 400 / 413 / 415 | Evento inválido, corpo excessivo ou tipo de conteúdo incorreto. |
-| 401 | Token inválido ou ausente. |
-| 405 | Método diferente de POST. |
-| 409 | Mesmo ID com metadados suportados divergentes; revisar. |
-| 503 | Recepção desativada/configuração incompleta ou persistência falhou. Não confirmar como recebido. |
-
-Não cadastrar um webhook de produção como fluxo financeiro ativo nesta etapa. A homologação externa precisa de uma conta Sandbox, credenciais próprias e URL pública; nenhum webhook foi cadastrado/publicado automaticamente por este trabalho.
-
-## Preparação e conferência de cobranças
-
-`prepare_charge()` cria somente um registro local associado a um **Order pendente**, com valor/meio já determinados pelo pedido, cliente esperado, vencimento e uma referência UUID. Repetir a preparação com os mesmos dados reutiliza o registro; dados divergentes exigem revisão. Esse serviço ainda não está ligado ao checkout.
-
-`reconcile_charge()` consulta o recurso por ID ou, quando ainda não existe vínculo externo, pesquisa pela referência local. A pesquisa é limitada e nunca gera uma nova cobrança após timeout. A API oferece consulta por ID e filtro `externalReference` para recuperação pontual: [consulta individual](https://docs.asaas.com/reference/recuperar-uma-unica-cobranca), [pesquisa de cobranças](https://docs.asaas.com/reference/listar-cobrancas).
-
-Para associar a cobrança externa, a conferência exige ID compatível, referência, cliente, valor, meio, vencimento e assinatura de origem quando aplicável. Resultado ambíguo ou divergente fica em revisão. Ambiente incorreto é rejeitado antes da chamada externa. Falha de comunicação gera tentativa com código seguro; não há repetição automática de criação.
-
-Estados técnicos:
-
-- `pending`: ainda não consultado.
-- `verified`: correspondência conferida; **não equivale a Order COMPLETED**.
-- `review`: divergência ou ambiguidade que precisa de intervenção.
-- `error`: consulta falhou ou recurso ainda não foi localizado.
-
-Comandos operacionais, após aplicar as migrations:
-
-```powershell
-# Apenas listar a quantidade selecionada, sem rede nem gravação
-python manage.py reconcile_asaas_charges --dry-run
-
-# Conferir até 20 pendentes/falhas no ambiente habilitado
-python manage.py reconcile_asaas_charges --limit 20
-
-# Conferir um registro local específico, inclusive se já foi verificado
-python manage.py reconcile_asaas_charges --charge 123
-```
-
-O limite máximo é 100 por execução. O comando não é agendado automaticamente. Cobranças, tentativas e eventos podem ser inspecionados no Django Admin, sem edição/exclusão por esses formulários.
-
-## O que continua faltando
-
-- Respostas sobre recorrência contínua ou prazo fixo, preços, cancelamento e condições finais.
-- Cadastro/vínculo do pagador e contratação real com Pix/cartão, incluindo autorização do aluno.
-- Criação de cobranças/assinaturas, checkout hospedado e configuração efetiva do webhook no Asaas.
-- Processador financeiro para mapear eventos/consultas em transações de pedido e períodos de acesso, com testes de renovação, atraso, estorno e contestação.
-- Homologação com uma conta Sandbox real e posterior implantação/monitoramento em produção.
-
-Os testes desta etapa usam transporte simulado e SQLite temporário. Não comprovam homologação junto ao Asaas. Credenciais, dados reais de alunos e base operacional não foram utilizados.
+A versão de conexão pode chegar a produção com o checkout desligado. Depois de o titular conectar e testar a conta de produção, cabe à FIZGO preparar webhook, piloto e liberação financeira em uma entrega própria. A rodada de Sandbox não habilita pagamentos nem altera a conta de produção.

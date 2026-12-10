@@ -19,7 +19,7 @@ from users.services import enroll_student, first_access_message, send_first_acce
 from .asaas_connections import checkout_origin, client_for_connection, current_asaas_connection, webhook_config
 from .integrations.asaas.client import checkout_uuid, hosted_url
 from .integrations.asaas.errors import AsaasError
-from .models import HostedCheckout, HostedCheckoutItem, Offer, Order, OrderBump
+from .models import HostedCheckout, HostedCheckoutItem, Offer, Order, OrderBump, WebhookEvent
 
 
 STATUS = HostedCheckout.Status
@@ -27,6 +27,11 @@ BROWSER_SESSION = "hosted_checkout_browser"
 PAYMENT_LABELS = {"PIX": "Pix", "CREDIT_CARD": "Cartão de crédito"}
 CONFIRMED_STATES = {"CONFIRMED", "RECEIVED"}
 CLOSE_EVENTS = {"CHECKOUT_EXPIRED": STATUS.EXPIRED, "CHECKOUT_CANCELED": STATUS.CANCELED}
+PAYMENT_EVENTS = {
+    "PAYMENT_CONFIRMED", "PAYMENT_RECEIVED", "PAYMENT_REFUNDED",
+    "PAYMENT_PARTIALLY_REFUNDED", "PAYMENT_CHARGEBACK_REQUESTED",
+}
+CHECKOUT_NOT_LINKED = "checkout_not_linked"
 
 
 def checkout_connection(request, course):
@@ -158,11 +163,20 @@ def open_hosted_checkout(checkout, *, client=None):
         if exc.code in {"request_rejected", "authentication_failed"}:
             HostedCheckout.objects.filter(pk=checkout.pk, provider_id="", status=STATUS.PENDING).update(status=STATUS.FAILED)
         return
+    _link_provider(checkout, result.gateway_id, result.url)
+
+
+def _link_provider(checkout, provider_id, url):
     matched = HostedCheckout.objects.filter(pk=checkout.pk).filter(
-        Q(provider_id="") | Q(provider_id=result.gateway_id)
-    ).update(provider_id=result.gateway_id, hosted_url=result.url)
+        Q(provider_id="") | Q(provider_id=provider_id)
+    ).update(provider_id=provider_id, hosted_url=url)
     if not matched:
         raise AsaasError("checkout_identity_mismatch")
+    WebhookEvent.objects.filter(
+        connection_id=checkout.connection_id, environment=checkout.environment,
+        status=WebhookEvent.Status.PROCESSED, last_error_code=CHECKOUT_NOT_LINKED,
+        payload__payment__checkoutSession=provider_id,
+    ).update(status=WebhookEvent.Status.RECEIVED, last_error_code="")
 
 
 def _apply_refund(checkout):
@@ -266,15 +280,13 @@ def _resolve_checkout(event):
 
 
 def apply_checkout_event(event, *, client=None):
-    supported = {
-        "CHECKOUT_CREATED", "CHECKOUT_PAID", *CLOSE_EVENTS,
-        "PAYMENT_CONFIRMED", "PAYMENT_RECEIVED", "PAYMENT_REFUNDED",
-        "PAYMENT_PARTIALLY_REFUNDED", "PAYMENT_CHARGEBACK_REQUESTED",
-    }
+    supported = {"CHECKOUT_CREATED", "CHECKOUT_PAID", *CLOSE_EVENTS, *PAYMENT_EVENTS}
     if not event.connection_id or event.event_type not in supported:
         return
     checkout = _resolve_checkout(event)
     if checkout is None:
+        if event.event_type in PAYMENT_EVENTS and event.payload["payment"].get("checkoutSession"):
+            return CHECKOUT_NOT_LINKED
         return
     provider_id = checkout.provider_id
     if event.event_type.startswith("CHECKOUT_"):
@@ -283,11 +295,7 @@ def apply_checkout_event(event, *, client=None):
         if checkout.provider_id and checkout.provider_id != provider_id:
             raise AsaasError("checkout_identity_mismatch")
         link = checkout.hosted_url or hosted_url(provider_id, checkout.environment, info.get("link"))
-        rows = HostedCheckout.objects.filter(pk=checkout.pk).filter(
-            Q(provider_id="") | Q(provider_id=provider_id)
-        ).update(provider_id=provider_id, hosted_url=link)
-        if not rows:
-            raise AsaasError("checkout_identity_mismatch")
+        _link_provider(checkout, provider_id, link)
     if event.event_type == "CHECKOUT_CREATED":
         return
     if event.event_type in CLOSE_EVENTS:

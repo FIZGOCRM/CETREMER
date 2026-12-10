@@ -3,11 +3,11 @@ from unittest.mock import patch
 from cryptography.fernet import Fernet
 from django.core.management import call_command
 from django.test import TestCase
+from django.utils import timezone
 
 from core.crypto import encrypt
 from sales.gateway_models import AsaasConnection, WebhookEvent
 from sales.integrations.asaas.errors import AsaasError
-from django.utils import timezone
 
 
 TOKEN = "webhook-sandbox-test-token-with-enough-characters"
@@ -85,3 +85,11 @@ class ConnectedEventsTests(TestCase):
         call_command("process_asaas_events", limit=20)
         event.refresh_from_db()
         self.assertEqual(event.status, "processed")
+
+    def test_worker_never_processes_when_webhook_is_disabled(self):
+        self.configure_local_token()
+        self.assertEqual(self.post().status_code, 200)
+        with self.settings(ASAAS_WEBHOOK_ENABLED=False), patch("sales.asaas_events.apply_checkout_event") as apply:
+            call_command("process_asaas_events")
+        apply.assert_not_called()
+        self.assertEqual(WebhookEvent.objects.get().status, "received")
