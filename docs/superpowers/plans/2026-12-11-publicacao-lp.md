@@ -1,7 +1,7 @@
 # Roteamento provisório HTTPS da LP
 
 A aplicação reconhece um terceiro host quando o release tem um `landing.env`.
-O Tailscale Funnel termina HTTPS e encaminha para o web GoMut por loopback.
+O Tailscale Funnel termina HTTPS. Um proxy dedicado no loopback aceita apenas o host e as rotas públicas da LP antes de encaminhar ao web GoMut.
 O editor continua no host do produtor. A LP usa o mesmo Django e SQLite.
 
 - [ ] Validar o Compose antigo e o novo sem imprimir os arquivos privados.

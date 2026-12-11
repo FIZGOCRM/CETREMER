@@ -1,0 +1,26 @@
+http:
+  routers:
+    landing:
+      entryPoints: [landing]
+      rule: >-
+        Host(`{{ env "GOMUT_LANDING_HOST" }}`)
+        && (Method(`GET`) || Method(`HEAD`))
+        && (Path(`/`) || Path(`/healthz/`) || Path(`/robots.txt`)
+        || PathPrefix(`/lp-media/`) || PathPrefix(`/static/landing/`)
+        || PathRegexp(`^/static/gomut/painel/fonts/inter-latin-(400|500|600|700)-normal\.woff2$`))
+      middlewares: [landing-headers]
+      service: landing-web
+  middlewares:
+    landing-headers:
+      headers:
+        customRequestHeaders:
+          X-Forwarded-Proto: https
+          X-Forwarded-Host: '{{ env "GOMUT_LANDING_HOST" }}'
+          Cookie: ""
+        customResponseHeaders:
+          Set-Cookie: ""
+  services:
+    landing-web:
+      loadBalancer:
+        servers:
+          - url: http://web:8000
