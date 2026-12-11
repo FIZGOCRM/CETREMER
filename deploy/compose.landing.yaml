@@ -1,0 +1,6 @@
+# Optional host. TLS terminates at the HTTPS ingress.
+services:
+  web:
+    environment:
+      GOMUT_LANDING_HOST: ${GOMUT_LANDING_HOST:?Set GOMUT_LANDING_HOST in landing.env}
+      LANDING_INDEXABLE: ${LANDING_INDEXABLE:-0}
