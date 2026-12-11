@@ -1,0 +1,107 @@
+{% extends 'painel/landing/base.html' %}
+
+{% block content %}
+{% if publish_issues %}
+<section class="gp-card gp-card--clip gp-home-alerts">
+  <header class="gp-card__head"><h2>Antes de publicar <span class="gp-badge gp-badge--warn">{{ publish_issues|length }} pendência{{ publish_issues|pluralize }}</span></h2></header>
+  <ul class="gp-list">
+    {% for issue in publish_issues %}<li class="gp-list__row">
+      <span class="gp-iconbox gp-iconbox--warn">{% include 'painel/partials/icon.html' with icon='alert' %}</span>
+      <div class="gp-list__body">
+        <strong>{% firstof issue.title issue.message issue %}</strong>
+        {% if issue.detail %}<small>{{ issue.detail }}</small>{% endif %}
+      </div>
+      {% if issue.url %}<a class="btn btn--sm" href="{{ issue.url }}">Revisar</a>{% endif %}
+    </li>{% endfor %}
+  </ul>
+</section>
+{% endif %}
+
+<section class="gp-kpis" aria-label="Situação da página">
+  <article class="gp-card gp-kpi">
+    <span class="gp-kpi__label">{% include 'painel/partials/icon.html' with icon='check' %} Versão no ar</span>
+    <strong class="gp-kpi__value">{% if landing_site.published_revision %}v{{ landing_site.published_revision.pk }}{% else %}—{% endif %}</strong>
+    <small class="gp-kpi__hint">{% if landing_site.published_revision %}{{ landing_site.published_revision.created_at|date:'d/m/Y H:i' }}{% else %}Nenhuma publicação{% endif %}</small>
+  </article>
+  <article class="gp-card gp-kpi">
+    <span class="gp-kpi__label">{% include 'painel/partials/icon.html' with icon='edit' %} Rascunho</span>
+    <strong class="gp-kpi__value">{% if has_changes %}Alterado{% else %}Em dia{% endif %}</strong>
+    <small class="gp-kpi__hint">{% if has_changes %}Alterações aguardando publicação{% else %}Sem alterações pendentes{% endif %}</small>
+  </article>
+  {% if visible_class_count != None %}<article class="gp-card gp-kpi">
+    <span class="gp-kpi__label">{% include 'painel/partials/icon.html' with icon='calendar' %} Turmas visíveis</span>
+    <strong class="gp-kpi__value">{{ visible_class_count }}</strong>
+    <small class="gp-kpi__hint">no rascunho</small>
+  </article>{% endif %}
+  <article class="gp-card gp-kpi">
+    <span class="gp-kpi__label">{% include 'painel/partials/icon.html' with icon='store' %} Venda pública</span>
+    <strong class="gp-kpi__value">{% if public_sales %}Ativa{% else %}Desligada{% endif %}</strong>
+    <small class="gp-kpi__hint">Controlada no ambiente</small>
+  </article>
+</section>
+
+<form method="post" id="landing-sections"{% if can_edit != False %} data-gp-dirty data-lp-order{% endif %}>
+  {% csrf_token %}
+  <input type="hidden" name="generation" value="{{ landing_site.generation }}">
+  <div class="gp-split">
+    <section class="gp-card gp-card--clip">
+      <header class="gp-card__head">
+        <div><h2>Seções da página</h2>{% if can_edit != False %}<p class="gp-help">Arraste ou use as setas para mudar a ordem. Cabeçalho e rodapé ficam fixos.</p>{% endif %}</div>
+      </header>
+      <ul class="gp-list" aria-label="Ordem das seções" data-lp-sections>
+        {% for section in sections %}
+        <li class="gp-list__row lp-ed-row{% if not section.visible %} is-hidden{% endif %}" data-lp-row data-lp-label="{{ section.label }}"{% if section.fixed %} data-lp-fixed{% endif %}>
+          <input type="hidden" name="order" value="{{ section.key }}">
+          {% if not section.fixed and can_edit != False %}<span class="gp-handle" draggable="true" aria-hidden="true">{% include 'painel/partials/icon.html' with icon='grip' %}</span>{% endif %}
+          <div class="gp-list__body">
+            <a class="gp-list__title" href="{{ section.action_url }}">{{ section.label }}</a>
+            {% if section.summary %}<small>{{ section.summary }}</small>{% endif %}
+          </div>
+          <div class="lp-ed-row__tools">
+            {% if section.fixed %}<span class="gp-help">Sempre visível</span><input type="hidden" name="visible" value="{{ section.key }}">
+            {% elif can_edit == False %}<span class="gp-badge gp-badge--neutral">{% if section.visible %}Visível{% else %}Oculta{% endif %}</span>
+            {% else %}
+              <div class="lp-ed-sort" data-lp-sort-controls hidden>
+                <button type="button" class="btn btn--icon btn--sm" data-lp-move="up" aria-label="Mover {{ section.label }} para cima">↑</button>
+                <button type="button" class="btn btn--icon btn--sm" data-lp-move="down" aria-label="Mover {{ section.label }} para baixo">↓</button>
+              </div>
+              <label class="gp-check"><input type="checkbox" name="visible" value="{{ section.key }}" aria-label="Mostrar {{ section.label }}"{% if section.visible %} checked{% endif %}> Visível</label>
+            {% endif %}
+            <a class="btn btn--sm" href="{{ section.action_url }}" aria-label="{% if can_edit == False %}Ver{% else %}Editar{% endif %} {{ section.label }}">{% if can_edit == False %}Ver{% else %}Editar{% endif %}</a>
+          </div>
+        </li>
+        {% empty %}<li class="gp-list__row">Nenhuma seção no rascunho.</li>{% endfor %}
+      </ul>
+      <p class="gp-sr-only" aria-live="polite" data-lp-announcement></p>
+    </section>
+
+    <aside class="gp-rail">
+      <section class="gp-card gp-card--pad gp-card--stack">
+        <h2>Endereço público</h2>
+        {% if public_url %}<p class="lp-ed-url"><code class="gp-code-inline">{{ public_url }}</code></p>{% else %}<p class="gp-help">Endereço pendente de configuração.</p>{% endif %}
+        {% if landing_site.published_revision and public_url %}<a class="gp-link" href="{{ public_url }}">Abrir página publicada {% include 'painel/partials/icon.html' with icon='external' %}</a>{% endif %}
+        <p class="gp-help">O endereço, a indexação e a venda pública são definidos no ambiente.</p>
+      </section>
+      {% if not public_sales %}
+      <section class="gp-callout gp-callout--warn">
+        {% include 'painel/partials/icon.html' with icon='alert' %}
+        <div><strong>Venda pública desligada.</strong> As turmas futuras ficam sem preço e checkout para visitantes.</div>
+      </section>
+      {% endif %}
+      {% if landing_site.published_revision %}
+      <section class="gp-card gp-card--pad gp-card--stack">
+        <h2>Última publicação</h2>
+        <p class="gp-help">v{{ landing_site.published_revision.pk }} · {{ landing_site.published_revision.created_at|date:'d/m/Y H:i' }}{% if landing_site.published_revision.author %} · {{ landing_site.published_revision.author }}{% endif %}</p>
+        <a class="gp-link" href="{% url 'painel:landing_publish' %}#historico">Ver histórico de versões</a>
+      </section>
+      {% endif %}
+    </aside>
+  </div>
+  {% if can_edit != False %}<div class="gp-savebar">
+    <span class="gp-savebar__status">Alterações não salvas no rascunho</span>
+    <span class="gp-topbar__spacer"></span>
+    <button class="btn" type="button" data-gp-discard>Descartar alterações</button>
+    <button class="btn btn--primary" type="submit">Salvar rascunho</button>
+  </div>{% endif %}
+</form>
+{% endblock %}

@@ -1,0 +1,23 @@
+<nav class="gp-subnav" aria-label="Campos da landing page">
+  {% if panel_location == 'Configurações' %}
+    <p class="gp-subnav__title">Configurações da página</p>
+    <a class="gp-subnav__item" href="{% url 'painel:landing_edit' 'page' %}"{% if section.key == 'page' %} aria-current="page"{% endif %}>SEO e compartilhamento</a>
+    <a class="gp-subnav__item" href="{% url 'painel:landing_edit' 'brand' %}"{% if section.key == 'brand' %} aria-current="page"{% endif %}>Marca</a>
+    <a class="gp-subnav__item" href="{% url 'painel:landing_edit' 'nav' %}"{% if section.key == 'nav' %} aria-current="page"{% endif %}>Menu e cabeçalho</a>
+    <a class="gp-subnav__item" href="{% url 'painel:landing_edit' 'contact' %}"{% if section.key == 'contact' %} aria-current="page"{% endif %}>Contato</a>
+    <a class="gp-subnav__item" href="{% url 'painel:landing_edit' 'footer' %}"{% if section.key == 'footer' %} aria-current="page"{% endif %}>Rodapé e textos institucionais</a>
+  {% elif panel_location == 'Extras e e-books' %}
+    <p class="gp-subnav__title">Catálogo na landing page</p>
+    <a class="gp-subnav__item" href="{% url 'painel:landing_edit' 'extras' %}"{% if section.key == 'extras' %} aria-current="page"{% endif %}>Cursos extras</a>
+    <a class="gp-subnav__item" href="{% url 'painel:landing_edit' 'ebooks' %}"{% if section.key == 'ebooks' %} aria-current="page"{% endif %}>E-books</a>
+  {% elif panel_location == 'Turmas' %}
+    <p class="gp-subnav__title">Turmas</p>
+    <a class="gp-subnav__item" href="{% url 'painel:landing_edit' 'turmas' %}"{% if section.key == 'turmas' %} aria-current="page"{% endif %}>Seção de turmas</a>
+    {% for item in sections %}{% if item.key|slice:':7' == 'family:' %}
+      <a class="gp-subnav__item" href="{{ item.action_url }}?grupo=turmas#lista-turmas"{% if section.key == item.key %} aria-current="page"{% endif %}>{{ item.label }}</a>
+    {% endif %}{% endfor %}
+  {% else %}
+    <p class="gp-subnav__title">Seções da página</p>
+    {% for item in sections %}<a class="gp-subnav__item" href="{{ item.action_url }}"{% if section.key == item.key %} aria-current="page"{% endif %}>{{ item.label }}{% if not item.visible %} <span class="gp-badge gp-badge--neutral">Oculta</span>{% endif %}</a>{% endfor %}
+  {% endif %}
+</nav>

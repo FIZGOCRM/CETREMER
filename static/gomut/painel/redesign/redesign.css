@@ -61,7 +61,7 @@ html[data-area="painel"]{
   --gp-shadow-sm:0 1px 2px rgba(0,0,0,.25); --gp-shadow-md:var(--gx-shadow-pop);
   --gp-shadow-lg:0 40px 80px -30px rgba(0,0,0,.75); --gp-shadow-drawer:0 40px 80px -30px rgba(0,0,0,.7);
   --gp-overlay:var(--gx-veil);
-  --gp-sidebar-w:268px; --gp-topbar-h:68px; --gp-content-max:1320px;
+  --gp-sidebar-w:268px; --gp-topbar-h:68px;
   --gp-control-h:40px; --gp-control-h-sm:32px; --gp-nav-item-h:38px; --gp-drawer-w:540px; --gp-dialog-w:560px;
   --gp-ease:var(--gx-ease); --gp-t-fast:180ms; --gp-t-panel:350ms;
   --gp-focus:0 0 0 4px var(--gx-ring);
@@ -117,11 +117,11 @@ html[data-area="painel"] :focus-visible{outline:none;box-shadow:var(--gp-focus)!
   background-size:22px 22px,auto;
   -webkit-mask-image:linear-gradient(180deg,#000 30%,transparent); mask-image:linear-gradient(180deg,#000 30%,transparent);
 }
-/* conteúdo alinhado à coluna da esquerda (junto ao menu), não centralizado; o legado usa margin-inline:auto */
-.gp-content{max-width:var(--gp-content-max);margin-inline:0 auto;padding:36px 40px 64px}
+/* O conteúdo ocupa a coluna inteira, com as margens internas do painel. */
+.gp-content{max-width:none;margin-inline:0;padding:36px 40px 64px}
 
 /* ---------------------------------------------------------------- menu lateral */
-.gp-sidebar{width:var(--gp-sidebar-w);overflow-x:hidden;background:var(--gx-sidebar);border-right:1px solid var(--gx-line);transition:background-color .35s}
+.gp-sidebar{width:var(--gp-sidebar-w);overflow-x:hidden;scrollbar-width:none;background:var(--gx-sidebar);border-right:1px solid var(--gx-line);transition:background-color .35s}
 .gp-school,.gp-sidebar__user{width:auto;box-sizing:border-box}
 .gp-brand{height:68px;display:flex;align-items:center;gap:11px;padding:0 22px;border-bottom:0}
 .gp-brand img{height:23px;width:auto}

@@ -1,0 +1,22 @@
+{% with hero=section.data %}<section class="lp-hero" id="{{ section.anchor }}" aria-labelledby="lp-hero-title">
+  {% if hero.background %}<img class="lp-hero__bg {{ hero.background.focus_class }}" src="{{ hero.background.url }}"{% if hero.background.srcset %} srcset="{{ hero.background.srcset }}" sizes="100vw"{% endif %} alt="" width="{{ hero.background.width }}" height="{{ hero.background.height }}" fetchpriority="high">{% endif %}
+  <div class="lp-hero__shade" aria-hidden="true"></div>
+  <div class="lp-hero__glow" aria-hidden="true"></div>
+  <div class="lp-hero__fade" aria-hidden="true"></div>
+  <div class="lp-wrap lp-hero__inner">
+    <div class="lp-hero__col">
+      {% if hero.pill %}<span class="lp-pill">{{ hero.pill }}</span>{% endif %}
+      <h1 class="lp-hero__title" id="lp-hero-title">{{ hero.title_html }}</h1>
+      {% if hero.subtitle %}<p class="lp-hero__sub">{{ hero.subtitle }}</p>{% endif %}
+      {% if hero.cards %}<div class="lp-hero__cards">
+        {% for card in hero.cards %}<div class="lp-hero-card">
+          <div class="lp-hero-card__top"><span class="lp-hero-card__name">{{ card.name }}</span><span class="lp-hero-card__meta">{{ card.meta }}</span></div>
+          <span class="lp-hero-card__text">{{ card.text }}</span>
+          {% if card.cta %}{% include "landing/partials/_cta.html" with cta=card.cta %}{% endif %}
+        </div>
+        {% endfor %}
+      </div>{% endif %}
+      {% if hero.footnote %}<p class="lp-hero__foot">{{ hero.footnote }}</p>{% endif %}
+    </div>
+  </div>
+</section>{% endwith %}

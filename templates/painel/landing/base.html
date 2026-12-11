@@ -1,0 +1,10 @@
+{% extends 'base_painel_gomut.html' %}
+{% load static %}
+
+{% block page_title_text %}Landing page{% endblock %}
+{% block page_class %}landing-workspace{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'landing-editor/editor.css' %}">{% endblock %}
+{% block page_header %}{% include 'painel/landing/_header.html' %}{% endblock %}
+{% block extra_js %}
+<script defer src="{% static 'landing-editor/editor.js' %}"></script>
+{% endblock %}

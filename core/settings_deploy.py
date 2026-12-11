@@ -13,6 +13,7 @@ for name in ('DJANGO_DATABASE_PATH','DJANGO_MEDIA_ROOT'):
         raise ImproperlyConfigured(f'{name} must be an explicit absolute persistent path.')
 
 DEBUG = False
+LANDING_LOCAL_ENABLED = False
 MEDIA_ROOT = Path(os.environ['DJANGO_MEDIA_ROOT'])
 STATIC_ROOT = BASE_DIR / 'staticfiles'
 ROOT_URLCONF = 'core.urls_deploy'

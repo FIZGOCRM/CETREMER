@@ -1,0 +1,574 @@
+{
+  "page": {
+    "seo_title": "Cursos ACLS e PALS em Três Lagoas | Emergensimples",
+    "seo_description": "Cursos presenciais ACLS e PALS com cartão oficial da American Heart Association, em Três Lagoas, MS.",
+    "share_title": "Cursos ACLS e PALS em Três Lagoas",
+    "share_description": "Treinamento prático com cartão oficial AHA válido por 2 anos.",
+    "share_image": {
+      "url": "static/landing/img/compartilhamento.jpg",
+      "alt": "Turma em aula prática de reanimação",
+      "width": 1200,
+      "height": 630
+    }
+  },
+  "brand": {
+    "logo": {
+      "url": "static/landing/img/logo-emergensimples.png",
+      "alt": "Emergensimples",
+      "width": 389,
+      "height": 400
+    },
+    "partner_logo_dark": {
+      "url": "static/landing/img/ipatre-grafite.png",
+      "alt": "IPATRE — Instituto Paulista de Treinamento e Ensino",
+      "width": 830,
+      "height": 218
+    },
+    "partner_logo_light": {
+      "url": "static/landing/img/ipatre-branco.png",
+      "alt": "IPATRE — Instituto Paulista de Treinamento e Ensino",
+      "width": 830,
+      "height": 218
+    }
+  },
+  "nav": {
+    "entries": [
+      {
+        "label": "ACLS",
+        "href": "#acls"
+      },
+      {
+        "label": "PALS",
+        "href": "#pals"
+      },
+      {
+        "label": "Cursos extras",
+        "href": "#cursos-extras"
+      },
+      {
+        "label": "E-books",
+        "href": "#ebooks"
+      },
+      {
+        "label": "Dúvidas",
+        "href": "#duvidas"
+      }
+    ],
+    "login": {
+      "label": "Entrar"
+    },
+    "cta": {
+      "label": "Ver turmas",
+      "href": "#turmas"
+    }
+  },
+  "sections": [
+    {
+      "key": "hero",
+      "anchor": "topo",
+      "data": {
+        "background": {
+          "url": "static/landing/img/topo-sala.jpg",
+          "alt": "",
+          "width": 1200,
+          "height": 675,
+          "srcset": "static/landing/img/topo-sala-960.jpg 960w, static/landing/img/topo-sala.jpg 1200w",
+          "focal": "center 45%"
+        },
+        "pill": "Cartão oficial AHA · Presencial · Três Lagoas, MS",
+        "subtitle": "Treinamento prático com manequins e instrutores credenciados pela American Heart Association.",
+        "cards": [
+          {
+            "name": "ACLS",
+            "meta": "Adultos · 16 h",
+            "text": "Para quem atende adultos em parada cardíaca e arritmias graves: plantonistas de pronto-socorro e UPA, médicos recém-formados, cardiologistas, enfermeiros e quem precisa renovar a certificação exigida no trabalho.",
+            "cta": {
+              "label": "Ver turmas de ACLS",
+              "href": "#acls"
+            }
+          },
+          {
+            "name": "PALS",
+            "meta": "Bebês e crianças · 20 h",
+            "text": "Para quem atende bebês e crianças graves: pediatras, médicos e enfermeiros do pronto atendimento pediátrico e quem precisa renovar a certificação exigida no trabalho.",
+            "cta": {
+              "label": "Ver turmas de PALS",
+              "href": "#pals"
+            }
+          }
+        ],
+        "footnote": "",
+        "title": "Cursos *ACLS* e *PALS*\nem Três Lagoas"
+      },
+      "visible": true
+    },
+    {
+      "key": "chooser",
+      "anchor": "escolha",
+      "data": {
+        "title": "Qual curso faz sentido para você?"
+      },
+      "visible": true
+    },
+    {
+      "key": "family:acls",
+      "anchor": "acls",
+      "data": {
+        "tone": "white",
+        "eyebrow": "ACLS | Emergências em adultos",
+        "title": "Suporte Avançado de Vida Cardiovascular",
+        "meta": "16 horas · Presencial · Material oficial em português",
+        "intro": "Um adulto sofre uma parada cardíaca durante o plantão. O que o monitor indica? Qual é a prioridade? Quem assume cada função? No ACLS, você pratica decisões como essas em cenários simulados de atendimento a adultos.",
+        "photo": {
+          "url": "static/landing/img/acls-desfibrilacao.jpg",
+          "alt": "Alunos do ACLS em cenário de desfibrilação, com monitor e instrutor",
+          "width": 1200,
+          "height": 675,
+          "srcset": "static/landing/img/acls-desfibrilacao-640.jpg 640w, static/landing/img/acls-desfibrilacao.jpg 1200w",
+          "focal": "center 40%"
+        },
+        "practice_title": "O que você vai praticar",
+        "practice": [
+          "Reconhecimento de ritmos cardíacos e de alterações como taquicardia e bradicardia.",
+          "Atendimento à parada cardíaca, com reanimação e uso do desfibrilador nas simulações.",
+          "Manejo das vias aéreas, ventilação e atendimento à parada respiratória.",
+          "Cuidados após a reanimação, comunicação e divisão de funções na equipe."
+        ],
+        "other_label": "Outros temas do programa:",
+        "other_text": "a ementa também aborda síndromes coronarianas agudas e acidente vascular cerebral (AVC).",
+        "assessment_title": "Como funciona a avaliação",
+        "assessment": "São três avaliações práticas, com exercícios de suporte básico de vida e desfibrilação, atendimento à parada respiratória e um cenário integrado de emergência. A prova teórica tem 50 questões de múltipla escolha e exige pelo menos 84% de acertos.",
+        "aside_label": "Turmas de ACLS em Três Lagoas",
+        "turmas": [
+          {
+            "code": "acls-2027-03",
+            "start": "2027-03-05",
+            "end": "2027-03-06",
+            "date_confirmed": false,
+            "city": "Três Lagoas, MS",
+            "manual_status": "soon",
+            "visible": true
+          },
+          {
+            "code": "acls-2027-09",
+            "start": "2027-09-11",
+            "end": "2027-09-12",
+            "date_confirmed": true,
+            "city": "Três Lagoas, MS",
+            "manual_status": "soon",
+            "visible": true
+          }
+        ],
+        "no_turmas_text": "Novas turmas de ACLS serão divulgadas em breve.",
+        "perks": [
+          "Material oficial da AHA em português",
+          "Avaliações práticas e prova teórica",
+          "Cartão oficial AHA válido por 2 anos"
+        ],
+        "family_name": "ACLS",
+        "family_meta": "Adultos · 16 h",
+        "chooser": {
+          "name": "ACLS",
+          "hours_label": "16 horas",
+          "title": "Emergências cardiovasculares em adultos",
+          "text": "Para quem quer treinar o atendimento a adultos em emergências cardiovasculares, como uma parada cardíaca ou uma alteração grave no ritmo do coração."
+        }
+      },
+      "visible": true
+    },
+    {
+      "key": "family:pals",
+      "anchor": "pals",
+      "data": {
+        "tone": "ground",
+        "eyebrow": "PALS | Emergências em bebês e crianças",
+        "title": "Suporte Avançado de Vida em Pediatria",
+        "meta": "20 horas · Presencial · Material oficial em português",
+        "intro": "Uma criança chega ao pronto atendimento com dificuldade para respirar e começa a piorar. No PALS, você treina como identificar a gravidade dessa situação, definir prioridades e atuar com a equipe em cenários de emergência pediátrica.",
+        "photo": null,
+        "practice_title": "O que você vai praticar",
+        "practice": [
+          "Reconhecimento de emergências respiratórias e cardiovasculares em bebês e crianças.",
+          "Manejo das vias aéreas, ventilação e treinamento de acessos vasculares em pediatria.",
+          "Reconhecimento de arritmias e prevenção e atendimento à parada cardiorrespiratória.",
+          "Reanimação pediátrica, comunicação e divisão de funções na equipe."
+        ],
+        "assessment_title": "Como funciona a avaliação",
+        "assessment": "São três avaliações práticas, com exercícios de reanimação e desfibrilação, reanimação em bebês com um ou dois socorristas e cenários integrados de emergências cardíacas e respiratórias. A prova teórica tem 50 questões e exige pelo menos 84% de acertos.",
+        "aside_label": "Turmas de PALS em Três Lagoas",
+        "turmas": [
+          {
+            "code": "pals-2027-04",
+            "start": "2027-04-10",
+            "end": "2027-04-11",
+            "date_confirmed": true,
+            "city": "Três Lagoas, MS",
+            "manual_status": "soon",
+            "visible": true
+          },
+          {
+            "code": "pals-2027-08",
+            "start": "2027-08-14",
+            "end": "2027-08-15",
+            "date_confirmed": true,
+            "city": "Três Lagoas, MS",
+            "manual_status": "soon",
+            "visible": true
+          }
+        ],
+        "no_turmas_text": "Novas turmas de PALS serão divulgadas em breve.",
+        "perks": [
+          "Material oficial da AHA em português",
+          "Avaliações práticas e prova teórica",
+          "Cartão oficial AHA válido por 2 anos"
+        ],
+        "family_name": "PALS",
+        "family_meta": "Bebês e crianças · 20 h",
+        "chooser": {
+          "name": "PALS",
+          "hours_label": "20 horas",
+          "title": "Emergências em bebês e crianças",
+          "text": "Para quem quer treinar o atendimento de bebês e crianças, da identificação de sinais de piora respiratória ou circulatória à reanimação pediátrica."
+        }
+      },
+      "visible": true
+    },
+    {
+      "key": "learn",
+      "anchor": "como-funciona",
+      "data": {
+        "title": "Como você vai aprender",
+        "subtitle": "Da preparação ao cartão oficial de conclusão",
+        "photos": [
+          {
+            "url": "static/landing/img/aprender-teoria.jpg",
+            "alt": "Aula teórica no auditório",
+            "width": 900,
+            "height": 675,
+            "srcset": "static/landing/img/aprender-teoria-480.jpg 480w, static/landing/img/aprender-teoria.jpg 900w"
+          },
+          {
+            "url": "static/landing/img/aprender-ventilacao.jpg",
+            "alt": "Alunos treinando ventilação com bolsa-válvula-máscara",
+            "width": 900,
+            "height": 675,
+            "srcset": "static/landing/img/aprender-ventilacao-480.jpg 480w, static/landing/img/aprender-ventilacao.jpg 900w",
+            "focal": "center 20%"
+          },
+          {
+            "url": "static/landing/img/aprender-megacode.jpg",
+            "alt": "Equipe conduzindo cenário de simulação no manequim",
+            "width": 900,
+            "height": 675,
+            "srcset": "static/landing/img/aprender-megacode-480.jpg 480w, static/landing/img/aprender-megacode.jpg 900w",
+            "focal": "center 25%"
+          }
+        ],
+        "steps": [
+          {
+            "number": "01",
+            "title": "Prepare-se antes do treinamento",
+            "text": "O programa prevê material didático oficial do curso em português, em livro ou e-book, e orientações para a autoavaliação pré-curso na plataforma da American Heart Association. Confira na turma escolhida o formato do material e como você vai recebê-lo."
+          },
+          {
+            "number": "02",
+            "title": "Pratique em estações com instrutores",
+            "text": "Durante o curso, você assiste a videoaulas em português e passa por estações práticas em grupos menores. Com manequins e equipamentos de simulação, você treina habilidades específicas e participa de cenários que exigem tomada de decisão e comunicação em equipe."
+          },
+          {
+            "number": "03",
+            "title": "Receba o cartão oficial de conclusão da AHA",
+            "text": "Ao ser aprovado nas avaliações do ACLS ou do PALS, você recebe o cartão oficial de conclusão da American Heart Association referente ao curso realizado. O cartão tem validade de dois anos."
+          }
+        ]
+      },
+      "visible": true
+    },
+    {
+      "key": "certification",
+      "anchor": "certificacao",
+      "data": {
+        "eyebrow": "Certificação",
+        "title": "O certificado que você leva para o currículo",
+        "entries": [
+          {
+            "title": "Cartão oficial de conclusão da American Heart Association",
+            "text": "ACLS ou PALS, no formato eCard, válido por dois anos."
+          },
+          {
+            "title": "Emitido pelo Instituto Paulista de Treinamento e Ensino (IPATRE)",
+            "text": "centro de treinamento autorizado pela AHA em Santo André, SP, com turmas desde 2009."
+          },
+          {
+            "title": "Autenticidade verificável",
+            "text": "o cartão traz código e QR code para conferência em heart.org/cpr/mycards, por você ou pelo serviço onde trabalha."
+          },
+          {
+            "title": "Reconhecimento internacional",
+            "text": "muitos hospitais, UPAs e serviços exigem ACLS ou PALS em dia para contratar ou manter o plantonista."
+          }
+        ],
+        "requirement": "Para receber o cartão: aprovação nas três avaliações práticas e na prova teórica de 50 questões, com pelo menos 84% de acertos.",
+        "center_label": "IPATRE · SP",
+        "caption": "Ilustração. O cartão oficial é emitido pela American Heart Association por meio do centro de treinamento IPATRE e pode ser conferido pelo QR code."
+      },
+      "visible": true
+    },
+    {
+      "key": "instructors",
+      "anchor": "instrutores",
+      "data": {
+        "title": "Conheça quem conduz o treinamento",
+        "lead": "A CETREMER realiza os cursos em Três Lagoas como polo do Instituto Paulista de Treinamento e Ensino (IPATRE), centro de treinamento autorizado pela American Heart Association. O treinamento segue o programa da American Heart Association e é conduzido por instrutores credenciados, com a equipe médica da Emergensimples, que atua no SAMU e na emergência da região.",
+        "people": [
+          {
+            "name": "Dr. João Gabriel Craveiro",
+            "role": "Instrutor de ACLS · Medicina de Emergência · SAMU e docente de Medicina na UFMS",
+            "registry": "CRM-MS 7199 · RQE 6846",
+            "photo": {
+              "url": "static/landing/img/instrutor-joao-craveiro.jpg",
+              "alt": "Dr. João Gabriel Craveiro",
+              "width": 480,
+              "height": 480
+            }
+          },
+          {
+            "name": "Dr. Ricardo Hatakeyama",
+            "role": "Instrutor de ACLS e ATLS · Cirurgia Geral e do Trauma · SAMU Três Lagoas",
+            "registry": "CRM-MS 6794 · RQE 8044 · RQE 8045",
+            "photo": {
+              "url": "static/landing/img/instrutor-ricardo-hatakeyama.jpg",
+              "alt": "Dr. Ricardo Hatakeyama",
+              "width": 480,
+              "height": 480
+            }
+          },
+          {
+            "name": "Dra. Marisa Prado",
+            "role": "Instrutora de ACLS · Medicina de Emergência",
+            "registry": "CRM-MS 13194",
+            "photo": {
+              "url": "static/landing/img/instrutor-marisa-prado.jpg",
+              "alt": "Dra. Marisa Prado",
+              "width": 480,
+              "height": 480
+            }
+          },
+          {
+            "name": "Dra. Mariana Pittarelli",
+            "role": "Medicina de Emergência (FAMERP) · Emergência Pediátrica (HC-FMUSP)",
+            "registry": "CRM-SP 243731 · RQE 152223",
+            "photo": {
+              "url": "static/landing/img/instrutor-mariana-pittarelli.jpg",
+              "alt": "Dra. Mariana Pittarelli",
+              "width": 480,
+              "height": 480
+            }
+          }
+        ]
+      },
+      "visible": true
+    },
+    {
+      "key": "testimonials",
+      "anchor": "depoimentos",
+      "data": {
+        "eyebrow": "Quem já fez",
+        "title": "Alunos das turmas de Três Lagoas contam como foi",
+        "entries": [
+          {
+            "quote": "Me formei há dez anos. Vim pra reaprender.",
+            "who": "José Jorge, aluno do ACLS"
+          },
+          {
+            "quote": "Acredito que vou sair diferente.",
+            "who": "Carlos, aluno do ACLS"
+          }
+        ]
+      },
+      "visible": true
+    },
+    {
+      "key": "gallery",
+      "anchor": "galeria",
+      "data": {
+        "eyebrow": "Nossas turmas",
+        "title": "É assim um fim de semana de curso",
+        "lead": "Turmas em Três Lagoas com manequins de alta fidelidade, monitor de simulação e instrutores acompanhando cada estação.",
+        "featured": {
+          "image": {
+            "url": "static/landing/img/galeria-turma.jpg",
+            "alt": "Turma de ACLS reunida com os instrutores ao final do curso",
+            "width": 1280,
+            "height": 960,
+            "srcset": "static/landing/img/galeria-turma-720.jpg 720w, static/landing/img/galeria-turma.jpg 1280w",
+            "focal": "center 55%"
+          }
+        },
+        "entries": [
+          {
+            "image": {
+              "url": "static/landing/img/galeria-ventilacao.jpg",
+              "alt": "Instrutor demonstrando ventilação com bolsa-válvula-máscara",
+              "width": 800,
+              "height": 1000,
+              "srcset": "static/landing/img/galeria-ventilacao-480.jpg 480w, static/landing/img/galeria-ventilacao.jpg 800w"
+            }
+          },
+          {
+            "image": {
+              "url": "static/landing/img/galeria-megacode.jpg",
+              "alt": "Alunos em cenário de megacode com monitor",
+              "width": 800,
+              "height": 1000,
+              "srcset": "static/landing/img/galeria-megacode-480.jpg 480w, static/landing/img/galeria-megacode.jpg 800w"
+            }
+          },
+          {
+            "image": {
+              "url": "static/landing/img/galeria-compressoes.jpg",
+              "alt": "Instrutor demonstrando compressões torácicas",
+              "width": 800,
+              "height": 1000,
+              "srcset": "static/landing/img/galeria-compressoes-480.jpg 480w, static/landing/img/galeria-compressoes.jpg 800w"
+            }
+          },
+          {
+            "image": {
+              "url": "static/landing/img/galeria-via-aerea.jpg",
+              "alt": "Instrutor explicando o manejo de via aérea para as alunas",
+              "width": 800,
+              "height": 1000,
+              "srcset": "static/landing/img/galeria-via-aerea-480.jpg 480w, static/landing/img/galeria-via-aerea.jpg 800w"
+            }
+          },
+          {
+            "image": {
+              "url": "static/landing/img/galeria-estacoes.jpg",
+              "alt": "Estações de via aérea com manequins",
+              "width": 800,
+              "height": 1000,
+              "srcset": "static/landing/img/galeria-estacoes-480.jpg 480w, static/landing/img/galeria-estacoes.jpg 800w"
+            }
+          },
+          {
+            "image": {
+              "url": "static/landing/img/galeria-sala-rcp.jpg",
+              "alt": "Sala preparada para o treino de RCP",
+              "width": 800,
+              "height": 1000,
+              "srcset": "static/landing/img/galeria-sala-rcp-480.jpg 480w, static/landing/img/galeria-sala-rcp.jpg 800w"
+            }
+          }
+        ]
+      },
+      "visible": true
+    },
+    {
+      "key": "extras",
+      "anchor": "cursos-extras",
+      "data": {
+        "eyebrow": "Cursos extras",
+        "title": "Continue estudando com a Emergensimples",
+        "lead": "",
+        "entries": []
+      },
+      "visible": false
+    },
+    {
+      "key": "ebooks",
+      "anchor": "ebooks",
+      "data": {
+        "eyebrow": "E-books",
+        "title": "Materiais que acompanham os cursos",
+        "lead": "Materiais de apoio disponíveis no portal do aluno dos cursos selecionados.",
+        "entries": []
+      },
+      "visible": false
+    },
+    {
+      "key": "turmas",
+      "anchor": "turmas",
+      "data": {
+        "title": "Turmas em Três Lagoas",
+        "lead": ""
+      },
+      "visible": true
+    },
+    {
+      "key": "faq",
+      "anchor": "duvidas",
+      "data": {
+        "title": "Dúvidas frequentes",
+        "entries": [
+          {
+            "question": "Qual é o material de estudo?",
+            "answer": "O programa prevê material oficial em português, em livro ou e-book.",
+            "open": true
+          },
+          {
+            "question": "Como faço a inscrição?",
+            "answer": "As inscrições serão divulgadas na seção Turmas."
+          },
+          {
+            "question": "Já sou aluno. Onde acesso meus cursos?",
+            "answer": "Clique em “Entrar”, no topo da página, e use o e-mail e a senha do portal do aluno."
+          },
+          {
+            "question": "O certificado é oficial? Como comprovo?",
+            "answer": "Sim. Você recebe o cartão oficial de conclusão da American Heart Association, emitido pelo IPATRE, centro de treinamento autorizado pela AHA. O cartão tem código e QR code para verificação em heart.org/cpr/mycards e vale por dois anos."
+          }
+        ],
+        "actions": [
+          {
+            "label": "Ver turmas",
+            "href": "#turmas"
+          },
+          {
+            "label": "Falar no WhatsApp",
+            "kind": "contact"
+          }
+        ]
+      },
+      "visible": true
+    }
+  ],
+  "footer": {
+    "wordmark": "EMERGENSIMPLES",
+    "links": [
+      {
+        "kicker": "siga-nos nas redes sociais",
+        "label": "/emergensimples",
+        "href": "https://instagram.com/emergensimples",
+        "external": true
+      },
+      {
+        "kicker": "YouTube",
+        "label": "@EMERGENSIMPLES",
+        "href": "https://www.youtube.com/@EMERGENSIMPLES",
+        "external": true
+      },
+      {
+        "kicker": "acesse nosso site",
+        "label": "www.cetremer.com.br",
+        "href": "https://www.cetremer.com.br",
+        "external": true
+      },
+      {
+        "kicker": "área do aluno",
+        "label": "Entrar",
+        "kind": "login"
+      }
+    ],
+    "legal": [
+      "Cursos presenciais ACLS e PALS realizados em Três Lagoas, MS, pela CETREMER."
+    ],
+    "policy_links": [],
+    "provisional": true
+  },
+  "contact": {
+    "confirmed": false,
+    "whatsapp_url": "",
+    "message": ""
+  }
+}

@@ -1,0 +1,14 @@
+<footer class="lp-footer">
+  <div class="lp-wrap lp-footer__top">
+    <div class="lp-footer__brand">
+      <span class="lp-footer__word">{{ footer.wordmark }}</span>
+      {% if brand.partner_logo_light %}<img class="lp-footer__partner" src="{{ brand.partner_logo_light.url }}" alt="{{ brand.partner_logo_light.alt }}" width="{{ brand.partner_logo_light.width }}" height="{{ brand.partner_logo_light.height }}">{% endif %}
+    </div>
+    {% for link in footer.links %}<div class="lp-footer__link"><span>{{ link.kicker }}</span><a href="{{ link.href }}"{% if link.external %} rel="noopener"{% endif %}>{{ link.label }}</a></div>
+    {% endfor %}
+  </div>
+  <div class="lp-wrap lp-footer__legal">
+    {% for paragraph in footer.legal %}<p>{{ paragraph }}</p>
+    {% endfor %}{% if footer.policy_links %}<p>{% for link in footer.policy_links %}<a href="{{ link.href }}">{{ link.label }}</a>{% if not forloop.last %} · {% endif %}{% endfor %}</p>{% endif %}
+  </div>
+</footer>

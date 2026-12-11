@@ -11,8 +11,14 @@ def public_host(name):
 
 
 PUBLIC_PORTALS = {'student': public_host('GOMUT_STUDENT_HOST'), 'producer': public_host('GOMUT_PRODUCER_HOST')}
-if len(set(PUBLIC_PORTALS.values())) != 2:
-    raise ImproperlyConfigured('Student and producer hosts must be different.')
+if os.environ.get('GOMUT_LANDING_HOST'):
+    PUBLIC_PORTALS['landing'] = public_host('GOMUT_LANDING_HOST')
+if len(set(PUBLIC_PORTALS.values())) != len(PUBLIC_PORTALS):
+    raise ImproperlyConfigured('Public portal hosts must be different.')
+LANDING_LOCAL_ENABLED = False
+LANDING_STUDENT_ORIGIN = 'https://' + PUBLIC_PORTALS['student']
+LANDING_CANONICAL_URL = 'https://' + PUBLIC_PORTALS['landing'] + '/' if 'landing' in PUBLIC_PORTALS else ''
+LANDING_INDEXABLE = os.environ.get('LANDING_INDEXABLE', '0') == '1'
 if not os.environ.get('FIELD_ENCRYPTION_KEY'):
     raise ImproperlyConfigured('FIELD_ENCRYPTION_KEY is required.')
 for name in ('DJANGO_DATABASE_PATH', 'DJANGO_MEDIA_ROOT'):
@@ -21,7 +27,7 @@ for name in ('DJANGO_DATABASE_PATH', 'DJANGO_MEDIA_ROOT'):
 DEBUG = False
 GOMUT_DEMO_MODE = False
 ALLOWED_HOSTS = [*PUBLIC_PORTALS.values(), '127.0.0.1', 'localhost', '[::1]']
-CSRF_TRUSTED_ORIGINS = ['https://' + host for host in PUBLIC_PORTALS.values()]
+CSRF_TRUSTED_ORIGINS = ['https://' + host for name, host in PUBLIC_PORTALS.items() if name != 'landing']
 MEDIA_ROOT = Path(os.environ['DJANGO_MEDIA_ROOT'])
 ROOT_URLCONF = 'core.urls_deploy'
 MIDDLEWARE = [MIDDLEWARE[0], 'whitenoise.middleware.WhiteNoiseMiddleware', *MIDDLEWARE[1:]]

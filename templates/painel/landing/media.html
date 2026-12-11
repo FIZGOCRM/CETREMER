@@ -1,0 +1,70 @@
+{% extends 'painel/landing/base.html' %}
+
+{% block page_title_text %}Mídias · Landing page{% endblock %}
+
+{% block content %}
+<div class="gp-split lp-ed-library" data-lp-library>
+  <div class="gp-rail">
+    {% if can_edit != False %}<section class="gp-card gp-card--pad gp-card--stack" aria-labelledby="landing-upload-title">
+      <h2 id="landing-upload-title">Enviar mídia</h2>
+      <form method="post" enctype="multipart/form-data" class="gp-form gp-stack">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="upload"><input type="hidden" name="generation" value="{{ landing_site.generation }}">
+        <label class="gp-dropzone">
+          {% include 'painel/partials/icon.html' with icon='upload' %}
+          <strong>Escolher arquivo</strong>
+          <span class="gp-dropzone__hint">JPG, PNG ou WebP até 8 MB · MP4 até 80 MB · WebVTT até 200 KB</span>
+          <input type="file" name="file" class="gp-input" accept="image/jpeg,image/png,image/webp,video/mp4,.vtt" required>
+        </label>
+        <div class="gp-grid-2">
+          <label class="gp-label">Nome na biblioteca<input class="gp-input" name="label" maxlength="120"></label>
+          <label class="gp-label">Texto alternativo<input class="gp-input" name="alt" maxlength="160"></label>
+        </div>
+        <label class="gp-check"><input type="checkbox" name="decorative" value="1"> Imagem decorativa</label>
+        <p class="gp-help">Descreva a imagem para quem usa leitor de tela, salvo quando ela for decorativa.</p>
+        <label class="gp-label">Legenda <span class="gp-label__opt">opcional</span><input class="gp-input" name="caption" maxlength="160"></label>
+        <div class="gp-actions"><button type="submit" class="btn btn--primary">{% include 'painel/partials/icon.html' with icon='upload' %} Enviar mídia</button></div>
+      </form>
+    </section>{% endif %}
+
+    <section class="gp-card gp-card--pad gp-card--stack" aria-labelledby="landing-library-title">
+      <h2 id="landing-library-title">Biblioteca de mídias</h2>
+      {% if media_items %}
+      <div class="gp-grid-2" data-lp-library-controls hidden>
+        <label class="gp-label">Buscar mídia<input class="gp-input" type="search" placeholder="Nome ou texto alternativo" data-lp-media-search></label>
+        <label class="gp-label">Tipo<select class="gp-select" data-lp-media-kind><option value="">Todos os tipos</option><option value="image">Imagens</option><option value="video">Vídeos</option><option value="captions">Legendas</option></select></label>
+      </div>
+      <div class="lp-ed-media-grid">
+        {% for item in media_items %}
+        <a class="gp-card lp-ed-tile{% if request.GET.midia == item.pk|stringformat:'s' or not request.GET.midia and forloop.first %} is-selected{% endif %}" href="?midia={{ item.pk }}#detalhes" data-lp-tile data-kind="{{ item.kind }}" data-search="{{ item.label }} {{ item.alt }}"{% if request.GET.midia == item.pk|stringformat:'s' or not request.GET.midia and forloop.first %} aria-current="true"{% endif %}>
+          <span class="lp-ed-tile__img">
+            {% if item.kind == 'image' %}<img src="{% url 'painel:landing_draft_file' item.pk 'w800' %}" alt="" loading="lazy">
+            {% elif item.kind == 'video' %}{% include 'painel/partials/icon.html' with icon='video' %}
+            {% else %}{% include 'painel/partials/icon.html' with icon='file' %}{% endif %}
+          </span>
+          <span class="lp-ed-tile__body">
+            <strong class="lp-ed-tile__name">{{ item.label|default:'Mídia sem nome' }}</strong>
+            <span>{% if item.kind == 'image' %}
+              {% if item.decorative %}<span class="gp-badge gp-badge--neutral">Decorativa</span>
+              {% elif item.alt %}<span class="gp-badge gp-badge--ok">Texto alternativo</span>
+              {% else %}<span class="gp-badge gp-badge--warn">Texto pendente</span>{% endif %}
+              {% elif item.kind == 'video' %}<span class="gp-badge gp-badge--info">Vídeo</span>
+              {% else %}<span class="gp-badge gp-badge--info">Legenda</span>{% endif %}</span>
+          </span>
+        </a>
+        {% endfor %}
+      </div>
+      <p class="gp-empty" data-lp-media-empty hidden>Nenhuma mídia encontrada.</p>
+      {% else %}<p class="gp-empty">A biblioteca ainda está vazia.</p>{% endif %}
+    </section>
+  </div>
+
+  <aside class="gp-rail" id="detalhes">
+    {% for item in media_items %}
+      {% if request.GET.midia == item.pk|stringformat:'s' or not request.GET.midia and forloop.first %}
+      {% include 'painel/landing/_media_detail.html' %}
+      {% endif %}
+    {% endfor %}
+  </aside>
+</div>
+{% endblock %}

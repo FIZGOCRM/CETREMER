@@ -1,10 +1,12 @@
 """Serve uploaded images only; private materials keep authenticated endpoints."""
 import mimetypes
+import posixpath
 from pathlib import Path
 
 from django.conf import settings
 from django.contrib.auth.views import redirect_to_login
 from django.http import FileResponse, Http404
+from django.views.static import serve
 
 PUBLIC_IMAGE_EXTENSIONS = {"png", "jpg", "jpeg", "gif", "webp", "ico", "avif"}
 
@@ -27,3 +29,14 @@ def uploaded_image(request, path):
     response['X-Content-Type-Options']='nosniff'
     response['Cache-Control']='private, no-store'
     return response
+
+
+def development_media(request, path, document_root):
+    normalized = posixpath.normpath(path.replace("\\", "/")).lstrip("/")
+    root = Path(document_root).resolve()
+    target = (root / normalized).resolve()
+    if not target.is_relative_to(root) or target == root:
+        raise Http404
+    if target.relative_to(root).parts[0].casefold() in {"landing", "materials"}:
+        raise Http404
+    return serve(request, normalized, document_root=root)

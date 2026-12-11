@@ -1,0 +1,18 @@
+{% with sec=section.data %}<section class="lp-section" id="{{ section.anchor }}">
+  <div class="lp-wrap lp-stack">
+    <div class="lp-head">{% if sec.eyebrow %}<span class="lp-eyebrow">{{ sec.eyebrow }}</span>{% endif %}<h2 class="lp-h2">{{ sec.title }}</h2>{% if sec.lead %}<p class="lp-lead">{{ sec.lead }}</p>{% endif %}</div>
+    <div class="lp-books">
+      {% for book in sec.entries %}<article class="lp-book" data-offer-type="{{ book.offer_type }}">
+        {% if book.cover %}{% include "landing/partials/_img.html" with image=book.cover img_class="lp-book__cover" sizes="108px" lazy=True %}{% else %}<div class="lp-book__cover lp-book__cover--color" aria-hidden="true">{{ book.cover_label }}</div>{% endif %}
+        <div class="lp-book__body">
+          <span class="lp-book__badge">{{ book.badge }}</span>
+          <h3 class="lp-book__title">{{ book.title }}</h3>
+          {% if book.text %}<p class="lp-book__text">{{ book.text }}</p>{% endif %}
+          {% if book.link %}<a class="lp-book__link" href="{{ book.link.href }}" data-lp-event="lp_ebook_click" data-lp-item="{{ book.code }}">{{ book.link.label }} →</a>{% endif %}
+        </div>
+      </article>
+      {% endfor %}
+    </div>
+    {% if sec.note %}<p class="lp-note">{{ sec.note }}</p>{% endif %}
+  </div>
+</section>{% endwith %}

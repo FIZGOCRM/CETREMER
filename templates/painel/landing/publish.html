@@ -1,0 +1,70 @@
+{% extends 'painel/landing/base.html' %}
+
+{% block page_title_text %}Publicação · Landing page{% endblock %}
+
+{% block content %}
+<section class="gp-card gp-card--pad gp-card--stack">
+  <div class="gp-actions lp-ed-between">
+    <div><h2>Publicação</h2><p class="gp-help">A publicação salva uma versão do conteúdo que pode ser restaurada pelo histórico.</p></div>
+    {% if can_publish and has_changes %}<button class="btn btn--primary" type="button" data-gp-open="#landing-publish-confirm">{% include 'painel/partials/icon.html' with icon='send' %} Revisar e publicar</button>{% endif %}
+  </div>
+  {% if publish_issues %}
+    <ul class="gp-list" aria-label="Verificações de publicação">
+      {% for issue in publish_issues %}<li class="gp-list__row">
+        <span class="gp-iconbox gp-iconbox--warn">{% include 'painel/partials/icon.html' with icon='alert' %}</span>
+        <div class="gp-list__body"><strong>{% firstof issue.title issue.message issue %}</strong>{% if issue.detail %}<small>{{ issue.detail }}</small>{% endif %}</div>
+        {% if issue.url %}<a class="btn btn--sm" href="{{ issue.url }}">Revisar</a>{% endif %}
+      </li>{% endfor %}
+    </ul>
+  {% endif %}
+  {% if not can_publish %}<p class="gp-help">Sua conta pode preparar o rascunho. A publicação requer permissão específica.</p>{% elif not has_changes %}<p class="gp-help">O rascunho está em dia com a versão publicada.</p>{% endif %}
+</section>
+
+<section class="gp-card gp-card--clip" id="historico">
+  <header class="gp-card__head"><div><h2>Histórico de versões</h2><p class="gp-help">Restaurar copia o conteúdo da versão para o rascunho.</p></div></header>
+  <div class="gp-table-wrap lp-ed-table"><table class="gp-table">
+    <thead><tr><th>Versão</th><th>Publicada em</th><th>Autor</th><th>Nota</th><th>Ação</th></tr></thead>
+    <tbody>
+      {% for revision in revisions %}
+      <tr>
+        <td><strong>v{{ revision.pk }}</strong>{% if revision.pk == landing_site.published_revision_id %} <span class="gp-badge gp-badge--ok gp-badge--dot">No ar</span>{% endif %}</td>
+        <td>{{ revision.created_at|date:'d/m/Y H:i' }}</td>
+        <td>{{ revision.author|default:'—' }}</td>
+        <td>{{ revision.note|default:'—' }}</td>
+        <td>{% if can_edit != False %}<button type="button" class="btn btn--sm" data-gp-open="#landing-restore-{{ revision.pk }}">Restaurar no rascunho</button>{% endif %}</td>
+      </tr>
+      {% empty %}<tr><td colspan="5">Nenhuma versão publicada.</td></tr>{% endfor %}
+    </tbody>
+  </table></div>
+</section>
+
+{% if can_publish and has_changes %}
+<dialog class="gp-dialog lp-ed-dialog" id="landing-publish-confirm" aria-labelledby="landing-publish-title"{% if request.GET.revisar %} data-gp-autoopen{% endif %}>
+  <header class="gp-dialog__head"><div><h2 class="gp-dialog__title" id="landing-publish-title">Publicar a landing page</h2><p class="gp-help">Confirme para substituir o conteúdo público pelo rascunho.</p></div><button type="button" class="btn btn--ghost btn--icon" data-gp-close aria-label="Fechar">{% include 'painel/partials/icon.html' with icon='x' %}</button></header>
+  <form method="post" action="{% url 'painel:landing_publish' %}">
+    {% csrf_token %}<input type="hidden" name="generation" value="{{ landing_site.generation }}">
+    <div class="gp-dialog__body gp-form gp-stack">
+      {% if changes %}<div><strong>Mudanças no rascunho</strong><ul class="gp-list">{% for change in changes %}<li class="gp-list__row">{% firstof change.title change.label change %}</li>{% endfor %}</ul></div>{% endif %}
+      {% if publish_issues %}<div><strong>Verificações</strong><ul class="gp-list">{% for issue in publish_issues %}<li class="gp-list__row">{% firstof issue.title issue.message issue %}</li>{% endfor %}</ul></div>{% endif %}
+      <label class="gp-label">Nota da versão <span class="gp-label__opt">opcional</span><textarea class="gp-textarea" name="note" rows="3" maxlength="250"></textarea></label>
+    </div>
+    <div class="gp-dialog__foot">
+      <button type="button" class="btn" data-gp-close>Cancelar</button>
+      <a class="btn" href="{% url 'painel:landing_preview' %}">Abrir prévia</a>
+      <button type="submit" class="btn btn--primary"{% if publication_blocked or publish_issues %} disabled{% endif %}>Publicar agora</button>
+    </div>
+  </form>
+</dialog>
+{% endif %}
+
+{% if can_edit != False %}{% for revision in revisions %}
+<dialog class="gp-dialog lp-ed-dialog" id="landing-restore-{{ revision.pk }}" aria-labelledby="landing-restore-title-{{ revision.pk }}">
+  <header class="gp-dialog__head"><h2 class="gp-dialog__title" id="landing-restore-title-{{ revision.pk }}">Restaurar a v{{ revision.pk }}</h2><button type="button" class="btn btn--ghost btn--icon" data-gp-close aria-label="Fechar">{% include 'painel/partials/icon.html' with icon='x' %}</button></header>
+  <form method="post" action="{% url 'painel:landing_restore' revision.pk %}">
+    {% csrf_token %}<input type="hidden" name="generation" value="{{ landing_site.generation }}">
+    <div class="gp-dialog__body"><p>O conteúdo desta versão substituirá as alterações do rascunho. A versão no ar continua publicada.</p></div>
+    <div class="gp-dialog__foot"><button type="button" class="btn" data-gp-close>Cancelar</button><button type="submit" class="btn btn--primary">Restaurar no rascunho</button></div>
+  </form>
+</dialog>
+{% endfor %}{% endif %}
+{% endblock %}

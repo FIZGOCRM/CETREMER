@@ -1,0 +1,28 @@
+# Optional host. Tailscale Funnel forwards HTTPS to the loopback ingress.
+services:
+  web:
+    environment:
+      GOMUT_LANDING_HOST: ${GOMUT_LANDING_HOST:?Set GOMUT_LANDING_HOST in landing.env}
+      LANDING_INDEXABLE: ${LANDING_INDEXABLE:-0}
+  landing-ingress:
+    image: traefik@sha256:aaf0f6185419a50c74651448c1a5bf4606bd2d2ddb7b8749eed505d55bf8b8ea
+    container_name: gomut-landing-ingress
+    user: "65532:65532"
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    pids_limit: 50
+    mem_limit: 128m
+    cpus: 0.25
+    command:
+      - --entrypoints.landing.address=:8080
+      - --providers.file.filename=/etc/traefik/landing-ingress.yaml
+    environment:
+      GOMUT_LANDING_HOST: ${GOMUT_LANDING_HOST:?Set GOMUT_LANDING_HOST in landing.env}
+    ports: ["127.0.0.1:18082:8080"]
+    volumes: ["./landing-ingress.yaml:/etc/traefik/landing-ingress.yaml:ro"]
+    labels: {traefik.enable: "false"}
+    logging:
+      driver: json-file
+      options: {max-size: "5m", max-file: "2"}

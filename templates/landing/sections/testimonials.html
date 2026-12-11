@@ -1,0 +1,17 @@
+{% with sec=section.data %}<section class="lp-section lp-section--white" id="{{ section.anchor }}">
+  <div class="lp-wrap lp-stack lp-stack--40">
+    <div class="lp-head">{% if sec.eyebrow %}<span class="lp-eyebrow">{{ sec.eyebrow }}</span>{% endif %}<h2 class="lp-h2">{{ sec.title }}</h2></div>
+    <div class="lp-videos">
+      {% for item in sec.entries %}<figure class="lp-video">
+        {% if item.video %}<div class="lp-video__frame">
+          <video controls playsinline preload="none"{% if item.video.poster %} poster="{{ item.video.poster }}"{% endif %} aria-label="Depoimento de {{ item.who }}">
+            <source src="{{ item.video.url }}" type="video/mp4">
+            {% if item.video.captions_url %}<track kind="captions" srclang="pt-BR" label="Português" src="{{ item.video.captions_url }}" default>{% endif %}
+          </video>
+        </div>{% endif %}
+        <figcaption class="lp-video__caption">{% if item.quote %}<span class="lp-video__quote">“{{ item.quote }}”</span>{% endif %}<span class="lp-video__who">{{ item.who }}</span></figcaption>
+      </figure>
+      {% endfor %}
+    </div>
+  </div>
+</section>{% endwith %}

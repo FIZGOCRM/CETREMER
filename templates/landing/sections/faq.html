@@ -1,0 +1,13 @@
+{% with sec=section.data %}<section class="lp-section" id="{{ section.anchor }}">
+  <div class="lp-wrap lp-faq-wrap lp-stack">
+    <h2 class="lp-h2 lp-h2--sm">{{ sec.title }}</h2>
+    <div class="lp-faq">
+      {% for item in sec.entries %}<details{% if item.open %} open{% endif %}><summary>{{ item.question }}</summary><p>{{ item.answer }}</p></details>
+      {% endfor %}
+    </div>
+    {% if sec.actions %}<div class="lp-actions">
+      {% for cta in sec.actions %}{% include "landing/partials/_cta.html" with cta=cta %}
+      {% endfor %}
+    </div>{% endif %}
+  </div>
+</section>{% endwith %}

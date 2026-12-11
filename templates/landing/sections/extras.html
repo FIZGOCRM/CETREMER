@@ -1,0 +1,18 @@
+{% with sec=section.data %}<section class="lp-section lp-section--white" id="{{ section.anchor }}">
+  <div class="lp-wrap lp-stack">
+    <div class="lp-head">{% if sec.eyebrow %}<span class="lp-eyebrow">{{ sec.eyebrow }}</span>{% endif %}<h2 class="lp-h2">{{ sec.title }}</h2>{% if sec.lead %}<p class="lp-lead">{{ sec.lead }}</p>{% endif %}</div>
+    <div class="lp-cards">
+      {% for item in sec.entries %}<article class="lp-product" id="{{ item.anchor }}" data-course="{{ item.course_slug }}">
+        {% if item.cover %}{% include "landing/partials/_img.html" with image=item.cover img_class="lp-product__cover" sizes="(max-width: 720px) 100vw, 380px" lazy=True %}{% else %}<div class="lp-product__cover lp-product__cover--color" aria-hidden="true">{{ item.cover_label }}</div>{% endif %}
+        <div class="lp-product__body">
+          <div class="lp-product__meta"><span class="lp-status lp-status--{{ item.state }}">{{ item.state_label }}</span>{% for badge in item.badges %}<span class="lp-tag lp-product__badge">{{ badge }}</span>{% endfor %}</div>
+          <h3 class="lp-product__title">{{ item.title }}</h3>
+          {% if item.text %}<p class="lp-product__text">{{ item.text }}</p>{% endif %}
+          {% if item.price_label %}<div><span class="lp-product__price">{{ item.price_label }}</span>{% if item.pay_label %}<br><span class="lp-product__pay">{{ item.pay_label }}</span>{% endif %}</div>{% endif %}
+          {% if item.cta %}{% include "landing/partials/_cta.html" with cta=item.cta block=True %}{% endif %}
+        </div>
+      </article>
+      {% endfor %}
+    </div>
+  </div>
+</section>{% endwith %}

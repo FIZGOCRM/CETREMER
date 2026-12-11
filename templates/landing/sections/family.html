@@ -1,0 +1,32 @@
+{% with family=section.data %}<section class="lp-section{% if family.tone == 'white' %} lp-section--white{% endif %}" id="{{ section.anchor }}" aria-labelledby="{{ section.anchor }}-title">
+  <div class="lp-wrap lp-family">
+    <div class="lp-family__main">
+      <span class="lp-eyebrow">{{ family.eyebrow }}</span>
+      <h2 class="lp-h2" id="{{ section.anchor }}-title">{{ family.title }}</h2>
+      {% if family.meta %}<span class="lp-meta">{{ family.meta }}</span>{% endif %}
+      <p class="lp-family__intro">{{ family.intro }}</p>
+      {% if family.photo %}{% include "landing/partials/_img.html" with image=family.photo img_class="lp-family__photo" sizes="(max-width: 960px) 100vw, 760px" lazy=True %}{% endif %}
+      {% if family.practice %}<h3 class="lp-h3">{{ family.practice_title }}</h3>
+      <ul class="lp-checks">
+        {% for item in family.practice %}<li>{% include "landing/partials/_icon_check.html" %}<span>{{ item }}</span></li>
+        {% endfor %}
+      </ul>{% endif %}
+      {% if family.other_text %}<p class="lp-body"><strong>{{ family.other_label }}</strong> {{ family.other_text }}</p>{% endif %}
+      {% if family.assessment %}<h3 class="lp-h3">{{ family.assessment_title }}</h3>
+      <p class="lp-body">{{ family.assessment }}</p>{% endif %}
+    </div>
+    <aside class="lp-aside" aria-label="{{ family.aside_label }}">
+      <span class="lp-aside__label">{{ family.aside_label }}</span>
+      <div class="lp-aside__list">
+        {% for turma in family.turmas %}{% include "landing/partials/_turma_card.html" with turma=turma with_anchor=True %}
+        {% empty %}<p class="lp-turma__where">{{ family.no_turmas_text }}</p>
+        {% endfor %}
+      </div>
+      {% if family.perks %}<ul class="lp-aside__perks">
+        {% for perk in family.perks %}<li>{{ perk }}</li>
+        {% endfor %}
+      </ul>{% endif %}
+      {% if family.scarcity %}<span class="lp-aside__scarcity">{{ family.scarcity }}</span>{% endif %}
+    </aside>
+  </div>
+</section>{% endwith %}

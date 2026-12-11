@@ -1,0 +1,34 @@
+{% load static %}<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ page.seo_title }}</title>
+<meta name="description" content="{{ page.seo_description }}">
+{% if page.noindex %}<meta name="robots" content="noindex, nofollow">{% endif %}
+{% if page.canonical_url %}<link rel="canonical" href="{{ page.canonical_url }}">{% endif %}
+<meta property="og:type" content="website">
+<meta property="og:locale" content="pt_BR">
+<meta property="og:title" content="{{ page.share_title }}">
+<meta property="og:description" content="{{ page.share_description }}">
+{% if page.canonical_url %}<meta property="og:url" content="{{ page.canonical_url }}">{% endif %}
+{% if page.share_image.absolute_url %}<meta property="og:image" content="{{ page.share_image.absolute_url }}">
+<meta property="og:image:width" content="{{ page.share_image.width }}">
+<meta property="og:image:height" content="{{ page.share_image.height }}">
+<meta property="og:image:alt" content="{{ page.share_image.alt }}">
+<meta name="twitter:card" content="summary_large_image">{% endif %}
+{% if page.favicon %}<link rel="icon" href="{{ page.favicon.url }}">{% endif %}
+<link rel="stylesheet" href="{% static 'landing/css/lp.css' %}">
+<script src="{% static 'landing/js/lp.js' %}" defer></script>
+</head>
+<body>
+<a class="lp-skip" href="#conteudo">Pular para o conteúdo</a>
+{% if banner %}<div class="lp-banner" role="status">{{ banner }}</div>{% endif %}
+{% include "landing/partials/_header.html" %}
+<main id="conteudo">
+{% for section in sections %}{% include section.template %}
+{% endfor %}
+</main>
+{% include "landing/partials/_footer.html" %}
+</body>
+</html>
