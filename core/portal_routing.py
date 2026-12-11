@@ -58,6 +58,9 @@ class PublicPortalMiddleware:
         if not portal:
             return HttpResponseNotFound()
         request.portal = portal
+        if portal == 'landing':
+            request.urlconf = 'landing.urls_public'
+            return self.get_response(request)
         actor = getattr(request, 'preview_admin', request.user)
         if actor.is_authenticated and not allows_user(portal, actor) and request.path_info != '/logout/':
             return HttpResponseForbidden('Este acesso não está disponível neste endereço.')

@@ -1,0 +1,18 @@
+<header class="lp-header">
+  <div class="lp-wrap lp-header__bar">
+    <a class="lp-brand" href="{{ brand.home_href }}">
+      {% if brand.logo %}<img class="lp-brand__logo" src="{{ brand.logo.url }}" alt="{{ brand.logo.alt }}" width="{{ brand.logo.width }}" height="{{ brand.logo.height }}">{% else %}<span class="lp-brand__text">{{ footer.wordmark }}</span>{% endif %}
+      {% if brand.partner_logo_dark %}<span class="lp-brand__sep" aria-hidden="true"></span>
+      <img class="lp-brand__partner" src="{{ brand.partner_logo_dark.url }}" alt="{{ brand.partner_logo_dark.alt }}" width="{{ brand.partner_logo_dark.width }}" height="{{ brand.partner_logo_dark.height }}">{% endif %}
+    </a>
+    {% if nav.entries or nav.login or nav.cta %}<button class="lp-nav-toggle" type="button" aria-controls="lp-nav" aria-expanded="false" data-lp-nav-toggle>
+      <span class="lp-sr">Abrir menu</span>
+      <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+    </button>
+    <nav id="lp-nav" class="lp-nav" aria-label="Principal">
+      {% for item in nav.entries %}<a class="lp-nav__link" href="{{ item.href }}">{{ item.label }}</a>
+      {% endfor %}{% if nav.login %}<a class="lp-nav__link lp-nav__login" href="{{ nav.login.href }}" data-lp-event="lp_login_click">{{ nav.login.label }}</a>{% endif %}
+      {% if nav.cta %}<a class="lp-btn lp-btn--sm lp-nav__cta" href="{{ nav.cta.href }}">{{ nav.cta.label }}</a>{% endif %}
+    </nav>{% endif %}
+  </div>
+</header>

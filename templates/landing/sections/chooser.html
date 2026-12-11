@@ -1,0 +1,14 @@
+{% with sec=section.data %}<section class="lp-section" id="{{ section.anchor }}">
+  <div class="lp-wrap lp-stack">
+    <h2 class="lp-h2 lp-h2--sm">{{ sec.title }}</h2>
+    <div class="lp-grid">
+      {% for item in sec.entries %}<a class="lp-choice" href="{{ item.href }}">
+        <div class="lp-choice__top"><span class="lp-choice__name">{{ item.name }}</span><span class="lp-tag">{{ item.hours_label }}</span></div>
+        <span class="lp-choice__title">{{ item.title }}</span>
+        <span class="lp-choice__text">{{ item.text }}</span>
+        {% if item.dates_label %}<span class="lp-choice__dates">{{ item.dates_label }} →</span>{% endif %}
+      </a>
+      {% endfor %}
+    </div>
+  </div>
+</section>{% endwith %}

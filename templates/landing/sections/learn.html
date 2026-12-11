@@ -1,0 +1,13 @@
+{% with sec=section.data %}<section class="lp-section lp-section--dark" id="{{ section.anchor }}">
+  <div class="lp-wrap lp-stack lp-stack--40">
+    <div class="lp-head"><h2 class="lp-h2 lp-h2--sm">{{ sec.title }}</h2>{% if sec.subtitle %}<p class="lp-lead">{{ sec.subtitle }}</p>{% endif %}</div>
+    {% if sec.photos %}<div class="lp-photos">
+      {% for photo in sec.photos %}{% include "landing/partials/_img.html" with image=photo img_class="" sizes="(max-width: 720px) 100vw, 400px" lazy=True %}
+      {% endfor %}
+    </div>{% endif %}
+    <div class="lp-steps">
+      {% for step in sec.steps %}<div class="lp-step"><span class="lp-step__n">{{ step.number }}</span><h3 class="lp-h3">{{ step.title }}</h3><p class="lp-step__text">{{ step.text }}</p></div>
+      {% endfor %}
+    </div>
+  </div>
+</section>{% endwith %}

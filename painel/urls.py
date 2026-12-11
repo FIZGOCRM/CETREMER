@@ -12,9 +12,17 @@ from .views import lessons
 from .views.course_management import course_overview_view
 from .views import live
 from .views import support
+from .views import landing
 
 app_name = 'painel'
 urlpatterns = [
+    path('landing/', landing.index, name='landing'),
+    path('landing/secoes/<str:key>/', landing.edit_section, name='landing_edit'),
+    path('landing/previa/', landing.preview, name='landing_preview'),
+    path('landing/publicar/', landing.publish, name='landing_publish'),
+    path('landing/restaurar/<int:pk>/', landing.restore, name='landing_restore'),
+    path('landing/midias/', landing.media, name='landing_media'),
+    path('landing/midias/<int:pk>/arquivo/<str:variant>/', landing.draft_file, name='landing_draft_file'),
     path('visualizar/',preview.preview_choose,name='preview_choose'),
     path('visualizar/encerrar/',preview.preview_end,name='preview_end'),
     path('visualizar/<int:student_id>/',preview.preview_start,name='preview_start'),

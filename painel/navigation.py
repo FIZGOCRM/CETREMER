@@ -5,6 +5,7 @@ GROUPS = (
     ("", (("dashboard", "Início", "home"),)),
     ("Conteúdo", (("courses", "Cursos", "book"), ("live", "Ao vivo", "radio"), ("certificates", "Certificados", "award"))),
     ("Alunos", (("students", "Alunos", "users"), ("expirations", "Vencimentos", "calendar"))),
+    ("Divulgação", (("landing", "Landing page", "layers"),)),
     ("Atendimento", (("community", "Comunidade", "message"), ("tickets", "Chamados", "help"))),
     ("Negócio", (("reports", "Relatórios", "chart"), ("settings", "Configurações", "settings"))),
 )
@@ -18,6 +19,15 @@ CHILDREN = {
     "weekly_selection": ("courses", "Top 10 da semana"), "students_import": ("students", "Importar alunos"),
     "plan_manage": ("students", "Plano de acesso"), "support_settings": ("settings", "Central de ajuda"),
     "lesson_metrics": ("reports", "Por aula"),
+    "landing_edit": ("landing", "Seções"), "landing_media": ("landing", "Mídias"),
+    "landing_preview": ("landing", "Prévia"), "landing_publish": ("landing", "Publicação"),
+    "landing_restore": ("landing", "Restaurar versão"),
+}
+
+LANDING_EDIT_LOCATIONS = {
+    "turmas": "Turmas", "extras": "Extras e e-books", "ebooks": "Extras e e-books",
+    "page": "Configurações", "brand": "Configurações", "nav": "Configurações",
+    "contact": "Configurações", "footer": "Configurações",
 }
 
 
@@ -26,6 +36,11 @@ def panel_navigation(request, counts):
     section, title = CHILDREN.get(name, (name, "Ver como aluno" if name == "preview_choose" else "Painel"))
     if name == "live" and request.GET.get("curso"):
         section, title = "courses", "Ao vivo"
+    if name == "landing_edit":
+        key = request.resolver_match.kwargs.get("key")
+        title = LANDING_EDIT_LOCATIONS.get(key, title)
+        if key and key.startswith("family:") and request.GET.get("grupo") == "turmas":
+            title = "Turmas"
     groups = []
     parent = None
     for group, links in GROUPS:

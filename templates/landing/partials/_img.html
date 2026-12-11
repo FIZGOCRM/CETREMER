@@ -1,0 +1,1 @@
+<img class="{{ img_class }} {{ image.focus_class }}" src="{{ image.url }}"{% if image.srcset %} srcset="{{ image.srcset }}" sizes="{{ sizes }}"{% endif %} alt="{{ image.alt }}" width="{{ image.width }}" height="{{ image.height }}"{% if lazy %} loading="lazy" decoding="async"{% endif %}>

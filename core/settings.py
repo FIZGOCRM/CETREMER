@@ -47,7 +47,13 @@ ALLOWED_HOSTS = [h.strip() for h in os.environ.get('ALLOWED_HOSTS', '*').split('
 
 # Application definition
 
+LANDING_INDEXABLE = False
+LANDING_LOCAL_ENABLED = True
+LANDING_STUDENT_ORIGIN = ""
+LANDING_CANONICAL_URL = ""
+
 INSTALLED_APPS = [
+    "landing",
     'django.contrib.admin',
     'django.contrib.auth',
     'django.contrib.contenttypes',

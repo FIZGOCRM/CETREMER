@@ -1,0 +1,56 @@
+{% extends 'painel/landing/base.html' %}
+{% load static %}
+
+{% block page_title_text %}{{ section.label }} · Landing page{% endblock %}
+{% block extra_js %}<script defer src="{% static 'landing-editor/fields.js' %}"></script>{{ block.super }}{% endblock %}
+
+{% block content %}
+{% if panel_location == 'Turmas' %}
+  {% if not public_sales %}<div class="gp-callout gp-callout--warn">{% include 'painel/partials/icon.html' with icon='alert' %}<div><strong>Venda pública desligada.</strong> O estado efetivo segue as datas, o catálogo e a configuração de venda.</div></div>{% endif %}
+  {% if classes %}
+  <section class="gp-card gp-card--clip" aria-labelledby="landing-class-summary">
+    <header class="gp-card__head"><h2 id="landing-class-summary">Turmas no rascunho</h2></header>
+    <div class="gp-table-wrap lp-ed-table"><table class="gp-table">
+      <thead><tr><th>Família</th><th>Data</th><th>Curso do catálogo</th><th>Na página</th><th></th></tr></thead>
+      <tbody>{% for item in classes %}<tr>
+        <td>{{ item.family }}</td><td>{% firstof item.label item.date_label 'A confirmar' %}</td>
+        <td>{% firstof item.course item.course_title 'Sem vínculo' %}</td>
+        <td><span class="gp-badge gp-badge--{% firstof item.tone 'neutral' %}">{% firstof item.state_label item.state %}</span>{% if item.reason %}<small class="gp-help lp-ed-line">{{ item.reason }}</small>{% endif %}</td>
+        <td>{% if item.action_url %}<a class="btn btn--sm" href="{{ item.action_url }}">Editar</a>{% endif %}</td>
+      </tr>{% endfor %}</tbody>
+    </table></div>
+  </section>
+  {% endif %}
+{% endif %}
+
+<div class="gp-split gp-split--subnav">
+  {% include 'painel/landing/_section_nav.html' %}
+  <section class="gp-card gp-card--pad gp-card--stack">
+    <header>
+      <h2>{{ section.label }}</h2>
+      {% if section.summary %}<p class="gp-help">{{ section.summary }}</p>{% endif %}
+      {% if panel_location == 'Extras e e-books' %}<p class="gp-help">Selecione itens publicados no catálogo. A seção também precisa estar visível na visão geral.</p>{% endif %}
+      {% if section.key == 'turmas' %}<p class="gp-help">Edite os textos gerais da seção aqui. Para editar ou adicionar uma turma, escolha sua família no menu.</p>{% endif %}
+      {% if section.key == 'chooser' %}<p class="gp-help">Os cartões usam os textos e a ordem das famílias visíveis.</p>{% endif %}
+    </header>
+    {% if errors %}<ul class="gp-callout gp-callout--danger" role="alert">{% for error in errors %}<li>{{ error }}</li>{% endfor %}</ul>{% endif %}
+    <noscript><p class="gp-callout gp-callout--warn">Ative o JavaScript para editar os campos desta seção.</p></noscript>
+    <form method="post" class="gp-form gp-stack" id="landing-section-editor" data-gp-dirty data-lp-editor data-section="{{ section.key }}" data-admin="{% if is_landing_admin or request.user.role == 'ADMIN' %}true{% endif %}" data-readonly="{% if can_edit == False %}true{% endif %}" data-media-url="{% url 'painel:landing_media' %}" data-media-file-url="{% url 'painel:landing_draft_file' 0 'w800' %}" data-static-url="{% get_static_prefix %}landing/img/" hidden>
+      {% csrf_token %}
+      <input type="hidden" name="generation" value="{{ landing_site.generation }}">
+      <input type="hidden" name="content">
+      {% if section.anchor %}<label class="gp-label">Âncora da seção<input type="text" name="anchor" class="gp-input" maxlength="80" pattern="[a-z0-9]+(?:-[a-z0-9]+)*" value="{{ section.anchor }}" required{% if can_edit == False %} readonly{% endif %}><small class="gp-help">Identificador usado nos links da página. Use letras minúsculas, números e hífens.</small></label>{% endif %}
+      <div class="gp-stack" data-lp-fields></div>
+      {% if can_edit != False %}<div class="gp-savebar">
+        <span class="gp-savebar__status">Salvar no rascunho</span><span class="gp-topbar__spacer"></span>
+        <button class="btn" type="button" data-gp-discard>Descartar alterações</button>
+        <button class="btn btn--primary" type="submit">Salvar rascunho</button>
+      </div>{% else %}<p class="gp-callout gp-callout--info">Sua conta tem acesso de leitura a esta seção.</p>{% endif %}
+    </form>
+    {{ editor_data|json_script:'landing-editor-data' }}
+    {{ course_options|json_script:'landing-course-options' }}
+    {{ media_options|json_script:'landing-media-options' }}
+    {{ material_options|json_script:'landing-material-options' }}
+  </section>
+</div>
+{% endblock %}

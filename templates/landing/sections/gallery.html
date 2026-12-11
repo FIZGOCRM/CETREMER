@@ -1,0 +1,10 @@
+{% with sec=section.data %}<section class="lp-section" id="{{ section.anchor }}">
+  <div class="lp-wrap lp-stack">
+    <div class="lp-head lp-head--center">{% if sec.eyebrow %}<span class="lp-eyebrow">{{ sec.eyebrow }}</span>{% endif %}<h2 class="lp-h2">{{ sec.title }}</h2>{% if sec.lead %}<p class="lp-lead">{{ sec.lead }}</p>{% endif %}</div>
+    {% if sec.featured %}<figure>{% include "landing/partials/_img.html" with image=sec.featured.image img_class="lp-gallery__hero" sizes="(max-width: 1200px) 100vw, 1152px" lazy=True %}{% if sec.featured.caption %}<figcaption class="lp-caption lp-gallery__caption">{{ sec.featured.caption }}</figcaption>{% endif %}</figure>{% endif %}
+    {% if sec.entries %}<div class="lp-gallery__grid">
+      {% for item in sec.entries %}<figure>{% include "landing/partials/_img.html" with image=item.image img_class="" sizes="(max-width: 720px) 50vw, 200px" lazy=True %}{% if item.caption %}<figcaption class="lp-caption">{{ item.caption }}</figcaption>{% endif %}</figure>
+      {% endfor %}
+    </div>{% endif %}
+  </div>
+</section>{% endwith %}

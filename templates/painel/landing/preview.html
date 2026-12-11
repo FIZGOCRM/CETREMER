@@ -1,0 +1,32 @@
+{% load static %}<!doctype html>
+<html lang="pt-BR" data-area="painel" data-theme="dark">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow"><meta name="color-scheme" content="dark light">
+  <title>Prévia da landing page · GoMut</title>
+  <script>(function(){try{var t=localStorage.getItem('gp-theme');if(t!=='light'&&t!=='dark'){t=matchMedia('(prefers-color-scheme: light)').matches?'light':'dark'}document.documentElement.dataset.theme=t}catch(e){}})();</script>
+  <link rel="stylesheet" href="{% static 'gomut/painel/fonts.css' %}">
+  <link rel="stylesheet" href="{% static 'gomut/painel/tokens.css' %}">
+  <link rel="stylesheet" href="{% static 'gomut/painel/gomut-painel.css' %}">
+  <link rel="stylesheet" href="{% static 'gomut/painel/aplicacao.css' %}">
+  <link rel="stylesheet" href="{% static 'landing-editor/editor.css' %}">
+  <link rel="stylesheet" href="{% static 'gomut/painel/redesign/redesign.css' %}">
+</head>
+<body class="gp-body lp-ed-preview">
+  {% include 'painel/partials/sprite.svg' %}
+  <header class="lp-ed-previewbar">
+    <span class="gp-badge gp-badge--warn gp-badge--dot">Prévia do rascunho</span>
+    <span>Visível só para a equipe{% if landing_site.published_revision %} · v{{ landing_site.published_revision.pk }} continua no ar{% endif %}</span>
+    <span class="lp-ed-preview__spacer"></span>
+    <nav class="gp-seg" aria-label="Tamanho da prévia">
+      <a class="gp-seg__opt" href="?dispositivo=computador"{% if request.GET.dispositivo != 'celular' %} aria-current="true"{% endif %}>Computador</a>
+      <a class="gp-seg__opt" href="?dispositivo=celular"{% if request.GET.dispositivo == 'celular' %} aria-current="true"{% endif %}>Celular</a>
+    </nav>
+    <a class="btn" href="{% url 'painel:landing' %}">{% include 'painel/partials/icon.html' with icon='chev-l' %} Voltar ao editor</a>
+    {% if can_publish %}<a class="btn btn--primary" href="{% url 'painel:landing_publish' %}?revisar=1">Publicar…</a>{% endif %}
+  </header>
+  <main class="lp-ed-preview__stage">
+    <iframe class="lp-ed-preview__frame{% if request.GET.dispositivo == 'celular' %} lp-ed-preview__frame--phone{% endif %}" src="{% url 'painel:landing_preview' %}?frame=1" title="Prévia da landing page"></iframe>
+  </main>
+</body>
+</html>

@@ -1,0 +1,17 @@
+{% with sec=section.data %}<section class="lp-section lp-section--coral" id="{{ section.anchor }}">
+  <div class="lp-wrap lp-stack">
+    <div class="lp-head"><h2 class="lp-h2">{{ sec.title }}</h2>{% if sec.lead %}<p class="lp-lead">{{ sec.lead }}</p>{% endif %}</div>
+    <div class="lp-turmas">
+      {% for family in sec.families %}<div class="lp-turmas__family">
+        <div class="lp-turmas__top"><span class="lp-turmas__name">{{ family.name }}</span><span class="lp-turmas__meta">{{ family.meta }}</span></div>
+        <div class="lp-turmas__list">
+          {% for turma in family.turmas %}{% include "landing/partials/_turma_card.html" with turma=turma variant="light" %}
+          {% empty %}<p class="lp-body">{{ family.no_turmas_text }}</p>
+          {% endfor %}
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+    {% if sec.pay_note %}<p class="lp-lead lp-turmas__payment">{{ sec.pay_note }}</p>{% endif %}
+  </div>
+</section>{% endwith %}

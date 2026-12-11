@@ -1,0 +1,11 @@
+<article class="lp-turma{% if variant == 'light' %} lp-turma--light{% endif %}{% if turma.state == 'closed' %} lp-turma--closed{% endif %}"{% if with_anchor %} id="{{ turma.anchor }}"{% endif %} data-turma="{{ turma.code }}">
+  <div class="lp-turma__top">
+    <div><span class="lp-turma__date">{{ turma.date_label }}</span>{% if turma.days_label %}<br><span class="lp-turma__days">{{ turma.days_label }}</span>{% endif %}</div>
+    <span class="lp-status lp-status--{{ turma.state }}">{{ turma.state_label }}</span>
+  </div>
+  {% if turma.where_label %}<span class="lp-turma__where">{{ turma.where_label }}</span>{% endif %}
+  {% if turma.price_label %}<div class="lp-turma__price"><span class="lp-turma__amount">{{ turma.price_label }}</span>{% if turma.pay_label %}<span class="lp-turma__pay">{{ turma.pay_label }}</span>{% endif %}</div>{% endif %}
+  {% if turma.seats_label %}<span class="lp-turma__seats">{{ turma.seats_label }}</span>{% endif %}
+  {% for note in turma.notes %}<span class="lp-turma__note">{{ note }}</span>{% endfor %}
+  {% if turma.cta %}{% include "landing/partials/_cta.html" with cta=turma.cta block=True %}{% endif %}
+</article>

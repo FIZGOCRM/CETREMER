@@ -19,7 +19,14 @@ from courses import note_views
 from courses import quiz_views
 from courses import material_views
 
+from landing import views as landing_views
+from .deploy_media import development_media
+
 urlpatterns = [
+    path('landing/', landing_views.local_page, name='local_landing'),
+    path('lp-media/v/<str:name>', landing_views.local_media),
+    path('lp-media/<str:name>', landing_views.local_media),
+    re_path(r'^media/landing(?:/|$)', landing_views.private_media),
     path('', include('courses.experience_urls')),
     path('courses/lesson/<int:lesson_id>/reaction/<slug:kind>/', player_views.lesson_reaction, name='lesson_reaction'),
     path('dashboard/meus-cursos/',student_views.my_courses,name='my_courses'),
@@ -102,4 +109,4 @@ urlpatterns = [
 ]
 
 if settings.DEBUG:
-    urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
+    urlpatterns += static(settings.MEDIA_URL, view=development_media, document_root=settings.MEDIA_ROOT)

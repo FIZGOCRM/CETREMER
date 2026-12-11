@@ -1,0 +1,6 @@
+{% with data=section.data %}<section class="lp-section" id="{{ section.anchor }}">
+  <div class="lp-wrap lp-stack">
+    {% if data.title %}<h2 class="lp-h2 lp-h2--sm">{{ data.title }}</h2>{% endif %}
+    <p class="lp-empty">{{ data.empty_text|default:"Adicione itens para exibir esta seção na página publicada." }}</p>
+  </div>
+</section>{% endwith %}

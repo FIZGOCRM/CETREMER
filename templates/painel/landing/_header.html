@@ -1,0 +1,35 @@
+{% load static %}
+<section class="gp-card course-header lp-ed-header">
+  <div class="gp-card__head lp-ed-header__head">
+    <div class="lp-ed-header__thumb"><img src="{% static 'landing/img/topo-sala-960.jpg' %}" alt="" width="120" height="80"></div>
+    <div class="lp-ed-header__about">
+      <span class="gp-eyebrow">Divulgação</span>
+      <div class="gp-pagehead__actions">
+        <h1 class="gp-title gp-title--course">Landing page</h1>
+        {% if landing_site.published_revision %}<span class="gp-badge gp-badge--ok gp-badge--dot">v{{ landing_site.published_revision.pk }} no ar</span>{% else %}<span class="gp-badge gp-badge--neutral">Ainda não publicada</span>{% endif %}
+        {% if has_changes %}<span class="gp-badge gp-badge--warn gp-badge--dot">Rascunho com alterações</span>{% endif %}
+      </div>
+      {% if public_url %}<p class="gp-subtitle lp-ed-url">{{ public_url }}</p>{% endif %}
+    </div>
+    <div class="gp-pagehead__actions">
+      <a class="btn" href="{% url 'painel:landing_preview' %}">{% include 'painel/partials/icon.html' with icon='eye' %} Ver prévia</a>
+      {% if can_publish %}<a class="btn btn--primary" href="{% url 'painel:landing_publish' %}?revisar=1">{% include 'painel/partials/icon.html' with icon='send' %} Publicar…</a>{% endif %}
+      <div class="gp-menu-wrap">
+        <button class="btn btn--icon" type="button" data-gp-menu aria-haspopup="menu" aria-expanded="false" aria-label="Mais ações">⋯</button>
+        <div class="gp-menu" role="menu" hidden>
+          <a class="gp-menu__item" role="menuitem" href="{% url 'painel:landing_publish' %}#historico">{% include 'painel/partials/icon.html' with icon='clock' %} Histórico de versões</a>
+          {% if landing_site.published_revision and public_url %}<a class="gp-menu__item" role="menuitem" href="{{ public_url }}">{% include 'painel/partials/icon.html' with icon='external' %} Abrir página publicada</a>{% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+  <nav class="gp-tabs lp-ed-tabs" aria-label="Editor da landing page">
+    <a class="gp-tab" href="{% url 'painel:landing' %}"{% if request.resolver_match.url_name == 'landing' %} aria-current="page"{% endif %}>Visão geral</a>
+    <a class="gp-tab" href="{% url 'painel:landing_edit' 'hero' %}"{% if request.resolver_match.url_name == 'landing_edit' and panel_location == 'Seções' %} aria-current="page"{% endif %}>Seções</a>
+    <a class="gp-tab" href="{% url 'painel:landing_edit' 'turmas' %}"{% if panel_location == 'Turmas' %} aria-current="page"{% endif %}>Turmas</a>
+    <a class="gp-tab" href="{% url 'painel:landing_edit' 'extras' %}"{% if panel_location == 'Extras e e-books' %} aria-current="page"{% endif %}>Extras e e-books</a>
+    <a class="gp-tab" href="{% url 'painel:landing_media' %}"{% if request.resolver_match.url_name == 'landing_media' %} aria-current="page"{% endif %}>Mídias</a>
+    <a class="gp-tab" href="{% url 'painel:landing_edit' 'page' %}"{% if panel_location == 'Configurações' %} aria-current="page"{% endif %}>Configurações</a>
+    <a class="gp-tab" href="{% url 'painel:landing_publish' %}"{% if request.resolver_match.url_name == 'landing_publish' %} aria-current="page"{% endif %}>Publicação</a>
+  </nav>
+</section>

@@ -1,0 +1,56 @@
+{% load l10n %}
+<section class="gp-card gp-card--pad gp-card--stack gp-sticky-top" aria-labelledby="landing-media-detail">
+  <h2 id="landing-media-detail">Detalhes da mídia</h2>
+  {% if item.kind == 'image' %}
+  <div class="lp-ed-media-detail"><img src="{% url 'painel:landing_draft_file' item.pk 'w800' %}" alt="{% if not item.decorative %}{{ item.alt }}{% endif %}"></div>
+  {% elif item.kind == 'video' %}
+  <video class="lp-ed-video" src="{% url 'painel:landing_draft_file' item.pk 'original' %}" controls playsinline preload="metadata"></video>
+  {% else %}
+  <a href="{% url 'painel:landing_draft_file' item.pk 'original' %}" class="gp-link">Abrir legenda</a>
+  {% endif %}
+  <dl class="lp-ed-facts">
+    {% if item.width and item.height %}<div><dt>Dimensões</dt><dd>{{ item.width }} × {{ item.height }} px</dd></div>{% endif %}
+    <div><dt>Tamanho</dt><dd>{{ item.size|filesizeformat }}</dd></div>
+  </dl>
+  {% if can_edit != False %}<form method="post" class="gp-form gp-stack" data-lp-media-detail>
+    {% csrf_token %}
+    <input type="hidden" name="action" value="update"><input type="hidden" name="generation" value="{{ landing_site.generation }}"><input type="hidden" name="media_id" value="{{ item.pk }}">
+    <label class="gp-label">Nome na biblioteca<input class="gp-input" name="label" maxlength="120" value="{{ item.label }}"></label>
+    {% if item.kind == 'image' %}
+      <label class="gp-label">Texto alternativo<input class="gp-input" name="alt" maxlength="160" value="{{ item.alt }}"></label>
+      <label class="gp-check"><input type="checkbox" name="decorative" value="1"{% if item.decorative %} checked{% endif %}> Imagem decorativa</label>
+      <div class="gp-grid-2">
+        <label class="gp-label">Foco horizontal (%)<input class="gp-input" name="focal_x" type="number" min="0" max="100" value="{{ item.focal_x|unlocalize }}"></label>
+        <label class="gp-label">Foco vertical (%)<input class="gp-input" name="focal_y" type="number" min="0" max="100" value="{{ item.focal_y|unlocalize }}"></label>
+      </div>
+    {% endif %}
+    <label class="gp-label">Legenda <span class="gp-label__opt">opcional</span><input class="gp-input" name="caption" maxlength="160" value="{{ item.caption }}"></label>
+    <div class="gp-actions"><button type="submit" class="btn btn--primary">Salvar detalhes</button></div>
+  </form>
+  <div class="gp-actions">
+    <button type="button" class="btn" data-gp-open="#landing-replace-media">Trocar arquivo</button>
+    <button type="button" class="btn" data-gp-open="#landing-remove-media">{% include 'painel/partials/icon.html' with icon='trash' %} Remover</button>
+  </div>{% elif item.caption %}<p class="gp-help">{{ item.caption }}</p>{% endif %}
+</section>
+
+{% if can_edit != False %}
+<dialog class="gp-dialog lp-ed-dialog" id="landing-replace-media" aria-labelledby="landing-replace-title">
+  <header class="gp-dialog__head"><h2 class="gp-dialog__title" id="landing-replace-title">Trocar arquivo</h2><button type="button" class="btn btn--ghost btn--icon" data-gp-close aria-label="Fechar">{% include 'painel/partials/icon.html' with icon='x' %}</button></header>
+  <form method="post" enctype="multipart/form-data">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="replace"><input type="hidden" name="generation" value="{{ landing_site.generation }}"><input type="hidden" name="media_id" value="{{ item.pk }}">
+    <div class="gp-dialog__body gp-form gp-stack"><p>O novo arquivo será usado nos mesmos lugares do rascunho.</p><label class="gp-label">Novo arquivo<input class="gp-input" type="file" name="file" accept="{% if item.kind == 'image' %}image/jpeg,image/png,image/webp{% elif item.kind == 'video' %}video/mp4{% else %}.vtt{% endif %}" required></label></div>
+    <div class="gp-dialog__foot"><button type="button" class="btn" data-gp-close>Cancelar</button><button type="submit" class="btn btn--primary">Trocar arquivo</button></div>
+  </form>
+</dialog>
+
+<dialog class="gp-dialog lp-ed-dialog" id="landing-remove-media" aria-labelledby="landing-remove-title">
+  <header class="gp-dialog__head"><h2 class="gp-dialog__title" id="landing-remove-title">Remover mídia</h2><button type="button" class="btn btn--ghost btn--icon" data-gp-close aria-label="Fechar">{% include 'painel/partials/icon.html' with icon='x' %}</button></header>
+  <form method="post">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="remove"><input type="hidden" name="generation" value="{{ landing_site.generation }}"><input type="hidden" name="media_id" value="{{ item.pk }}">
+    <div class="gp-dialog__body"><p>Remover <strong>{{ item.label|default:'esta mídia' }}</strong> do rascunho? Versões já publicadas mantêm o arquivo que foi publicado.</p></div>
+    <div class="gp-dialog__foot"><button type="button" class="btn" data-gp-close>Cancelar</button><button type="submit" class="btn btn--primary">Remover do rascunho</button></div>
+  </form>
+</dialog>
+{% endif %}
