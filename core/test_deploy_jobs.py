@@ -1,6 +1,7 @@
 from datetime import datetime
 import importlib
 import json
+import os
 from pathlib import Path
 import sqlite3
 import tempfile
@@ -26,6 +27,36 @@ class DeploymentJobsTests(SimpleTestCase):
         state={'run_daily_notifications':'2026-11-17','run_live_reminders':'2026-11-17T14:15','backup':'2026-11-17'}
         self.assertEqual(jobs.due_jobs(datetime(2026,11,17,14,29),state),[])
         self.assertEqual(jobs.due_jobs(datetime(2026,11,17,14,30),state),[('run_live_reminders','2026-11-17T14:30')])
+
+    def test_private_asaas_sandbox_only_processes_its_inbox(self):
+        jobs = self.module('deploy.jobs')
+        now = datetime(2026, 12, 10, 14, 22)
+        with patch.dict(os.environ, DJANGO_SETTINGS_MODULE='core.settings_asaas_sandbox', ASAAS_WEBHOOK_ENABLED='True'):
+            self.assertEqual(jobs.due_jobs(now, {}), [('process_asaas_events', '2026-12-10T14:22')])
+            self.assertEqual(jobs.due_jobs(now, {'process_asaas_events': '2026-12-10T14:22'}), [])
+            with patch.dict(os.environ, ASAAS_WEBHOOK_ENABLED='False'):
+                self.assertEqual(jobs.due_jobs(now, {}), [])
+
+    def test_production_scheduler_runs_inbox_with_public_settings_and_keeps_other_jobs(self):
+        jobs = self.module('deploy.jobs')
+        now = datetime(2026, 12, 10, 14, 22)
+        state = {}
+        commands = []
+
+        def runner(command, timeout):
+            commands.append(command)
+            return subprocess.CompletedProcess(command, 0)
+
+        with patch.dict(os.environ, DJANGO_SETTINGS_MODULE='core.settings_deploy',
+                        GOMUT_ENVIRONMENT='production', ASAAS_WEBHOOK_ENABLED='True'):
+            jobs.run_pending(now, state, runner=runner)
+        checkout_calls = [command for command in commands if 'process_asaas_events' in command]
+        self.assertEqual(len(checkout_calls), 1)
+        self.assertIn('--settings=core.settings_public', checkout_calls[0])
+        self.assertIn('run_daily_notifications', state)
+        self.assertIn('run_live_reminders', state)
+        self.assertIn('backup', state)
+        self.assertEqual(state['process_asaas_events'], '2026-12-10T14:22')
 
     def test_one_timeout_does_not_starve_other_jobs(self):
         jobs=self.module('deploy.jobs')

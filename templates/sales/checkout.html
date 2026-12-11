@@ -5,11 +5,29 @@
 <main class="container course-body">
   <section class="card card--pad-lg stack gap-18">
     <h1 class="section-card__title">{{ course.title }}</h1>
+    {% if offer %}
+    <p>{{ offer.amount|brl }} · Acesso por {{ offer.access_days }} dias</p>
+    <form method="post" action="{% url 'process_checkout' course.slug %}" class="stack gap-18">
+      {% csrf_token %}
+      {{ form.as_p }}
+      {% if bumps %}
+      <fieldset>
+        <legend>Cursos adicionais</legend>
+        {% for bump, term in bumps %}
+          <label><input type="checkbox" name="bumps" value="{{ bump.pk }}"> {{ bump.bump_course.title }} · {{ bump.discount_price|brl }} · {{ term.access_days }} dias</label>
+        {% endfor %}
+      </fieldset>
+      {% endif %}
+      <p>Você será direcionado ao Asaas para pagar. Formas disponíveis: {{ payment_labels|join:', ' }}.</p>
+      <button class="btn btn--primary">Pagar no Asaas</button>
+    </form>
+    {% else %}
     <p>{{ course.price|brl }}</p>
     <div class="alert alert--warning" role="status">
       <strong>Compras online temporariamente indisponíveis</strong>
       <p>Entre em contato com a equipe para orientações de matrícula.</p>
     </div>
+    {% endif %}
     <div class="row gap-10">
       {% if site.whatsapp_url %}<a class="btn btn--primary" href="{{ site.whatsapp_url }}">Falar com a equipe</a>{% endif %}
       <a class="btn btn--secondary" href="{% url 'course_preview' course.slug %}">Voltar ao curso</a>

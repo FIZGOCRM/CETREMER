@@ -1,5 +1,7 @@
 from decimal import Decimal
+from uuid import uuid4
 
+from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.validators import MinValueValidator
 from django.db import models
@@ -169,3 +171,58 @@ class Subscription(models.Model):
 
     def __str__(self):
         return f"{self.enrollment} · {self.get_status_display()}"
+
+
+class HostedCheckout(models.Model):
+    class Status(models.TextChoices):
+        PENDING = "PENDING", "Aguardando pagamento"
+        PAID = "PAID", "Pagamento confirmado"
+        FAILED = "FAILED", "Checkout recusado"
+        CANCELED = "CANCELED", "Cancelado"
+        EXPIRED = "EXPIRED", "Expirado"
+        REFUNDED = "REFUNDED", "Estornado"
+
+    id = models.UUIDField(primary_key=True, default=uuid4, editable=False)
+    environment = models.CharField(max_length=12)
+    connection = models.ForeignKey("sales.AsaasConnection", on_delete=models.PROTECT, related_name="checkouts")
+    billing_types = models.JSONField()
+    buyer = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+    browser_id = models.UUIDField()
+    course = models.ForeignKey(Course, on_delete=models.PROTECT)
+    email = models.EmailField()
+    name = models.CharField(max_length=255)
+    amount = models.DecimalField(max_digits=10, decimal_places=2)
+    status = models.CharField(max_length=12, choices=Status.choices, default=Status.PENDING)
+    provider_id = models.CharField(max_length=100, blank=True)
+    hosted_url = models.URLField(max_length=500, blank=True)
+    payment_id = models.CharField(max_length=100, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["connection", "course", "buyer"],
+                condition=models.Q(environment="production", status="PENDING", buyer__isnull=False),
+                name="one_pending_production_pilot",
+            ),
+            models.UniqueConstraint(fields=["environment", "provider_id"],
+                condition=~models.Q(provider_id=""), name="hosted_checkout_provider_unique"),
+            models.UniqueConstraint(fields=["environment", "payment_id"],
+                condition=~models.Q(payment_id=""), name="hosted_checkout_payment_unique"),
+        ]
+
+
+class HostedCheckoutItem(models.Model):
+    checkout = models.ForeignKey(HostedCheckout, on_delete=models.CASCADE, related_name="items")
+    course = models.ForeignKey(Course, on_delete=models.PROTECT)
+    name = models.CharField(max_length=255)
+    amount = models.DecimalField(max_digits=10, decimal_places=2)
+    access_days = models.PositiveIntegerField()
+    order = models.OneToOneField(Order, on_delete=models.PROTECT, null=True, blank=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["checkout", "course"], name="hosted_checkout_course_unique"),
+            models.CheckConstraint(condition=models.Q(amount__gt=0, access_days__gt=0),
+                                   name="hosted_checkout_item_positive"),
+        ]

@@ -1,0 +1,21 @@
+{% extends 'base_public.html' %}
+{% load cetremer %}
+{% block title %}Status da compra · {{ site.school_name }}{% endblock %}
+{% block content %}
+<main class="container course-body">
+  <section class="card card--pad-lg stack gap-18">
+    <h1 class="section-card__title">{{ purchase.get_status_display }}</h1>
+    <p>{{ purchase.course.title }} · {{ purchase.amount|brl }}</p>
+    {% if purchase.status == 'PENDING' %}
+      <p>O acesso é liberado após a confirmação do Asaas.</p>
+      {% if purchase.hosted_url and show_provider_link %}<a class="btn btn--primary" href="{{ purchase.hosted_url }}">Voltar ao checkout</a>{% endif %}
+      <a class="btn btn--secondary" href="{% url 'hosted_checkout_status' purchase.pk %}">Atualizar status</a>
+    {% elif purchase.status == 'PAID' %}
+      <p>Use o e-mail da compra para acessar o curso. Se este for seu primeiro acesso, confira sua caixa de entrada.</p>
+      <a class="btn btn--primary" href="{% url 'login' %}">Entrar na área do aluno</a>
+    {% else %}
+      <a class="btn btn--secondary" href="{% url 'checkout' purchase.course.slug %}">Voltar à compra</a>
+    {% endif %}
+  </section>
+</main>
+{% endblock %}

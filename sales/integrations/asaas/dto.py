@@ -86,3 +86,9 @@ class AccountVerification:
     wallet_id: str
     display_name: str
     approval_status: str
+
+
+@dataclass(frozen=True)
+class CheckoutSnapshot:
+    gateway_id: str
+    url: str

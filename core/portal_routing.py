@@ -30,6 +30,8 @@ def allows_path(portal, path, *, preview=False):
     except Resolver404:
         return False
     administrative = bool(set(match.namespaces) & {'painel', 'admin'}) or path.startswith('/creator/')
+    if match.url_name == 'asaas_webhook':
+        return portal == 'student'
     if portal == 'student':
         return not administrative
     if match.url_name in PASSWORD_RESET_VIEWS:

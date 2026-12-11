@@ -15,7 +15,7 @@ from .models import User
 
 @transaction.atomic
 def enroll_student(*, course, email="", full_name="", student_id=None, source="manual"):
-    if source not in {"manual", "import"}:
+    if source not in {"manual", "import", "purchase"}:
         raise ValidationError("Origem de matrícula inválida.")
     if student_id:
         user = User.objects.filter(pk=student_id, role=User.Role.STUDENT).first()
@@ -44,9 +44,10 @@ def enroll_student(*, course, email="", full_name="", student_id=None, source="m
         profile.full_name = full_name
         profile.full_clean()
         profile.save(update_fields=["full_name"])
-    Enrollment.objects.get_or_create(
-        student=profile, course=course, defaults={"source": source}
-    )
+    defaults = {"source": source}
+    if source == "purchase":
+        defaults["access_policy"] = Enrollment.AccessPolicy.PERIODS
+    Enrollment.objects.get_or_create(student=profile, course=course, defaults=defaults)
     return user
 
 
@@ -132,6 +133,13 @@ def send_access_link(user, url):
     subject = f'Seu acesso à {site.school_name}'
     body = f'Olá! Defina sua senha para acessar {site.school_name}: {url}'
     return _send_access_message(user, site, kind, subject, body)
+
+
+def first_access_message(user, code, url):
+    return (
+        f"Abra {url} para criar sua senha. Use o e-mail {user.email} "
+        f"e cole o código de 10 dígitos {code}. O código vale por 7 dias."
+    )
 
 
 def send_first_access_code(user, message):

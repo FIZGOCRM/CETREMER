@@ -154,13 +154,23 @@ MATERIAL_MAX_MB = 20
 GOMUT_DEMO_MODE = os.environ.get('GOMUT_DEMO_MODE', 'False').lower() in ('true', '1', 'yes')
 
 # O ambiente do Asaas é definido no servidor. Campos históricos não são utilizados.
-# Nesta etapa, habilitar consultas/webhook não habilita criação de cobranças.
+# Consultas, webhook e abertura de vendas têm controles independentes.
 ASAAS_ENVIRONMENT = os.environ.get('ASAAS_ENVIRONMENT', 'sandbox')
 ASAAS_API_ENABLED = os.environ.get('ASAAS_API_ENABLED', 'False').lower() in ('true', '1', 'yes')
 ASAAS_API_KEY = os.environ.get('ASAAS_API_KEY', '')
 ASAAS_WEBHOOK_ENABLED = os.environ.get('ASAAS_WEBHOOK_ENABLED', 'False').lower() in ('true', '1', 'yes')
 ASAAS_WEBHOOK_TOKEN = os.environ.get('ASAAS_WEBHOOK_TOKEN', '')
 ASAAS_TIMEOUT = os.environ.get('ASAAS_TIMEOUT', '10')
+ASAAS_WEBHOOK_EMAIL = os.environ.get('ASAAS_WEBHOOK_EMAIL', '')
+ASAAS_CHECKOUT_ORIGIN = os.environ.get('ASAAS_CHECKOUT_ORIGIN', '')
+ASAAS_CHECKOUT_MODE = os.environ.get('ASAAS_CHECKOUT_MODE', 'off')
+ASAAS_CHECKOUT_METHODS = tuple(value.strip() for value in os.environ.get(
+    'ASAAS_CHECKOUT_METHODS', 'PIX,CREDIT_CARD',
+).split(',') if value.strip())
+ASAAS_PILOT_COURSE = os.environ.get('ASAAS_PILOT_COURSE', '')
+ASAAS_PILOT_EMAIL = os.environ.get('ASAAS_PILOT_EMAIL', '')
+ASAAS_PILOT_AMOUNT = os.environ.get('ASAAS_PILOT_AMOUNT', '')
+ASAAS_ALLOW_LEGACY_WEBHOOK = True
 
 AUTH_USER_MODEL = 'users.User'
 AUTHENTICATION_BACKENDS = ['users.backends.EmailBackend', 'django.contrib.auth.backends.ModelBackend']

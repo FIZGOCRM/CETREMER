@@ -10,9 +10,20 @@ from zoneinfo import ZoneInfo
 
 
 def due_jobs(now,state):
+    private_sandbox = os.environ.get('DJANGO_SETTINGS_MODULE') == 'core.settings_asaas_sandbox'
+    production = os.environ.get('GOMUT_ENVIRONMENT') == 'production'
+    minute = now.strftime('%Y-%m-%dT%H:%M')
+    result = []
+    if (
+        (private_sandbox or production)
+        and os.environ.get('ASAAS_WEBHOOK_ENABLED', '').lower() in ('true', '1', 'yes')
+        and state.get('process_asaas_events') != minute
+    ):
+        result.append(('process_asaas_events', minute))
+    if private_sandbox:
+        return result
     day=now.strftime('%Y-%m-%d')
     slot=now.replace(minute=now.minute//15*15).strftime('%Y-%m-%dT%H:%M')
-    result=[]
     if now.hour>=4 and state.get('run_daily_notifications')!=day:
         result.append(('run_daily_notifications',day))
     if state.get('run_live_reminders')!=slot:
@@ -25,6 +36,8 @@ def due_jobs(now,state):
 def run_pending(now,state,runner=subprocess.run):
     for name,stamp in due_jobs(now,state):
         command=[sys.executable,'-B','-m','deploy.backup_bundle'] if name=='backup' else [sys.executable,'-B','manage.py',name]
+        if name == 'process_asaas_events' and os.environ.get('DJANGO_SETTINGS_MODULE') != 'core.settings_asaas_sandbox':
+            command.append('--settings=core.settings_public')
         print(f'{datetime.now(timezone.utc).isoformat()} START {name}',flush=True)
         try:
             result=runner(command,timeout=300)
