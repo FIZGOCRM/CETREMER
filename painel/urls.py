@@ -12,7 +12,7 @@ from .views import lessons
 from .views.course_management import course_overview_view
 from .views import live
 from .views import support
-from .views import landing
+from .views import landing, course_sale
 
 app_name = 'painel'
 urlpatterns = [
@@ -47,6 +47,7 @@ urlpatterns = [
     path('', views.dashboard, name='dashboard'),
     path('cursos/', views.courses, name='courses'),
     path('cursos/novo/', views.course_edit, name='course_new'),
+    path('cursos/<int:course_id>/venda/', course_sale.course_sale, name='course_sale'),
     path('cursos/<int:course_id>/', views.course_edit, name='course_edit'),
     path('cursos/<int:course_id>/aulas/', views.course_lessons, name='course_lessons'),
     path('cursos/<int:course_id>/aulas/ordem/', views.course_reorder, name='course_reorder'),

@@ -2,11 +2,13 @@
 
 from urllib.parse import urlparse
 from datetime import date
+from django.utils import timezone
 
 from django import forms
 from django.core.validators import FileExtensionValidator
 
 from courses.models import Course, Lesson, Module, CourseMaterial
+from sales.models import Offer
 
 
 class AccessPeriodForm(forms.Form):
@@ -220,6 +222,25 @@ class IdentifierForm(forms.Form):
 class CourseBasicsForm(CourseForm):
     class Meta(CourseForm.Meta):
         fields=[name for name in CourseForm.Meta.fields if name not in ('price','live_meet_url','live_calendar_url')]
+
+class CourseSaleForm(forms.ModelForm):
+    access_days = forms.IntegerField(
+        label="Prazo de acesso da compra (dias)", min_value=1,
+        help_text="Conta a partir da confirmação do pagamento.",
+    )
+
+    class Meta:
+        model = Offer
+        fields = ("amount", "access_days", "is_active")
+        labels = {"amount": "Preço cheio do curso (R$)", "is_active": "Habilitar venda avulsa"}
+        help_texts = {"is_active": "A oferta pode ser usada quando o curso estiver publicado e a venda pública estiver liberada."}
+
+    def clean_access_days(self):
+        days = self.cleaned_data["access_days"]
+        if days > (date.max - timezone.localdate()).days:
+            raise forms.ValidationError("Informe um prazo de acesso menor.")
+        return days
+
 
 class LessonEditorForm(LessonForm):
     cover = forms.ImageField(required=False, label='Capa da aula')
