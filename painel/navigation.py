@@ -12,6 +12,7 @@ GROUPS = (
 CHILDREN = {
     "course_new": ("courses", "Criar curso"), "course_edit": ("courses", "Detalhes"),
     "course_overview": ("courses", "Visão geral"), "course_lessons": ("courses", "Conteúdo"),
+    "course_sale": ("courses", "Venda avulsa"),
     "lesson_new": ("courses", "Nova aula"), "lesson_edit": ("courses", "Editar aula"),
     "lesson_quiz": ("courses", "Quiz"), "final_quiz": ("courses", "Avaliação final"),
     "material_cover": ("courses", "Capa do e-book"),

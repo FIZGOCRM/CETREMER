@@ -5,7 +5,7 @@ from decimal import Decimal
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
-from django.core.validators import MinValueValidator
+from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 
 
@@ -33,6 +33,42 @@ class AsaasConnection(models.Model):
 
     def __str__(self):
         return f"{self.get_environment_display()} · {self.display_name}"
+
+
+class AsaasSalesFees(models.Model):
+    environment = models.CharField(max_length=12, choices=GatewayEnvironment.choices, unique=True)
+    pix_fee = models.DecimalField(
+        "Tarifa do Pix dinâmico (R$)", max_digits=10, decimal_places=2,
+        default=Decimal("1.99"), validators=[MinValueValidator(Decimal("0"))],
+    )
+    boleto_fee = models.DecimalField(
+        "Tarifa do boleto (R$)", max_digits=10, decimal_places=2,
+        default=Decimal("1.99"), validators=[MinValueValidator(Decimal("0"))],
+    )
+    card_fixed_fee = models.DecimalField(
+        "Tarifa fixa do cartão (R$)", max_digits=10, decimal_places=2,
+        default=Decimal("0.49"), validators=[MinValueValidator(Decimal("0"))],
+    )
+    card_rate_single = models.DecimalField(
+        "Cartão à vista (%)", max_digits=4, decimal_places=2, default=Decimal("2.99"),
+        validators=[MinValueValidator(Decimal("0")), MaxValueValidator(Decimal("99.99"))],
+    )
+    card_rate_two_to_six = models.DecimalField(
+        "Cartão de 2 a 6 parcelas (%)", max_digits=4, decimal_places=2, default=Decimal("3.49"),
+        validators=[MinValueValidator(Decimal("0")), MaxValueValidator(Decimal("99.99"))],
+    )
+    card_rate_seven_to_twelve = models.DecimalField(
+        "Cartão de 7 a 12 parcelas (%)", max_digits=4, decimal_places=2, default=Decimal("3.99"),
+        validators=[MinValueValidator(Decimal("0")), MaxValueValidator(Decimal("99.99"))],
+    )
+    pix_discount = models.DecimalField(
+        "Desconto do curso no Pix (R$)", max_digits=10, decimal_places=2,
+        default=Decimal("50.00"), validators=[MinValueValidator(Decimal("0"))],
+    )
+    boleto_discount = models.DecimalField(
+        "Desconto do curso no boleto (R$)", max_digits=10, decimal_places=2,
+        default=Decimal("50.00"), validators=[MinValueValidator(Decimal("0"))],
+    )
 
 
 class GatewayCharge(models.Model):

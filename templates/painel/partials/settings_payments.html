@@ -36,3 +36,16 @@
     <button class="btn btn--outline" name="action" value="disconnect">Desconectar</button>
   {% endif %}
 </form>
+
+<section class="gp-stack" aria-labelledby="sales-fees-title">
+  <h3 id="sales-fees-title">Tarifas de venda</h3>
+  <p class="muted">Informe as tarifas da conta Asaas para este ambiente. As vendas públicas são liberadas separadamente.</p>
+  {% if not sales_fees_saved %}<p class="muted">Tarifas iniciais da CETREMER. Atualize se as condições da conta Asaas mudarem.</p>{% endif %}
+  <form method="post" class="gp-form gp-stack">
+    {% csrf_token %}
+    {{ fees_form.as_p }}
+    <div class="gp-actions">
+      <button class="btn btn--primary" name="action" value="save_sales_fees">Salvar tarifas</button>
+    </div>
+  </form>
+</section>

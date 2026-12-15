@@ -1,0 +1,59 @@
+{% extends 'painel/course_base.html' %}
+{% load cetremer %}
+
+{% block content %}
+<section class="gp-card gp-card--pad gp-card--stack">
+  <h2 class="gp-section-title">Venda avulsa</h2>
+  {% if blocked %}
+    <p class="gp-help">{{ blocked }}</p>
+  {% else %}
+    {% if sale_active %}
+      <p class="gp-help">Oferta habilitada. {% if not course.is_published %}O curso ainda está em rascunho.{% else %}Para exibir o curso na página pública, vincule-o em Divulgação → Landing page.{% endif %}</p>
+    {% endif %}
+    <form method="post" class="gp-form gp-stack">
+      {% csrf_token %}
+      {{ form.as_p }}
+      <div class="gp-actions">
+        <button class="btn btn--primary" type="submit">Salvar venda avulsa</button>
+        <a class="btn" href="{% url 'painel:landing' %}">Abrir editor da landing page</a>
+      </div>
+    </form>
+  {% endif %}
+</section>
+
+{% if estimates %}
+<section class="gp-card gp-card--clip">
+  <header class="gp-card__head">
+    <div>
+      <h2 class="gp-section-title">Prévia de valores</h2>
+      <p class="gp-help">Estimativas sobre o preço salvo e as tarifas deste ambiente.</p>
+    </div>
+    <a class="gp-link" href="{% url 'painel:settings' %}?aba=pagamentos">Editar tarifas</a>
+  </header>
+  <div class="gp-table-wrap">
+    <table class="gp-table">
+      <thead><tr>
+        <th scope="col">Forma de pagamento</th>
+        <th scope="col">Desconto</th>
+        <th scope="col">Acréscimo</th>
+        <th scope="col">Total</th>
+      </tr></thead>
+      <tbody>
+      {% for estimate in estimates %}
+        <tr>
+          <th scope="row">{{ estimate.label }}</th>
+          <td>{{ estimate.discount|brl }}</td>
+          {% if estimate.total is not None %}
+            <td>{{ estimate.surcharge|brl }}</td>
+            <td>{{ estimate.total|brl }}</td>
+          {% else %}
+            <td colspan="2">Revise o desconto</td>
+          {% endif %}
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endif %}
+{% endblock %}
