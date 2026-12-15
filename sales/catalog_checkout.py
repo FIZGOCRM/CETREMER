@@ -17,7 +17,7 @@ from .asaas_connections import client_for_connection
 from .hosted_checkout import CONFIRMED_STATES, _apply_refund, fulfill_checkout
 from .integrations.asaas.errors import AsaasError
 from .models import AsaasSalesFees, HostedCheckout, HostedCheckoutItem
-from .sale_pricing import sale_estimates
+from .sale_pricing import in_person_sale_estimates, sale_estimates
 
 
 STATUS = HostedCheckout.Status
@@ -32,13 +32,14 @@ def catalog_choices(offer):
     return priced_payment_choices(offer.amount, f"{offer.pk}:{offer.access_days}")
 
 
-def priced_payment_choices(amount, quote_reference, *, methods=None, fees=None):
+def priced_payment_choices(amount, quote_reference, *, methods=None, fees=None, in_person=False):
     if methods is None:
         methods = settings.ASAAS_CHECKOUT_METHODS
     if fees is None:
         fees = AsaasSalesFees.objects.filter(environment=settings.ASAAS_ENVIRONMENT).first() or AsaasSalesFees()
     choices = {}
-    for quote in sale_estimates(amount, fees):
+    estimates = in_person_sale_estimates(amount, fees) if in_person else sale_estimates(amount, fees)
+    for quote in estimates:
         if (
             quote.method not in methods or quote.total is None
             or quote.total > Decimal("99999999.99")

@@ -21,7 +21,7 @@ from users.models import EmailLog, SiteSettings, User
     ASAAS_IN_PERSON_CHECKOUT_ENABLED=True, ASAAS_CATALOG_CHECKOUT_ENABLED=False,
     ASAAS_CHECKOUT_MODE="pilot", ASAAS_API_ENABLED=True, ASAAS_WEBHOOK_ENABLED=True,
     ASAAS_ENVIRONMENT="sandbox", ASAAS_CHECKOUT_METHODS=("CREDIT_CARD",),
-    ASAAS_IN_PERSON_CHECKOUT_METHODS=("PIX", "BOLETO"),
+    ASAAS_IN_PERSON_CHECKOUT_METHODS=("PIX", "BOLETO", "CREDIT_CARD"),
     ASAAS_CHECKOUT_ORIGIN="https://aluno.example.test", ASAAS_WEBHOOK_EMAIL="equipe@example.test",
     FIELD_ENCRYPTION_KEY=Fernet.generate_key().decode(),
     EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend",
@@ -75,7 +75,7 @@ class InPersonCheckoutTests(TestCase):
         response = self.client.post("/inscricoes/acls/", self.payment_data(class_id, "BOLETO"))
         purchase = HostedCheckout.objects.get()
         self.assertRedirects(response, reverse("hosted_checkout_status", args=[purchase.pk]))
-        self.assertEqual(purchase.amount, Decimal("551.99"))
+        self.assertEqual(purchase.amount, Decimal("550.00"))
         self.assertIsNone(purchase.course_id)
         self.assertContains(self.client.get(response["Location"]), "Três Lagoas")
         event = SimpleNamespace(event_type="PAYMENT_CONFIRMED", resource_id="pay_presencial",
@@ -130,6 +130,25 @@ class InPersonCheckoutTests(TestCase):
                 response = self.client.post("/inscricoes/acls/", {**data, "class_id": class_id})
                 self.assertEqual(response.status_code, 400)
         self.assertFalse(HostedCheckout.objects.exists())
+
+    def test_presential_quotes_match_the_advertised_price_and_cash_discount(self):
+        cases = [
+            ("acls", "2200.00", "R$ 2.150,00", "4x de R$ 550,00", "R$ 2.291,94"),
+            ("pals", "2450.00", "R$ 2.400,00", "4x de R$ 612,50", "R$ 2.552,33"),
+        ]
+        for program, price, cash, four_installments, twelve_total in cases:
+            with self.subTest(program=program):
+                class_id = self.add_class(program=program, amount=price)
+                response = self.client.get(f"/inscricoes/{program}/?turma={class_id}")
+                choices = {
+                    ":".join(value.split(":")[:2]): label
+                    for value, label in response.context["form"].fields["payment"].choices
+                }
+                self.assertIn(cash, choices["PIX:1"])
+                self.assertIn(cash, choices["BOLETO:1"])
+                self.assertIn(four_installments, choices["CREDIT_CARD:4"])
+                self.assertIn(twelve_total, choices["CREDIT_CARD:12"])
+                self.assertContains(response, 'href="https://cetremer.com.br/cursos/"')
 
     def test_price_change_rejects_a_stale_choice_and_disabled_checkout_cannot_charge(self):
         class_id = self.add_class()

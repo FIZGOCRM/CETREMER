@@ -66,7 +66,9 @@ def _prepare_registration(*, connection, selected, browser_id, name, email, paym
             raise ValidationError("Há uma inscrição aguardando pagamento. Retome na sessão original ou fale com a equipe.")
         return existing, False
 
-    choices = priced_payment_choices(current.amount, current.pk, methods=settings.ASAAS_IN_PERSON_CHECKOUT_METHODS)
+    choices = priced_payment_choices(
+        current.amount, current.pk, methods=settings.ASAAS_IN_PERSON_CHECKOUT_METHODS, in_person=True,
+    )
     if payment not in choices:
         raise ValidationError("O valor mudou. Confira as formas de pagamento e tente novamente.")
     _, quote = choices[payment]
@@ -94,7 +96,7 @@ def in_person_checkout(request, program):
         fees = AsaasSalesFees.objects.filter(environment=connection.environment).first() or AsaasSalesFees()
         for row in _available_classes(program):
             choices = priced_payment_choices(
-                row.amount, row.pk, methods=settings.ASAAS_IN_PERSON_CHECKOUT_METHODS, fees=fees,
+                row.amount, row.pk, methods=settings.ASAAS_IN_PERSON_CHECKOUT_METHODS, fees=fees, in_person=True,
             )
             if choices:
                 options_by_class[str(row.pk)] = (row, choices)

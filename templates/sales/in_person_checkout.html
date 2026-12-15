@@ -8,11 +8,11 @@
     {% if error %}<p role="alert">{{ error }}</p>{% endif %}
     {% if selected %}
       <p>{{ selected.registration_label }}</p>
-      <p>Preço cheio {{ selected.amount|brl }}</p>
+      <p>Preço da inscrição {{ selected.amount|brl }}</p>
       <form method="post" action="{% url 'in_person_checkout' program %}" class="stack gap-18">
         {% csrf_token %}
         {{ form.as_p }}
-        <p>O total de cada opção inclui o desconto e a tarifa correspondentes. O pagamento será aberto no Asaas.</p>
+        <p>O total de cada opção é o valor cobrado. O pagamento será aberto no Asaas.</p>
         <button class="btn btn--primary">Continuar para o pagamento</button>
       </form>
       <a class="btn btn--secondary" href="{% url 'in_person_checkout' program %}">Escolher outra turma</a>
@@ -26,7 +26,7 @@
     {% else %}
       <p>Inscrições indisponíveis no momento.</p>
     {% endif %}
-    <a class="btn btn--secondary" href="https://cetremer.com.br/public/cursos/">Ver cursos na CETREMER</a>
+    <a class="btn btn--secondary" href="https://cetremer.com.br/cursos/">Ver cursos na CETREMER</a>
   </section>
 </main>
 {% endblock %}

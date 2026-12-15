@@ -1,6 +1,6 @@
 """Estimate the buyer's total with the configured Asaas fees."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from decimal import Decimal, ROUND_UP
 
 
@@ -35,4 +35,14 @@ def sale_estimates(amount, fees):
         )
         for count in counts
     )
+    return estimates
+
+
+def in_person_sale_estimates(amount, fees):
+    """Keep the commercial total in up to four installments and the cash discount."""
+    estimates = []
+    for quote in sale_estimates(amount, fees):
+        if quote.total is not None and quote.installments <= 4:
+            quote = replace(quote, total=amount - quote.discount, surcharge=Decimal("0.00"))
+        estimates.append(quote)
     return estimates
