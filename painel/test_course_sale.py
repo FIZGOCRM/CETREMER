@@ -70,6 +70,11 @@ class CourseSalePanelTests(TestCase):
         self.assertTrue(monthly.is_active)
         self.assertEqual(monthly.amount, Decimal("120.00"))
 
+    def test_defaults_apply_confirmed_pix_and_boleto_totals(self):
+        self.client.post(self.path, self.values)
+        response = self.client.get(self.path)
+        self.assertContains(response, "R$ 551,99", count=2)
+
     def test_displays_saved_fees_and_discount_by_method(self):
         AsaasSalesFees.objects.create(environment="production", pix_fee="2.15", boleto_fee="1.65")
         self.client.post(self.path, self.values)

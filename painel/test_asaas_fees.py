@@ -31,12 +31,12 @@ class AsaasSalesFeesTests(TestCase):
             "boleto_discount": "50.00",
         }
 
-    def test_defaults_show_standard_provisional_fees(self):
+    def test_defaults_show_confirmed_cetremer_fees(self):
         response = self.client.get(PAYMENTS_PAGE)
         self.assertContains(response, "Tarifas de venda")
         form = response.context["fees_form"]
-        self.assertEqual(form["pix_fee"].value(), Decimal("1.59"))
-        self.assertEqual(form["boleto_fee"].value(), Decimal("1.59"))
+        self.assertEqual(form["pix_fee"].value(), Decimal("1.99"))
+        self.assertEqual(form["boleto_fee"].value(), Decimal("1.99"))
         self.assertEqual(form["card_fixed_fee"].value(), Decimal("0.49"))
         self.assertEqual(form["card_rate_single"].value(), Decimal("2.99"))
         self.assertEqual(form["card_rate_two_to_six"].value(), Decimal("3.49"))
@@ -56,8 +56,8 @@ class AsaasSalesFeesTests(TestCase):
         self.assertEqual(form["boleto_discount"].value(), Decimal("50.00"))
         with override_settings(ASAAS_ENVIRONMENT="production"):
             other = self.client.get(PAYMENTS_PAGE).context["fees_form"]
-        self.assertEqual(other["pix_fee"].value(), Decimal("1.59"))
-        self.assertEqual(other["boleto_fee"].value(), Decimal("1.59"))
+        self.assertEqual(other["pix_fee"].value(), Decimal("1.99"))
+        self.assertEqual(other["boleto_fee"].value(), Decimal("1.99"))
         self.assertEqual(other["pix_discount"].value(), Decimal("50.00"))
         self.assertEqual(other["boleto_discount"].value(), Decimal("50.00"))
 
@@ -67,7 +67,7 @@ class AsaasSalesFeesTests(TestCase):
         self.assertIn("pix_fee", response.context["fees_form"].errors)
         self.assertIn("boleto_discount", response.context["fees_form"].errors)
         form = self.client.get(PAYMENTS_PAGE).context["fees_form"]
-        self.assertEqual(form["boleto_fee"].value(), Decimal("1.59"))
+        self.assertEqual(form["boleto_fee"].value(), Decimal("1.99"))
 
     def test_only_admin_can_save_fees(self):
         self.client.force_login(self.creator)

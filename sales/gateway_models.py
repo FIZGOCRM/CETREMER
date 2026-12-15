@@ -39,11 +39,11 @@ class AsaasSalesFees(models.Model):
     environment = models.CharField(max_length=12, choices=GatewayEnvironment.choices, unique=True)
     pix_fee = models.DecimalField(
         "Tarifa do Pix dinâmico (R$)", max_digits=10, decimal_places=2,
-        default=Decimal("1.59"), validators=[MinValueValidator(Decimal("0"))],
+        default=Decimal("1.99"), validators=[MinValueValidator(Decimal("0"))],
     )
     boleto_fee = models.DecimalField(
         "Tarifa do boleto (R$)", max_digits=10, decimal_places=2,
-        default=Decimal("1.59"), validators=[MinValueValidator(Decimal("0"))],
+        default=Decimal("1.99"), validators=[MinValueValidator(Decimal("0"))],
     )
     card_fixed_fee = models.DecimalField(
         "Tarifa fixa do cartão (R$)", max_digits=10, decimal_places=2,
