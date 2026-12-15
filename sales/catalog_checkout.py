@@ -29,11 +29,18 @@ PAYMENT_EVENTS = {
 
 
 def catalog_choices(offer):
-    fees = AsaasSalesFees.objects.filter(environment=settings.ASAAS_ENVIRONMENT).first() or AsaasSalesFees()
+    return priced_payment_choices(offer.amount, f"{offer.pk}:{offer.access_days}")
+
+
+def priced_payment_choices(amount, quote_reference, *, methods=None, fees=None):
+    if methods is None:
+        methods = settings.ASAAS_CHECKOUT_METHODS
+    if fees is None:
+        fees = AsaasSalesFees.objects.filter(environment=settings.ASAAS_ENVIRONMENT).first() or AsaasSalesFees()
     choices = {}
-    for quote in sale_estimates(offer.amount, fees):
+    for quote in sale_estimates(amount, fees):
         if (
-            quote.method not in settings.ASAAS_CHECKOUT_METHODS or quote.total is None
+            quote.method not in methods or quote.total is None
             or quote.total > Decimal("99999999.99")
             or (quote.method == "CREDIT_CARD" and quote.total < quote.installments * Decimal("5.00"))
         ):
@@ -46,7 +53,7 @@ def catalog_choices(offer):
                 label = f"{quote.installments}x de {brl(installment)} · total {brl(quote.total)}"
             else:
                 label = f"{quote.installments - 1}x de {brl(installment)} + última de {brl(last)} · total {brl(quote.total)}"
-        key = f"{quote.method}:{quote.installments}:{quote.total}:{offer.pk}:{offer.access_days}"
+        key = f"{quote.method}:{quote.installments}:{quote.total}:{quote_reference}"
         choices[key] = (label, quote)
     return choices
 
@@ -94,10 +101,13 @@ def open_catalog_checkout(checkout, *, document):
             checkout.pk, name=checkout.name, email=checkout.email, document=document,
         )
         HostedCheckout.objects.filter(pk=checkout.pk).update(gateway_customer_id=customer)
+        due_on = timezone.localdate() + timedelta(days=3)
+        if checkout.in_person_class_id:
+            due_on = min(due_on, checkout.in_person_class.starts_on)
         invoice = client.create_catalog_payment(
             checkout.pk, customer=customer, billing_type=checkout.billing_types[0],
             count=checkout.installment_count, amount=checkout.amount,
-            due_on=timezone.localdate() + timedelta(days=3), title=checkout.items.get().name,
+            due_on=due_on, title=checkout.product_title if checkout.in_person_class_id else checkout.items.get().name,
         )
     except AsaasError as error:
         if error.code in {"request_rejected", "authentication_failed"}:

@@ -58,10 +58,14 @@ def checkout_connection(request, course):
         and course.slug == settings.ASAAS_PILOT_COURSE
     ):
         return None
+    return connected_checkout(require_verified_webhook=mode == "public")
+
+
+def connected_checkout(*, require_verified_webhook):
     connection = current_asaas_connection()
     if not connection or connection.approval_status != "APPROVED" or not connection.webhook_id:
         return None
-    if mode == "public" and not connection.webhook_verified_at:
+    if require_verified_webhook and not connection.webhook_verified_at:
         return None
     try:
         checkout_origin()
@@ -266,6 +270,15 @@ def _apply_payment(checkout_id, payment):
 
 def fulfill_checkout(checkout, *, billing_type, payment_id):
     """Grant one access period per item inside the caller's payment transaction."""
+    if checkout.in_person_class_id:
+        from .purchase_email import record_purchase_confirmation
+
+        checkout.payment_id = payment_id
+        checkout.status = STATUS.PAID
+        checkout.save(update_fields=["payment_id", "status"])
+        record_purchase_confirmation(None, checkout, billing_type=billing_type, installments=checkout.installment_count)
+        return
+
     today = timezone.localdate()
     items = list(checkout.items.select_related("course").order_by("pk"))
     if not items:

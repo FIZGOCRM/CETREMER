@@ -5,7 +5,7 @@ GROUPS = (
     ("", (("dashboard", "Início", "home"),)),
     ("Conteúdo", (("courses", "Cursos", "book"), ("live", "Ao vivo", "radio"), ("certificates", "Certificados", "award"))),
     ("Alunos", (("students", "Alunos", "users"), ("expirations", "Vencimentos", "calendar"))),
-    ("Divulgação", (("landing", "Landing page", "layers"),)),
+    ("Divulgação", (("landing", "Landing page", "layers"), ("in_person_classes", "Turmas presenciais", "calendar"))),
     ("Atendimento", (("community", "Comunidade", "message"), ("tickets", "Chamados", "help"))),
     ("Negócio", (("reports", "Relatórios", "chart"), ("settings", "Configurações", "settings"))),
 )
@@ -23,6 +23,8 @@ CHILDREN = {
     "landing_edit": ("landing", "Seções"), "landing_media": ("landing", "Mídias"),
     "landing_preview": ("landing", "Prévia"), "landing_publish": ("landing", "Publicação"),
     "landing_restore": ("landing", "Restaurar versão"),
+    "in_person_new": ("in_person_classes", "Nova turma"),
+    "in_person_edit": ("in_person_classes", "Editar turma"),
 }
 
 LANDING_EDIT_LOCATIONS = {
@@ -47,6 +49,8 @@ def panel_navigation(request, counts):
     for group, links in GROUPS:
         rows = []
         for route, label, icon in links:
+            if route == "in_person_classes" and request.user.role != "ADMIN":
+                continue
             row = {"url": reverse("painel:" + route), "label": label, "icon": icon,
                    "active": route == section, "count": counts.get("expiring" if route == "expirations" else route, 0)}
             rows.append(row)

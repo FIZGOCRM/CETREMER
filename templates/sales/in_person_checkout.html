@@ -1,0 +1,32 @@
+{% extends 'base_public.html' %}
+{% load cetremer %}
+{% block title %}Inscrição no {{ title }} · CETREMER{% endblock %}
+{% block content %}
+<main class="container course-body">
+  <section class="card card--pad-lg stack gap-18">
+    <h1 class="section-card__title">Inscrição no {{ title }}</h1>
+    {% if error %}<p role="alert">{{ error }}</p>{% endif %}
+    {% if selected %}
+      <p>{{ selected.registration_label }}</p>
+      <p>Preço cheio {{ selected.amount|brl }}</p>
+      <form method="post" action="{% url 'in_person_checkout' program %}" class="stack gap-18">
+        {% csrf_token %}
+        {{ form.as_p }}
+        <p>O total de cada opção inclui o desconto e a tarifa correspondentes. O pagamento será aberto no Asaas.</p>
+        <button class="btn btn--primary">Continuar para o pagamento</button>
+      </form>
+      <a class="btn btn--secondary" href="{% url 'in_person_checkout' program %}">Escolher outra turma</a>
+    {% elif dates %}
+      <h2>Escolha a turma</h2>
+      <ul class="stack gap-18">
+        {% for date in dates %}
+          <li><a href="{% url 'in_person_checkout' program %}?turma={{ date.pk }}">{{ date.registration_label }} · {{ date.amount|brl }}</a></li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p>Inscrições indisponíveis no momento.</p>
+    {% endif %}
+    <a class="btn btn--secondary" href="https://cetremer.com.br/public/cursos/">Ver cursos na CETREMER</a>
+  </section>
+</main>
+{% endblock %}

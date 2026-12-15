@@ -210,7 +210,7 @@ def hosted_checkout_status(request, checkout_id):
             except AsaasError:
                 pass
     show_provider_link = purchase.is_catalog or purchase.environment == "sandbox"
-    if request.user.is_authenticated and request.user.pk == purchase.buyer_id:
+    if purchase.course_id and request.user.is_authenticated and request.user.pk == purchase.buyer_id:
         connection = checkout_connection(request, purchase.course)
         if connection and purchase.connection_id == connection.pk:
             offer = checkout_offer(purchase.course, connection=connection)

@@ -175,6 +175,38 @@ class Subscription(models.Model):
         return f"{self.enrollment} · {self.get_status_display()}"
 
 
+class InPersonClass(models.Model):
+    class Program(models.TextChoices):
+        ACLS = "acls", "ACLS"
+        PALS = "pals", "PALS"
+
+    program = models.CharField(max_length=4, choices=Program.choices)
+    starts_on = models.DateField()
+    ends_on = models.DateField()
+    location = models.CharField(max_length=100)
+    amount = models.DecimalField(
+        max_digits=10, decimal_places=2, validators=[MinValueValidator(Decimal("0.01"))],
+    )
+    is_active = models.BooleanField(default=False, verbose_name="Aceitar inscrições")
+
+    class Meta:
+        ordering = ["starts_on", "pk"]
+        constraints = [
+            models.CheckConstraint(condition=models.Q(ends_on__gte=models.F("starts_on")), name="class_dates_in_order"),
+            models.CheckConstraint(condition=models.Q(amount__gt=0), name="class_amount_positive"),
+        ]
+
+    @property
+    def registration_label(self):
+        dates = self.starts_on.strftime("%d/%m/%Y")
+        if self.ends_on != self.starts_on:
+            dates += f" a {self.ends_on:%d/%m/%Y}"
+        return f"{dates} · {self.location}"
+
+    def __str__(self):
+        return f"{self.get_program_display()} · {self.registration_label}"
+
+
 class HostedCheckout(models.Model):
     class Status(models.TextChoices):
         PENDING = "PENDING", "Aguardando pagamento"
@@ -190,7 +222,10 @@ class HostedCheckout(models.Model):
     billing_types = models.JSONField()
     buyer = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
     browser_id = models.UUIDField()
-    course = models.ForeignKey(Course, on_delete=models.PROTECT)
+    course = models.ForeignKey(Course, on_delete=models.PROTECT, null=True, blank=True)
+    in_person_class = models.ForeignKey(
+        InPersonClass, on_delete=models.PROTECT, null=True, blank=True, related_name="registrations",
+    )
     email = models.EmailField()
     name = models.CharField(max_length=255)
     amount = models.DecimalField(max_digits=10, decimal_places=2)
@@ -224,7 +259,22 @@ class HostedCheckout(models.Model):
                 condition=~models.Q(provider_id=""), name="hosted_checkout_provider_unique"),
             models.UniqueConstraint(fields=["environment", "payment_id"],
                 condition=~models.Q(payment_id=""), name="hosted_checkout_payment_unique"),
+            models.CheckConstraint(
+                condition=(
+                    models.Q(course__isnull=False, in_person_class__isnull=True)
+                    | models.Q(course__isnull=True, in_person_class__isnull=False, is_catalog=True)
+                ), name="checkout_has_one_product",
+            ),
+            models.UniqueConstraint(
+                fields=["in_person_class", "environment", "email"],
+                condition=models.Q(status__in=["PENDING", "PAID"], in_person_class__isnull=False),
+                name="one_active_registration_per_email",
+            ),
         ]
+
+    @property
+    def product_title(self):
+        return self.in_person_class.get_program_display() if self.in_person_class_id else self.course.title
 
 
 class HostedCheckoutItem(models.Model):

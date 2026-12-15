@@ -1,0 +1,52 @@
+{% extends 'base_painel_gomut.html' %}
+{% load cetremer %}
+{% block page_title %}Turmas presenciais{% endblock %}
+{% block content %}
+<section class="gp-card gp-stack">
+  <h2>Turmas presenciais</h2>
+  <div class="gp-actions">
+    <a class="btn btn--primary" href="{% url 'painel:in_person_new' %}">Nova turma</a>
+    {% if form %}<a class="btn btn--outline" href="{% url 'painel:in_person_classes' %}">Ver turmas</a>{% endif %}
+  </div>
+  {% if checkout_links %}
+    <div class="gp-stack">
+      <h3>Links para a LP oficial</h3>
+      {% if not enabled %}<p class="muted">O checkout presencial está desativado neste ambiente.</p>{% endif %}
+      {% for label, url in checkout_links %}<p>{{ label }} <a href="{{ url }}">{{ url }}</a></p>{% endfor %}
+    </div>
+  {% endif %}
+  {% if form %}
+    {% if locked %}<p class="muted">Esta turma já tem pedidos. Data, local e curso estão vinculados às inscrições registradas.</p>{% endif %}
+    <form method="post" class="gp-form gp-stack">
+      {% csrf_token %}
+      {{ form.as_p }}
+      <button class="btn btn--primary">Salvar turma</button>
+    </form>
+    {% if selected and class_checkout_url %}
+      <p>Link desta turma <a href="{{ class_checkout_url }}">{{ class_checkout_url }}</a></p>
+    {% endif %}
+  {% else %}
+    <div class="gp-table-wrap"><table class="gp-table">
+      <thead><tr><th>Curso</th><th>Turma</th><th>Preço cheio</th><th>Inscrições</th></tr></thead>
+      <tbody>{% for turma in classes %}
+        <tr>
+          <td><a href="{% url 'painel:in_person_edit' turma.pk %}">{{ turma.get_program_display }}</a></td>
+          <td>{{ turma.registration_label }}</td><td>{{ turma.amount|brl }}</td>
+          <td>{% if turma.is_active %}Habilitadas{% else %}Pausadas{% endif %}</td>
+        </tr>
+      {% empty %}<tr><td colspan="4">Nenhuma turma cadastrada.</td></tr>{% endfor %}</tbody>
+    </table></div>
+  {% endif %}
+</section>
+{% if selected %}
+<section class="gp-card gp-stack">
+  <h2>Inscrições nesta turma</h2>
+  <div class="gp-table-wrap"><table class="gp-table">
+    <thead><tr><th>Participante</th><th>E-mail</th><th>Total</th><th>Pagamento</th><th>Referência</th></tr></thead>
+    <tbody>{% for row in registrations %}
+      <tr><td>{{ row.name }}</td><td>{{ row.email }}</td><td>{{ row.amount|brl }}</td><td>{{ row.get_status_display }}</td><td>{{ row.pk }}</td></tr>
+    {% empty %}<tr><td colspan="5">Nenhuma inscrição registrada.</td></tr>{% endfor %}</tbody>
+  </table></div>
+</section>
+{% endif %}
+{% endblock %}

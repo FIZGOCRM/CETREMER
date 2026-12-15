@@ -29,17 +29,21 @@ def record_purchase_confirmation(user, checkout, *, billing_type, installments):
     if billing_type == "CREDIT_CARD" and installments and installments > 1:
         method += f" ({installments} parcelas)"
     details = render_to_string("sales/purchase_receipt.txt", {
-        "titles": checkout.items.order_by("pk").values_list("name", flat=True),
+        "titles": [checkout.product_title] if checkout.in_person_class_id else checkout.items.order_by("pk").values_list("name", flat=True),
         "total": brl(checkout.amount),
         "method": method,
         "reference": checkout.pk,
         "class_label": checkout.class_label,
+        "in_person": bool(checkout.in_person_class_id),
     }).strip()
     receipt, created = EmailLog.objects.get_or_create(
         kind=PURCHASE_CONFIRMATION_KIND, reference=str(checkout.pk),
-        defaults={"user": user, "subject": "Pagamento confirmado na CETREMER", "body": details},
+        defaults={
+            "user": user, "body": details,
+            "subject": "Inscrição confirmada na CETREMER" if checkout.in_person_class_id else "Pagamento confirmado na CETREMER",
+        },
     )
-    if receipt.user_id != user.pk:
+    if receipt.user_id != getattr(user, "pk", None):
         raise ValueError("O registro da compra pertence a outro aluno.")
     if created:
         transaction.on_commit(partial(_deliver_purchase_confirmation, receipt.pk), robust=True)
@@ -51,7 +55,7 @@ def _send_receipt(receipt, checkout):
     body = receipt.body
     if checkout.status == HostedCheckout.Status.REFUNDED:
         body += "\n\nEste pagamento foi estornado."
-    elif user.is_active and user.role == User.Role.STUDENT and user.email.casefold() == checkout.email.casefold():
+    elif user and user.is_active and user.role == User.Role.STUDENT and user.email.casefold() == checkout.email.casefold():
         origin = checkout_origin()
         course_url = origin + reverse("member_course", args=[checkout.course.slug])
         if user.has_usable_password():

@@ -5,13 +5,15 @@
 <main class="container course-body">
   <section class="card card--pad-lg stack gap-18">
     <h1 class="section-card__title">{{ purchase.get_status_display }}</h1>
-    <p>{{ purchase.course.title }} · {{ purchase.amount|brl }}</p>
+    <p>{{ purchase.product_title }} · {{ purchase.amount|brl }}</p>
     {% if purchase.class_label %}<p>Turma de {{ purchase.class_label }}</p>{% endif %}
     {% if purchase.status == 'PENDING' %}
-      <p>O acesso é liberado após a confirmação do Asaas.</p>
+      <p>{% if purchase.in_person_class_id %}A inscrição é confirmada após o pagamento no Asaas.{% else %}O acesso é liberado após a confirmação do Asaas.{% endif %}</p>
       {% if purchase.is_catalog and not purchase.hosted_url %}<p>A cobrança está sendo preparada. Atualize esta página em instantes.</p>{% endif %}
       {% if purchase.hosted_url and show_provider_link %}<a class="btn btn--primary" href="{{ purchase.hosted_url }}" {% if purchase.is_catalog %}target="_blank" rel="noopener noreferrer"{% else %}rel="noreferrer"{% endif %}>{% if purchase.is_catalog %}Abrir pagamento no Asaas{% else %}Voltar ao checkout{% endif %}</a>{% endif %}
       <a class="btn btn--secondary" href="{% url 'hosted_checkout_status' purchase.pk %}">Atualizar status</a>
+    {% elif purchase.status == 'PAID' and purchase.in_person_class_id %}
+      <p>Sua inscrição foi confirmada. Confira no e-mail o comprovante e os dados da turma.</p>
     {% elif purchase.status == 'PAID' %}
       <p>{% if purchase.is_catalog %}Confira seu e-mail para ver a confirmação da compra{% if not user.is_authenticated %} e as instruções para acessar o curso{% endif %}.{% else %}Use o e-mail da compra para acessar o curso. Se este for seu primeiro acesso, confira sua caixa de entrada.{% endif %}</p>
       {% if purchase.is_catalog and user.is_authenticated %}
@@ -19,6 +21,8 @@
       {% else %}
       <a class="btn btn--primary" href="{% url 'login' %}">Entrar na área do aluno</a>
       {% endif %}
+    {% elif purchase.in_person_class_id %}
+      <a class="btn btn--secondary" href="{% url 'in_person_checkout' purchase.in_person_class.program %}">Voltar às turmas</a>
     {% else %}
       <a class="btn btn--secondary" href="{% url 'checkout' purchase.course.slug %}">Voltar à compra</a>
     {% endif %}
