@@ -7,6 +7,7 @@ from django.db import IntegrityError, OperationalError
 from django.db.models import F, Q
 from django.utils import timezone
 
+from .catalog_checkout import apply_catalog_event
 from .gateway_models import GatewayEnvironment, WebhookEvent
 from .hosted_checkout import CHECKOUT_NOT_LINKED, apply_checkout_event
 from .integrations.asaas.errors import AsaasError
@@ -42,7 +43,8 @@ def process_asaas_events(*, limit):
         event = claim.select_related("connection").get()
         status, code, retry_at = STATUS.PROCESSED, "", None
         try:
-            code = apply_checkout_event(event) or ""
+            if not apply_catalog_event(event):
+                code = apply_checkout_event(event) or ""
         except (AsaasError, IntegrityError, OperationalError) as error:
             if isinstance(error, AsaasError):
                 code = error.code

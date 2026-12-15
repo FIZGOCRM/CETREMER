@@ -29,6 +29,8 @@ class PaymentSnapshot:
     due_on: date
     external_reference: str
     subscription_id: Optional[str] = None
+    installment_id: Optional[str] = None
+    installment_number: Optional[int] = None
 
     @classmethod
     def from_payload(cls, data):
@@ -61,6 +63,12 @@ class PaymentSnapshot:
             ):
                 raise ValueError
             subscription = data.get("subscription")
+            installment = data.get("installment")
+            number = data.get("installmentNumber")
+            if installment and (not isinstance(installment, str) or not re.fullmatch(r"[a-zA-Z0-9_-]{1,100}", installment)):
+                raise ValueError
+            if number is not None and (type(number) is not int or number < 1):
+                raise ValueError
             return cls(
                 resource_id(data["id"], "pay_"),
                 resource_id(data["customer"], "cus_"),
@@ -70,6 +78,8 @@ class PaymentSnapshot:
                 due_on,
                 reference,
                 resource_id(subscription, "sub_") if subscription else None,
+                installment or None,
+                number,
             )
         except (KeyError, TypeError, ValueError, InvalidOperation):
             raise AsaasError("invalid_response") from None
@@ -91,4 +101,11 @@ class AccountVerification:
 @dataclass(frozen=True)
 class CheckoutSnapshot:
     gateway_id: str
+    url: str
+
+
+@dataclass(frozen=True)
+class InvoiceSnapshot:
+    payment_id: str
+    installment_id: Optional[str]
     url: str

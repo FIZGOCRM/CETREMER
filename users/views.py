@@ -2,6 +2,7 @@ import re
 
 from django.shortcuts import render, redirect
 from django.contrib.auth import authenticate, login, logout
+from django.contrib.auth.decorators import login_not_required
 from django.contrib.auth import views as auth_views
 from django.contrib import messages
 from django.contrib.auth.password_validation import validate_password
@@ -129,11 +130,17 @@ class PasswordResetConfirmView(auth_views.PasswordResetConfirmView):
     template_name = 'registration/password_reset_confirm.html'
     success_url = reverse_lazy('password_reset_complete')
 
+    @login_not_required
+    def dispatch(self, request, *args, **kwargs):
+        response = super().dispatch(request, *args, **kwargs)
+        response.headers['Referrer-Policy'] = 'no-referrer'
+        return response
+
     def get_user(self, uidb64):
         user = super().get_user(uidb64)
         if user is not None:
             from core.portal_routing import allows_user
-            if not allows_user(getattr(self.request, 'portal', None), user):
+            if not user.is_active or not allows_user(getattr(self.request, 'portal', None), user):
                 return None
         return user
 

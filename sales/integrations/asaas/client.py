@@ -12,7 +12,7 @@ from uuid import UUID
 from django.views.decorators.debug import sensitive_variables
 
 from .config import AsaasConfig
-from .dto import AccountVerification, CheckoutSnapshot, PaymentPage, PaymentSnapshot, resource_id
+from .dto import AccountVerification, CheckoutSnapshot, InvoiceSnapshot, PaymentPage, PaymentSnapshot, resource_id
 from .errors import AsaasError
 
 MAX_RESPONSE_BYTES = 512 * 1024
@@ -50,6 +50,22 @@ def hosted_url(checkout_id, environment, link=None):
         pass
     raise AsaasError("invalid_checkout_url")
 
+
+
+def invoice_url(link, environment):
+    if isinstance(link, str) and len(link) <= 500:
+        try:
+            parsed = urlsplit(link)
+            host = CHECKOUT_HOSTS[environment]
+            if (
+                parsed.scheme == "https" and parsed.netloc in {host, f"www.{host}"}
+                and re.fullmatch(r"/i/[a-zA-Z0-9_-]+/?", parsed.path)
+                and not parsed.query and not parsed.fragment
+            ):
+                return link
+        except ValueError:
+            pass
+    raise AsaasError("invalid_invoice_url")
 
 
 class NoRedirect(HTTPRedirectHandler):
@@ -211,6 +227,51 @@ class AsaasClient:
         if not isinstance(data, list) or len(data) > 2 or not isinstance(has_more, bool):
             raise AsaasError("invalid_response")
         return PaymentPage(tuple(PaymentSnapshot.from_payload(item) for item in data), has_more)
+
+    @sensitive_variables("document", "email", "name", "result")
+    def create_catalog_customer(self, reference, *, name, email, document):
+        result = self._request("/customers", data={
+            "name": name, "email": email, "cpfCnpj": document,
+            "externalReference": checkout_uuid(reference), "notificationDisabled": True,
+        })
+        return resource_id(result.get("id"), "cus_")
+
+    def create_catalog_payment(self, reference, *, customer, billing_type, count, amount, due_on, title):
+        resource_id(customer, "cus_")
+        if billing_type not in {"PIX", "BOLETO", "CREDIT_CARD"} or not 1 <= count <= 12 or (count > 1 and billing_type != "CREDIT_CARD"):
+            raise AsaasError("invalid_request")
+        payload = {
+            "customer": customer, "billingType": billing_type, "dueDate": due_on.isoformat(),
+            "externalReference": checkout_uuid(reference), "description": title,
+        }
+        if count == 1:
+            payload["value"] = float(amount)
+        else:
+            payload.update(installmentCount=count, totalValue=float(amount))
+        result = self._request("/payments", data=payload)
+        payment = PaymentSnapshot.from_payload(result)
+        if payment.external_reference != payload["externalReference"] or payment.customer_id != customer or payment.billing_type != billing_type:
+            raise AsaasError("catalog_invoice_mismatch")
+        if count == 1 and payment.amount != amount or bool(payment.installment_id) != (count > 1):
+            raise AsaasError("catalog_invoice_mismatch")
+        return InvoiceSnapshot(payment.gateway_id, payment.installment_id, invoice_url(result.get("invoiceUrl"), self.config.environment))
+
+    def get_catalog_invoice(self, payment_id):
+        resource_id(payment_id, "pay_")
+        data = self._get("/payments/" + payment_id)
+        payment = PaymentSnapshot.from_payload(data)
+        if payment.gateway_id != payment_id:
+            raise AsaasError("payment_identity_mismatch")
+        return InvoiceSnapshot(payment.gateway_id, payment.installment_id, invoice_url(data.get("invoiceUrl"), self.config.environment))
+
+    def list_installment_payments(self, installment_id):
+        if not isinstance(installment_id, str) or not re.fullmatch(r"[a-zA-Z0-9_-]{1,100}", installment_id):
+            raise AsaasError("invalid_request")
+        payload = self._get(f"/installments/{installment_id}/payments", {"limit": 20})
+        rows = payload.get("data")
+        if not isinstance(rows, list) or payload.get("hasMore") is not False:
+            raise AsaasError("invalid_response")
+        return tuple(PaymentSnapshot.from_payload(row) for row in rows)
 
     def create_payment(self, **kwargs):
         raise AsaasError("billing_not_enabled")

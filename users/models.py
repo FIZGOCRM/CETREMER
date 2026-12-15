@@ -152,14 +152,21 @@ class EmailLog(models.Model):
     delivery_token=models.CharField(max_length=32,blank=True,default='')
     delivery_claimed_at=models.DateTimeField(null=True,blank=True)
     send_before=models.DateTimeField(null=True,blank=True)
-    user=models.ForeignKey(User,on_delete=models.PROTECT,related_name='email_logs')
+    user=models.ForeignKey(User,on_delete=models.PROTECT,related_name='email_logs',null=True,blank=True)
     kind=models.CharField(max_length=40)
     reference=models.CharField(max_length=180)
     status=models.CharField(max_length=12,default='not_sent',choices=[('sent','Enviado'),('not_sent','Não enviado'),('failed','Falhou')])
     subject=models.CharField(max_length=240)
     body=models.TextField(blank=True)
     created_at=models.DateTimeField(auto_now_add=True)
-    class Meta:constraints=[models.UniqueConstraint(fields=['kind','reference'],name='email_kind_reference_unique')]
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["kind", "reference"], name="email_kind_reference_unique"),
+            models.CheckConstraint(
+                condition=models.Q(user__isnull=False) | models.Q(kind="purchase_confirmation"),
+                name="email_user_required_except_purchase",
+            ),
+        ]
 
 class StudentVisit(models.Model):
     student=models.ForeignKey(StudentProfile,on_delete=models.PROTECT,related_name='visits')

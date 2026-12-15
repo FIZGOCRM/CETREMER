@@ -25,6 +25,8 @@ def notify(user,kind,reference,title,body='',url='',*,email=False,send_before=No
 
 REMINDER_KINDS = {"live_reminder", "live_reminder_24h"}
 CONTENT_KINDS = {"new_lesson", "new_ebook", "new_recording"}
+PURCHASE_CONFIRMATION_KIND = "purchase_confirmation"
+NON_NOTIFICATION_KINDS = {"first_access", "reset_access", "smtp_test", PURCHASE_CONFIRMATION_KIND}
 
 
 def recording_available(event, now):
@@ -39,7 +41,7 @@ def email_is_current(log):
     from courses.live_services import require_event_access
     from courses.services import plan_expiry_notice
     from django.core.exceptions import PermissionDenied
-    if log.status=='sent' or log.kind in ('first_access','reset_access','smtp_test'):return False
+    if log.status=='sent' or log.kind in NON_NOTIFICATION_KINDS:return False
     if log.send_before and log.send_before<=timezone.now():return False
     if not log.user.is_active or not log.user.email:return False
     if log.kind not in CONTENT_KINDS | REMINDER_KINDS | {"module_release", "expiry"}:return True
@@ -88,6 +90,20 @@ def email_is_current(log):
     return bool(release and str(release)==parts[3] and release<=timezone.localdate())
 
 
+def available_email_deliveries(now):
+    return Q(delivery_token="") | Q(delivery_claimed_at__lt=now - timedelta(minutes=5))
+
+
+def claim_email_delivery(log_id):
+    # Claim with a conditional UPDATE so SMTP does not hold a DB transaction.
+    now = timezone.now()
+    token = uuid4().hex
+    claimed = EmailLog.objects.filter(pk=log_id).exclude(status="sent").filter(
+        available_email_deliveries(now),
+    ).update(delivery_token=token, delivery_claimed_at=now)
+    return token if claimed else None
+
+
 def _deliver(log_id, *, preview=False):
     log=EmailLog.objects.select_related('user').get(pk=log_id)
     if not settings.NOTIFICATION_EMAIL_ENABLED or not email_is_current(log):return log
@@ -96,13 +112,8 @@ def _deliver(log_id, *, preview=False):
             console = get_connection("django.core.mail.backends.console.EmailBackend")
             send_mail(log.subject, log.body, None, [log.user.email], connection=console)
         return log
-    # A single conditional UPDATE claims the delivery in autocommit. No SQLite
-    # transaction is kept open during the network call. SMTP has a 15s timeout;
-    # a five-minute lease permits recovery after a crashed scheduler.
-    now=timezone.now();token=uuid4().hex
-    available=Q(delivery_token='')|Q(delivery_claimed_at__lt=now-timedelta(minutes=5))
-    claimed=EmailLog.objects.filter(pk=log_id).exclude(status='sent').filter(available).update(delivery_token=token,delivery_claimed_at=now)
-    if not claimed:return EmailLog.objects.get(pk=log_id)
+    token=claim_email_delivery(log_id)
+    if not token:return EmailLog.objects.get(pk=log_id)
     status=log.status
     try:
         log=EmailLog.objects.select_related('user').get(pk=log_id)
@@ -132,7 +143,7 @@ def queue_email(user,kind,reference,subject,body,*,send_before=None):
 def retry_pending_emails():
     if not settings.NOTIFICATION_EMAIL_ENABLED or not SiteSettings.load().email_host:return 0
     count=0
-    for pk in EmailLog.objects.exclude(status='sent').exclude(kind__in=['first_access','reset_access','smtp_test']).values_list('pk',flat=True):
+    for pk in EmailLog.objects.exclude(status='sent').exclude(kind__in=NON_NOTIFICATION_KINDS).values_list('pk',flat=True):
         count+=_deliver(pk).status=='sent'
     return count
 
@@ -249,7 +260,11 @@ def run_live_reminders():
 
 
 def pending_email_count():
-    from django.db.models import Q
-    logs=EmailLog.objects.exclude(status='sent').exclude(kind__in=['first_access','reset_access','smtp_test']).filter(Q(send_before__isnull=True)|Q(send_before__gt=timezone.now())).select_related('user','user__student_profile')
-    return sum(email_is_current(log) for log in logs.iterator())
+    pending = EmailLog.objects.exclude(status="sent")
+    logs = pending.exclude(kind__in=NON_NOTIFICATION_KINDS).filter(
+        Q(send_before__isnull=True) | Q(send_before__gt=timezone.now()),
+    ).select_related("user", "user__student_profile")
+    return pending.filter(kind=PURCHASE_CONFIRMATION_KIND).count() + sum(
+        email_is_current(log) for log in logs.iterator()
+    )
 

@@ -1,0 +1,7 @@
+{% autoescape off %}{% if in_person %}Seu pagamento foi confirmado e sua inscrição presencial está registrada.{% else %}Seu pagamento foi confirmado.{% endif %}
+
+{% for title in titles %}Curso: {{ title }}
+{% endfor %}{% if class_label %}Turma: {{ class_label }}
+{% endif %}Total pago: {{ total }}
+Forma de pagamento: {{ method }}
+Referência da compra: {{ reference }}{% endautoescape %}

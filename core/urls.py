@@ -10,6 +10,7 @@ from django.views.generic import RedirectView
 from users import views as user_views
 from courses import views as course_views
 from sales import views as sales_views
+from sales.in_person_checkout import in_person_checkout
 from sales.webhook_views import asaas_webhook
 from community import views as community_views
 from courses import student_views
@@ -85,6 +86,8 @@ urlpatterns = [
     path('courses/<slug:course_slug>/checkout/', sales_views.checkout, name='checkout'),
     path('courses/<slug:course_slug>/checkout/process/', sales_views.process_checkout, name='process_checkout'),
     path('checkout/asaas/<uuid:checkout_id>/', sales_views.hosted_checkout_status, name='hosted_checkout_status'),
+    path('inscricoes/piloto/', in_person_checkout, {'program': 'demo'}, name='in_person_pilot'),
+    path('inscricoes/<slug:program>/', in_person_checkout, name='in_person_checkout'),
     
     # Public Course Preview
     path('courses/<slug:course_slug>/', course_views.course_preview, name='course_preview'),

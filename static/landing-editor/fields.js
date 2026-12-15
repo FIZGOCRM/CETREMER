@@ -19,6 +19,13 @@
   const heading = [text('eyebrow', 'Rótulo acima do título', 80), text('title', 'Título', 80), long('lead', 'Texto de abertura', 240)];
   const visible = check('visible', 'Visível na página', true);
   const course = {key: 'course_id', label: 'Curso publicado no catálogo', type: 'course'};
+  const courseCards = (label, itemLabel, descriptionHelp) => [
+    ...heading, long('empty_text', 'Mensagem na prévia sem cursos', 160),
+    list('entries', label, itemLabel, [
+      course, long('text', 'Descrição do cartão', 200, {help: descriptionHelp}), media('cover', 'Capa'),
+      text('anchor', 'Âncora do cartão', 80), text('cta_label', 'Rótulo do botão de compra', 40), visible,
+    ]),
+  ];
   const material = {key: 'material_id', label: 'Material publicado no curso', type: 'material'};
   const classes = list('turmas', 'Turmas desta família', 'turma', [
     text('code', 'Código da turma', 80, {help: 'Use letras minúsculas, números e hífens. Exemplo: acls-2027-09.'}),
@@ -87,13 +94,8 @@
       group('featured', 'Foto de destaque', [media('image', 'Foto'), text('caption', 'Legenda', 160)]),
       list('entries', 'Fotos da galeria', 'foto', [media('image', 'Foto'), text('caption', 'Legenda', 160), visible], {limit: 12}),
     ],
-    extras: [
-      ...heading, long('empty_text', 'Mensagem na prévia sem cursos', 160),
-      list('entries', 'Cursos extras selecionados', 'curso extra', [
-        course, long('text', 'Descrição do cartão', 200), media('cover', 'Capa'), text('anchor', 'Âncora do cartão', 80),
-        text('cta_label', 'Rótulo do botão de compra', 40), visible,
-      ]),
-    ],
+    principais: courseCards('Cursos principais selecionados', 'curso principal', 'Se estiver em branco, o cartão usa a descrição do catálogo.'),
+    extras: courseCards('Cursos extras selecionados', 'curso extra'),
     ebooks: [
       ...heading, long('note', 'Nota', 160), long('empty_text', 'Mensagem na prévia sem e-books', 160),
       list('entries', 'E-books selecionados', 'e-book', [

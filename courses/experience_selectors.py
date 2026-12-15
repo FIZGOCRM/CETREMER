@@ -9,10 +9,11 @@ from django.db.models import Q
 from django.urls import reverse
 from django.utils import timezone
 
+from sales.hosted_checkout import checkout_connection, checkout_offer
 from users.models import SiteSettings
-from .access import lesson_availability, module_release_date
+from .access import accessible_courses, lesson_availability, module_release_date
 from .live_selectors import live_agenda
-from .models import HomeFeature, Lesson, LessonMaterial, Module, Progress, SavedLesson, WeeklySelection
+from .models import Course, HomeFeature, Lesson, LessonMaterial, Module, Progress, SavedLesson, WeeklySelection
 from .selectors import library_items
 
 
@@ -98,13 +99,39 @@ def course_news(enrollment, cards, past_events):
     return items
 
 
+def _school_whatsapp():
+    return "".join(c for c in SiteSettings.load().whatsapp if c.isascii() and c.isdigit())
+
+
+def _course_contact(course, number):
+    if not number:
+        return ""
+    query = urlencode({"text": f"Olá! Quero saber mais sobre o curso {course.title}."})
+    return f"https://wa.me/{number}?{query}"
+
+
 def other_courses(enrollment):
     features = HomeFeature.objects.filter(course=enrollment.course, offer__is_published=True).exclude(
         offer__enrollments__student=enrollment.student).exclude(offer_id=enrollment.course_id).select_related("offer__category")
-    number = "".join(c for c in SiteSettings.load().whatsapp if c.isascii() and c.isdigit())
-    return [{"course": feature.offer, "artwork": feature.artwork, "contact": f"https://wa.me/{number}?" + urlencode({
-        "text": f"Olá! Quero saber mais sobre o curso {feature.offer.title}."
-    }) if number else ""} for feature in features]
+    number = _school_whatsapp()
+    return [{"course": feature.offer, "artwork": feature.artwork, "contact": _course_contact(feature.offer, number)}
+            for feature in features]
+
+
+def course_catalog(request):
+    accessible = set(accessible_courses(request.user.student_profile).values_list("pk", flat=True))
+    courses = Course.objects.filter(is_published=True).select_related("category").order_by("title", "pk")
+    number = _school_whatsapp()
+    preview = getattr(request, "member_preview", False)
+    items = []
+    for course in courses:
+        if course.pk in accessible:
+            items.append({"course": course, "has_access": True})
+            continue
+        connection = None if preview else checkout_connection(request, course)
+        offer = checkout_offer(course, connection=connection) if connection else None
+        items.append({"course": course, "offer": offer, "contact": _course_contact(course, number)})
+    return items
 
 
 def module_library(enrollment):

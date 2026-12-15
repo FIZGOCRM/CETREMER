@@ -12,10 +12,13 @@ from .views import lessons
 from .views.course_management import course_overview_view
 from .views import live
 from .views import support
-from .views import landing, course_sale
+from .views import landing, course_sale, in_person
 
 app_name = 'painel'
 urlpatterns = [
+    path('turmas-presenciais/', in_person.in_person_classes, name='in_person_classes'),
+    path('turmas-presenciais/nova/', in_person.in_person_classes, name='in_person_new'),
+    path('turmas-presenciais/<int:class_id>/', in_person.in_person_classes, name='in_person_edit'),
     path('landing/', landing.index, name='landing'),
     path('landing/secoes/<str:key>/', landing.edit_section, name='landing_edit'),
     path('landing/previa/', landing.preview, name='landing_preview'),

@@ -12,6 +12,7 @@
         {% if resume %}<a class="btn btn--light btn--lg" href="{{ resume.url }}">{% include 'partials/gomut/icon.html' with name='play' %}{% if started_course %}Continuar{% else %}Começar{% endif %}</a>
         {% else %}<a class="btn btn--light btn--lg" href="{% url 'course_trail' course.slug %}">Explorar trilha</a>{% endif %}
         <a class="btn btn--dim btn--lg" href="{% url 'member_course' course.slug %}">{% include 'partials/gomut/icon.html' with name='info' %}Mais informações</a>
+        {% include 'partials/experience/catalog_link.html' with variant='btn--dim btn--lg' %}
       </div>
       <div class="hero__resume">
         {% if resume %}

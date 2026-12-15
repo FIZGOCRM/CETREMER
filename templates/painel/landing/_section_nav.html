@@ -6,8 +6,9 @@
     <a class="gp-subnav__item" href="{% url 'painel:landing_edit' 'nav' %}"{% if section.key == 'nav' %} aria-current="page"{% endif %}>Menu e cabeçalho</a>
     <a class="gp-subnav__item" href="{% url 'painel:landing_edit' 'contact' %}"{% if section.key == 'contact' %} aria-current="page"{% endif %}>Contato</a>
     <a class="gp-subnav__item" href="{% url 'painel:landing_edit' 'footer' %}"{% if section.key == 'footer' %} aria-current="page"{% endif %}>Rodapé e textos institucionais</a>
-  {% elif panel_location == 'Extras e e-books' %}
+  {% elif panel_location == 'Catálogo' %}
     <p class="gp-subnav__title">Catálogo na landing page</p>
+    <a class="gp-subnav__item" href="{% url 'painel:landing_edit' 'principais' %}"{% if section.key == 'principais' %} aria-current="page"{% endif %}>Cursos principais</a>
     <a class="gp-subnav__item" href="{% url 'painel:landing_edit' 'extras' %}"{% if section.key == 'extras' %} aria-current="page"{% endif %}>Cursos extras</a>
     <a class="gp-subnav__item" href="{% url 'painel:landing_edit' 'ebooks' %}"{% if section.key == 'ebooks' %} aria-current="page"{% endif %}>E-books</a>
   {% elif panel_location == 'Turmas' %}

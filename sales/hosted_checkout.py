@@ -24,7 +24,8 @@ from .models import HostedCheckout, HostedCheckoutItem, Offer, Order, OrderBump,
 
 STATUS = HostedCheckout.Status
 BROWSER_SESSION = "hosted_checkout_browser"
-PAYMENT_LABELS = {"PIX": "Pix", "CREDIT_CARD": "Cartão de crédito"}
+PAYMENT_LABELS = {"PIX": "Pix", "BOLETO": "Boleto", "CREDIT_CARD": "Cartão de crédito"}
+HOSTED_METHODS = {"PIX", "CREDIT_CARD"}
 CONFIRMED_STATES = {"CONFIRMED", "RECEIVED"}
 CLOSE_EVENTS = {"CHECKOUT_EXPIRED": STATUS.EXPIRED, "CHECKOUT_CANCELED": STATUS.CANCELED}
 PAYMENT_EVENTS = {
@@ -34,15 +35,21 @@ PAYMENT_EVENTS = {
 CHECKOUT_NOT_LINKED = "checkout_not_linked"
 
 
+def catalog_checkout_enabled():
+    return settings.ASAAS_CATALOG_CHECKOUT_ENABLED and settings.ASAAS_CHECKOUT_MODE == "public"
+
+
 def checkout_connection(request, course):
     mode = settings.ASAAS_CHECKOUT_MODE
     environment = settings.ASAAS_ENVIRONMENT
-    if mode != "pilot" and (environment != "sandbox" or mode != "public"):
+    catalog = catalog_checkout_enabled()
+    if not catalog and mode != "pilot" and (environment != "sandbox" or mode != "public"):
         return None
     methods = settings.ASAAS_CHECKOUT_METHODS
-    if not methods or not set(methods).issubset(PAYMENT_LABELS):
+    allowed_methods = PAYMENT_LABELS if catalog else HOSTED_METHODS
+    if not methods or not set(methods).issubset(allowed_methods):
         return None
-    if environment == "production" and len(methods) != 1:
+    if not catalog and environment == "production" and len(methods) != 1:
         return None
     if mode == "pilot" and not (
         request.user.is_authenticated and request.user.is_active
@@ -51,10 +58,14 @@ def checkout_connection(request, course):
         and course.slug == settings.ASAAS_PILOT_COURSE
     ):
         return None
+    return connected_checkout(require_verified_webhook=mode == "public")
+
+
+def connected_checkout(*, require_verified_webhook):
     connection = current_asaas_connection()
     if not connection or connection.approval_status != "APPROVED" or not connection.webhook_id:
         return None
-    if mode == "public" and not connection.webhook_verified_at:
+    if require_verified_webhook and not connection.webhook_verified_at:
         return None
     try:
         checkout_origin()
@@ -72,7 +83,14 @@ def checkout_offer(course, *, connection=None):
     if len(offers) != 1:
         return None
     offer = offers[0]
-    if connection and connection.environment == "production":
+    if connection and catalog_checkout_enabled():
+        from .catalog_checkout import catalog_choices
+        from landing.selectors import course_class_options
+
+        has_classes, classes = course_class_options(course)
+        if (has_classes and not classes) or not catalog_choices(offer):
+            return None
+    if connection and connection.environment == "production" and not catalog_checkout_enabled():
         try:
             approved_amount = Decimal(settings.ASAAS_PILOT_AMOUNT)
         except (InvalidOperation, TypeError, ValueError):
@@ -92,7 +110,8 @@ def available_bumps(course):
 
 
 def session_key(course_id):
-    return f"hosted_checkout_{course_id}"
+    flow = "catalog" if catalog_checkout_enabled() else "hosted"
+    return f"{flow}_checkout_{course_id}"
 
 
 def checkout_context(request, course):
@@ -245,14 +264,26 @@ def _apply_payment(checkout_id, payment):
         checkout.save(update_fields=["payment_id"])
         _apply_refund(checkout)
         return
-    if checkout.status == STATUS.PAID:
+    if checkout.status != STATUS.PAID:
+        fulfill_checkout(checkout, billing_type=payment.billing_type, payment_id=payment.gateway_id)
+
+
+def fulfill_checkout(checkout, *, billing_type, payment_id):
+    """Grant one access period per item inside the caller's payment transaction."""
+    if checkout.in_person_class_id:
+        from .purchase_email import record_purchase_confirmation
+
+        checkout.payment_id = payment_id
+        checkout.status = STATUS.PAID
+        checkout.save(update_fields=["payment_id", "status"])
+        record_purchase_confirmation(None, checkout, billing_type=billing_type, installments=checkout.installment_count)
         return
 
     today = timezone.localdate()
     items = list(checkout.items.select_related("course").order_by("pk"))
     if not items:
         raise AsaasError("checkout_items_missing")
-    if checkout.environment == "production" and checkout.buyer_id is None:
+    if checkout.environment == "production" and checkout.buyer_id is None and not checkout.is_catalog:
         raise AsaasError("checkout_buyer_missing")
     for item in items:
         try:
@@ -273,13 +304,18 @@ def _apply_payment(checkout_id, payment):
             starts_on=today, ends_on=today + timedelta(days=item.access_days),
         )
         item.order = Order.objects.create(student=user.student_profile, course=item.course, amount=item.amount,
-                                          payment_method=payment.billing_type, status=Order.Status.COMPLETED,
-                                          transaction_id=payment.gateway_id)
+                                          payment_method=billing_type, status=Order.Status.COMPLETED,
+                                          transaction_id=payment_id)
         item.save(update_fields=["order"])
-    checkout.payment_id = payment.gateway_id
+    checkout.payment_id = payment_id
     checkout.status = STATUS.PAID
     checkout.save(update_fields=["payment_id", "status"])
-    transaction.on_commit(lambda: _send_first_access(user.pk), robust=True)
+    if checkout.is_catalog:
+        from .purchase_email import record_purchase_confirmation
+
+        record_purchase_confirmation(user, checkout, billing_type=billing_type, installments=checkout.installment_count)
+    else:
+        transaction.on_commit(lambda: _send_first_access(user.pk), robust=True)
 
 
 def _send_first_access(user_id):
@@ -293,7 +329,9 @@ def _send_first_access(user_id):
 
 
 def _resolve_checkout(event):
-    purchases = HostedCheckout.objects.filter(connection_id=event.connection_id, environment=event.environment)
+    purchases = HostedCheckout.objects.filter(
+        connection_id=event.connection_id, environment=event.environment, is_catalog=False,
+    )
     if event.event_type.startswith("CHECKOUT_"):
         info = event.payload["checkout"]
         purchase = purchases.filter(provider_id=info["id"]).first()
