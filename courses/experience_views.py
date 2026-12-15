@@ -3,7 +3,8 @@ from functools import wraps
 from django.contrib.auth.decorators import login_required
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
-from django.views.decorators.http import require_GET
+from django.views.decorators.cache import never_cache
+from django.views.decorators.http import require_GET, require_safe
 
 from . import experience_selectors as shelves
 from .access import access_decision, accessible_courses
@@ -45,6 +46,15 @@ def choose_course(request, section):
     if selected or len(courses) == 1:
         return redirect(target, (selected or courses[0]).slug)
     return render(request, "courses/choose_course.html", {"choices": courses, "target": target})
+
+
+@login_required
+@require_safe
+@never_cache
+def catalog(request):
+    if request.user.role != "STUDENT":
+        return redirect("painel:dashboard")
+    return render(request, "courses/course_catalog.html", {"catalog_items": shelves.course_catalog(request)})
 
 
 def render_home(request, enrollment, **extra):

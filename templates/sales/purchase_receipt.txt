@@ -1,0 +1,7 @@
+{% autoescape off %}Seu pagamento foi confirmado.
+
+{% for title in titles %}Curso: {{ title }}
+{% endfor %}{% if class_label %}Turma: {{ class_label }}
+{% endif %}Total pago: {{ total }}
+Forma de pagamento: {{ method }}
+Referência da compra: {{ reference }}{% endautoescape %}

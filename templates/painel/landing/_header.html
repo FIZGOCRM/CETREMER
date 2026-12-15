@@ -27,7 +27,7 @@
     <a class="gp-tab" href="{% url 'painel:landing' %}"{% if request.resolver_match.url_name == 'landing' %} aria-current="page"{% endif %}>Visão geral</a>
     <a class="gp-tab" href="{% url 'painel:landing_edit' 'hero' %}"{% if request.resolver_match.url_name == 'landing_edit' and panel_location == 'Seções' %} aria-current="page"{% endif %}>Seções</a>
     <a class="gp-tab" href="{% url 'painel:landing_edit' 'turmas' %}"{% if panel_location == 'Turmas' %} aria-current="page"{% endif %}>Turmas</a>
-    <a class="gp-tab" href="{% url 'painel:landing_edit' 'extras' %}"{% if panel_location == 'Extras e e-books' %} aria-current="page"{% endif %}>Extras e e-books</a>
+    <a class="gp-tab" href="{% url 'painel:landing_edit' 'principais' %}"{% if panel_location == 'Catálogo' %} aria-current="page"{% endif %}>Catálogo</a>
     <a class="gp-tab" href="{% url 'painel:landing_media' %}"{% if request.resolver_match.url_name == 'landing_media' %} aria-current="page"{% endif %}>Mídias</a>
     <a class="gp-tab" href="{% url 'painel:landing_edit' 'page' %}"{% if panel_location == 'Configurações' %} aria-current="page"{% endif %}>Configurações</a>
     <a class="gp-tab" href="{% url 'painel:landing_publish' %}"{% if request.resolver_match.url_name == 'landing_publish' %} aria-current="page"{% endif %}>Publicação</a>

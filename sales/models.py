@@ -20,6 +20,7 @@ class Order(models.Model):
     class PaymentMethod(models.TextChoices):
         CREDIT_CARD = "CREDIT_CARD", "Credit Card"
         PIX = "PIX", "Pix"
+        BOLETO = "BOLETO", "Boleto"
 
     class Status(models.TextChoices):
         PENDING = "PENDING", "Pending"
@@ -197,6 +198,14 @@ class HostedCheckout(models.Model):
     provider_id = models.CharField(max_length=100, blank=True)
     hosted_url = models.URLField(max_length=500, blank=True)
     payment_id = models.CharField(max_length=100, blank=True)
+    is_catalog = models.BooleanField(default=False)
+    class_code = models.SlugField(max_length=60, blank=True)
+    class_label = models.CharField(max_length=160, blank=True)
+    installment_count = models.PositiveSmallIntegerField(default=1)
+    gateway_customer_id = models.CharField(max_length=100, blank=True)
+    gateway_installment_id = models.CharField(max_length=100, blank=True)
+    discount = models.DecimalField(max_digits=10, decimal_places=2, default=Decimal("0.00"))
+    surcharge = models.DecimalField(max_digits=10, decimal_places=2, default=Decimal("0.00"))
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -205,6 +214,11 @@ class HostedCheckout(models.Model):
                 fields=["connection", "course", "buyer"],
                 condition=models.Q(environment="production", status="PENDING", buyer__isnull=False),
                 name="one_pending_production_pilot",
+            ),
+            models.UniqueConstraint(
+                fields=["connection", "course", "email"],
+                condition=models.Q(is_catalog=True, status="PENDING"),
+                name="one_pending_catalog_purchase",
             ),
             models.UniqueConstraint(fields=["environment", "provider_id"],
                 condition=~models.Q(provider_id=""), name="hosted_checkout_provider_unique"),

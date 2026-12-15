@@ -29,7 +29,7 @@
     <header>
       <h2>{{ section.label }}</h2>
       {% if section.summary %}<p class="gp-help">{{ section.summary }}</p>{% endif %}
-      {% if panel_location == 'Extras e e-books' %}<p class="gp-help">Selecione itens publicados no catálogo. A seção também precisa estar visível na visão geral.</p>{% endif %}
+      {% if panel_location == 'Catálogo' %}<p class="gp-help">Selecione itens publicados no catálogo. A seção também precisa estar visível na visão geral.</p>{% endif %}
       {% if section.key == 'turmas' %}<p class="gp-help">Edite os textos gerais da seção aqui. Para editar ou adicionar uma turma, escolha sua família no menu.</p>{% endif %}
       {% if section.key == 'chooser' %}<p class="gp-help">Os cartões usam os textos e a ordem das famílias visíveis.</p>{% endif %}
     </header>

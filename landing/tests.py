@@ -79,6 +79,105 @@ class LandingFlowTests(TestCase):
         self.assertContains(self.client.get(reverse("painel:landing_preview") + "?frame=1"), "Publicação anterior")
         self.assertContains(Client().get("/landing/"), "Publicação atual")
 
+    def test_principal_courses_are_editable_on_legacy_drafts_and_publish_separately(self):
+        from courses.models import Course
+        from landing.models import LandingRevision, LandingSite
+        from landing.services import default_draft
+
+        draft = default_draft()
+        draft["sections"] = [part for part in draft["sections"] if part["key"] != "principais"]
+        draft["nav"]["entries"] = [
+            link for link in draft["nav"]["entries"] if link["href"] != "#cursos-principais"
+        ]
+        draft["page"]["seo_title"] = "Título editorial preservado"
+        legacy_revision = LandingRevision.objects.create(source=draft, content=draft, author=self.admin)
+        site = LandingSite.objects.create(pk=1, draft=draft, published_revision=legacy_revision)
+        course = Course.objects.create(
+            creator=self.creator.creator_profile, title="Urgências no plantão", slug="urgencias-no-plantao",
+            description="Treine decisões em cenários do atendimento de urgência.", is_published=True,
+        )
+
+        self.client.force_login(self.admin)
+        edit_url = reverse("painel:landing_edit", kwargs={"key": "principais"})
+        editor = self.client.get(edit_url)
+        self.assertContains(editor, "Cursos principais")
+        self.assertIn({"id": course.pk, "label": course.title}, editor.context["course_options"])
+        self.assertNotContains(editor, "Rascunho com alterações")
+        self.assertEqual(editor.context["landing_site"].draft["nav"], draft["nav"])
+        self.assertEqual(LandingSite.objects.get().draft, draft)
+        self.assertEqual(self.client.post(edit_url, {
+            "generation": site.generation,
+            "content": json.dumps({"title": "Cursos para o próximo plantão", "entries": [{"course_id": course.pk}]}),
+        }).status_code, 302)
+        site.refresh_from_db()
+        preview_url = reverse("painel:landing_preview") + "?frame=1"
+        self.assertContains(self.client.get(preview_url), course.title)
+        self.assertNotContains(Client().get("/landing/"), course.title)
+
+        ordered = [part["key"] for part in site.draft["sections"] if part["key"] != "principais"]
+        ordered.append("principais")
+        self.assertEqual(self.client.post(reverse("painel:landing"), {
+            "generation": site.generation, "order": ordered, "visible": ordered,
+        }).status_code, 302)
+        site.refresh_from_db()
+        with self.settings(ASAAS_CHECKOUT_MODE="off"):
+            self.assertEqual(self.client.post(reverse("painel:landing_publish"), {
+                "generation": site.generation,
+            }).status_code, 302)
+            public = Client().get("/landing/")
+            self.assertContains(public, course.title)
+            self.assertContains(public, course.description)
+            self.assertContains(public, "Título editorial preservado")
+            self.assertContains(public, 'id="acls"')
+            self.assertContains(public, 'id="pals"')
+            self.assertNotContains(public, "/courses/urgencias-no-plantao/checkout/")
+        self.assertLess(
+            public.content.index(b'id="pals"'), public.content.index(b'id="cursos-principais"'),
+        )
+        legacy_revision.refresh_from_db()
+        self.assertEqual(legacy_revision.source, draft)
+        self.assertEqual(legacy_revision.content, draft)
+
+        site.refresh_from_db()
+        self.assertEqual(self.client.post(reverse("painel:landing_restore", args=[legacy_revision.pk]), {
+            "generation": site.generation,
+        }).status_code, 302)
+        site.refresh_from_db()
+        restored = next(part for part in site.draft["sections"] if part["key"] == "principais")
+        self.assertEqual(restored["data"]["entries"], [])
+        self.assertNotContains(self.client.get(preview_url), course.title)
+        self.assertContains(Client().get("/landing/"), course.title)
+
+    def test_principal_and_extra_cards_use_distinct_anchors_and_filter_unpublished_courses(self):
+        from courses.models import Course
+        from landing.services import default_draft, publish, save_draft, site_for_editing
+
+        course = Course.objects.create(
+            creator=self.creator.creator_profile, title="Curso publicado", slug="curso-publicado", is_published=True,
+        )
+        unpublished_course = Course.objects.create(
+            creator=self.creator.creator_profile, title="Curso privado", slug="curso-privado",
+        )
+        draft = default_draft()
+        for part in draft["sections"]:
+            if part["key"] in {"principais", "extras"}:
+                part["visible"] = True
+                part["data"]["entries"] = [
+                    {"course_id": course.pk, "text": "Descrição escolhida para " + part["key"]},
+                    {"course_id": unpublished_course.pk},
+                ]
+        site = site_for_editing()
+        save_draft(site, site.generation, draft, self.admin)
+        site.refresh_from_db()
+        publish(site, site.generation, self.admin, "")
+
+        response = Client().get("/landing/")
+        self.assertContains(response, 'id="principal-curso-publicado"')
+        self.assertContains(response, 'id="extra-curso-publicado"')
+        self.assertContains(response, "Descrição escolhida para principais")
+        self.assertContains(response, "Descrição escolhida para extras")
+        self.assertNotContains(response, unpublished_course.title)
+
     def test_uploaded_image_stays_private_until_published_and_survives_removal(self):
         from landing.models import LandingMedia, LandingSite
 

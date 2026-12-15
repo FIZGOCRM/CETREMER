@@ -58,7 +58,8 @@ def _section_summary(part):
         "learn": ("steps", "etapa", "etapas"), "certification": ("entries", "item", "itens"),
         "instructors": ("people", "instrutor", "instrutores"),
         "testimonials": ("entries", "depoimento", "depoimentos"),
-        "gallery": ("entries", "foto", "fotos"), "extras": ("entries", "curso", "cursos"),
+        "gallery": ("entries", "foto", "fotos"), "principais": ("entries", "curso", "cursos"),
+        "extras": ("entries", "curso", "cursos"),
         "ebooks": ("entries", "e-book", "e-books"), "faq": ("entries", "pergunta", "perguntas"),
     }
     if part["key"] not in keys:
@@ -115,9 +116,10 @@ def _class_rows(request, draft):
 
 
 def _screen(request, screen, site, *, status=200, **context):
+    published = site.published_revision
     return render(request, f"painel/landing/{screen}.html", {
         "landing_site": site, "sections": _rows(site.draft),
-        "has_changes": site.published_revision is None or site.published_revision.source != site.draft,
+        "has_changes": published is None or services.with_principal_courses(published.source) != site.draft,
         "public_sales": settings.ASAAS_CHECKOUT_MODE == "public" and settings.ASAAS_API_ENABLED,
         "visible_class_count": sum(
             item.get("visible", True)

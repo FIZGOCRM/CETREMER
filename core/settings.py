@@ -170,6 +170,7 @@ ASAAS_TIMEOUT = os.environ.get('ASAAS_TIMEOUT', '10')
 ASAAS_WEBHOOK_EMAIL = os.environ.get('ASAAS_WEBHOOK_EMAIL', '')
 ASAAS_CHECKOUT_ORIGIN = os.environ.get('ASAAS_CHECKOUT_ORIGIN', '')
 ASAAS_CHECKOUT_MODE = os.environ.get('ASAAS_CHECKOUT_MODE', 'off')
+ASAAS_CATALOG_CHECKOUT_ENABLED = os.environ.get('ASAAS_CATALOG_CHECKOUT_ENABLED', '').lower() in ('true', '1', 'yes')
 ASAAS_CHECKOUT_METHODS = tuple(value.strip() for value in os.environ.get(
     'ASAAS_CHECKOUT_METHODS', 'PIX,CREDIT_CARD',
 ).split(',') if value.strip())

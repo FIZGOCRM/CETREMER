@@ -15,7 +15,7 @@ LABELS = {
     "hero": "Topo", "chooser": "Qual curso faz sentido", "family:acls": "ACLS",
     "family:pals": "PALS", "learn": "Como você vai aprender", "certification": "Certificação",
     "instructors": "Instrutores", "testimonials": "Depoimentos", "gallery": "Galeria",
-    "extras": "Cursos extras", "ebooks": "E-books", "turmas": "Turmas",
+    "principais": "Cursos principais", "extras": "Cursos extras", "ebooks": "E-books", "turmas": "Turmas",
     "faq": "Dúvidas frequentes", "page": "SEO e compartilhamento", "brand": "Marca",
     "nav": "Cabeçalho e navegação", "footer": "Rodapé e textos institucionais",
     "contact": "Contatos",
@@ -30,6 +30,7 @@ SECTION_MEDIA_FIELDS = {
     "instructors": ("people.photo",),
     "testimonials": ("entries.video", "entries.poster", "entries.captions"),
     "gallery": ("featured.image", "entries.image"),
+    "principais": ("entries.cover",),
     "extras": ("entries.cover",),
     "ebooks": ("entries.cover",),
 }
@@ -44,11 +45,28 @@ def default_draft():
     return json.loads(Path(__file__).with_name("seed_content.json").read_text(encoding="utf-8"))
 
 
+def with_principal_courses(draft):
+    """Add the catalog section to a draft created before it was introduced."""
+    sections = draft["sections"]
+    if any(section["key"] == "principais" for section in sections):
+        return draft
+    principal = next(section for section in default_draft()["sections"] if section["key"] == "principais")
+    anchors = {section["anchor"] for section in sections}
+    base_anchor = principal["anchor"]
+    suffix = 2
+    while principal["anchor"] in anchors:
+        principal["anchor"] = f"{base_anchor}-{suffix}"
+        suffix += 1
+    index = next((i + 1 for i, section in enumerate(sections) if section["key"] == "hero"), 0)
+    return {**draft, "sections": [*sections[:index], principal, *sections[index:]]}
+
+
 def site_for_editing():
     site = LandingSite.objects.filter(pk=1).first()
-    if site:
-        return site
-    return LandingSite.objects.get_or_create(pk=1, defaults={"draft": default_draft()})[0]
+    if site is None:
+        site, _ = LandingSite.objects.get_or_create(pk=1, defaults={"draft": default_draft()})
+    site.draft = with_principal_courses(site.draft)
+    return site
 
 
 def media_ids(value):
@@ -276,7 +294,7 @@ def publish_issues(draft):
 
 @transaction.atomic
 def publish(site, generation, actor, note):
-    _advance(site, generation, actor)
+    _advance(site, generation, actor, draft=site.draft)
     errors = publish_issues(site.draft)
     if errors:
         raise ValidationError(errors)
@@ -296,5 +314,5 @@ def publish(site, generation, actor, note):
 
 @transaction.atomic
 def restore(site, generation, actor, revision):
-    save_draft(site, generation, revision.source, actor)
+    save_draft(site, generation, with_principal_courses(revision.source), actor)
     LandingMedia.objects.filter(pk__in=media_ids(revision.source), removed=True).update(removed=False)

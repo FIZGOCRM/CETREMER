@@ -12,8 +12,9 @@ from django.db.models import Q
 from django.templatetags.static import static
 from django.urls import NoReverseMatch, get_script_prefix, reverse
 from django.utils import timezone
-from django.utils.html import escape
+from django.utils.html import escape, strip_tags
 from django.utils.safestring import mark_safe
+from django.utils.text import Truncator
 
 from courses.models import Course, CourseMaterial, LessonMaterial
 from sales.hosted_checkout import PAYMENT_LABELS, checkout_connection, checkout_offer
@@ -22,11 +23,13 @@ from sales.hosted_checkout import PAYMENT_LABELS, checkout_connection, checkout_
 SECTION_TEMPLATES = {
     "hero": "hero", "chooser": "chooser", "family": "family", "learn": "learn",
     "certification": "certification", "instructors": "instructors", "testimonials": "testimonials",
-    "gallery": "gallery", "extras": "extras", "ebooks": "ebooks", "turmas": "turmas", "faq": "faq",
+    "gallery": "gallery", "principais": "catalog", "extras": "catalog", "ebooks": "ebooks",
+    "turmas": "turmas", "faq": "faq",
 }
+COURSE_CARD_PREFIXES = {"principais": "principal", "extras": "extra"}
 REPEATABLE_SECTIONS = {
     "chooser": "entries", "learn": "steps", "certification": "entries", "instructors": "people",
-    "testimonials": "entries", "gallery": "entries", "extras": "entries", "ebooks": "entries",
+    "testimonials": "entries", "gallery": "entries", "principais": "entries", "extras": "entries", "ebooks": "entries",
     "turmas": "families", "faq": "entries",
 }
 STATE_LABELS = {"available": "Inscrições abertas", "soon": "Em breve", "closed": "Inscrições encerradas"}
@@ -249,7 +252,7 @@ class _Catalog:
             return self.lesson_materials.get(material_id) == course.pk
         return False
 
-    def sale(self, course, *, label, item):
+    def sale(self, course, *, label, item, is_class=False):
         if not course or not self.public_mode:
             return {}
         if course.pk not in self.offers:
@@ -263,11 +266,12 @@ class _Catalog:
             return {}
         methods = " ou ".join(PAYMENT_LABELS[method] for method in settings.ASAAS_CHECKOUT_METHODS)
         price = f"{offer.amount:,.2f}".translate(str.maketrans(",.", ".,"))
+        checkout_query = self.checkout_query + ("&" + urlencode({"turma": item}) if is_class else "")
         return {
             "price_label": f"R$ {price}", "pay_label": f"{methods} no checkout do portal do aluno",
             "access_days": offer.access_days,
             "cta": {
-                "label": label, "href": f"{self.student_origin}{checkout_path}?{self.checkout_query}",
+                "label": label, "href": f"{self.student_origin}{checkout_path}?{checkout_query}",
                 "event": "lp_checkout_click", "item": item, "state": "available",
             },
         }
@@ -288,7 +292,7 @@ def _turma(item, catalog, contact, family_name, today):
     sale = {}
     if status == "auto" and confirmed and start and end:
         label = item.get("cta_label") or f"Inscrever-me no {family_name}"
-        sale = catalog.sale(catalog.course(item), label=label, item=code)
+        sale = catalog.sale(catalog.course(item), label=label, item=code, is_class=True)
     state = "closed" if status == "closed" else ("available" if sale else "soon")
     notes = {
         "closed": ["As inscrições desta turma foram encerradas."],
@@ -313,7 +317,38 @@ def _turma(item, catalog, contact, family_name, today):
     }
 
 
-def _extra(item, catalog, contact):
+def course_class_options(course):
+    """Return the published dates for the checkout, never the editor's draft."""
+    from .models import LandingSite
+
+    site = LandingSite.objects.select_related("published_revision").filter(pk=1).first()
+    if not site or not site.published_revision:
+        return False, {}
+    today = timezone.localdate()
+    attached = False
+    options = {}
+    for section in _visible_items(site.published_revision.content.get("sections")):
+        if not str(section.get("key", "")).startswith("family:"):
+            continue
+        for item in _visible_items(_fields(section.get("data")).get("turmas")):
+            course_id = _catalog_id(item.get("course_id"))
+            matches_course = course_id == course.pk if course_id else item.get("course_slug") == course.slug
+            if not matches_course:
+                continue
+            attached = True
+            code = item.get("code", "")
+            start = _iso_date(item.get("start"))
+            end = _iso_date(item.get("end")) if item.get("end") else start
+            if (
+                isinstance(code, str) and SLUG.fullmatch(code)
+                and item.get("date_confirmed") is True and item.get("manual_status", "auto") == "auto"
+                and start and end and end >= max(today, start)
+            ):
+                options[code] = _date_labels(start, end)[0]
+    return attached, options
+
+
+def _course_card(item, catalog, contact, *, section_key):
     if not (course := catalog.course(item)):
         return None
     sale = catalog.sale(course, label=item.get("cta_label") or "Comprar curso", item=course.slug)
@@ -325,13 +360,17 @@ def _extra(item, catalog, contact):
         badges.append(f"Acesso por {sale['access_days']} dias")
     anchor = item.get("anchor") or ""
     if not isinstance(anchor, str) or not SLUG.fullmatch(anchor):
-        anchor = f"extra-{course.slug}"
+        anchor = f"{COURSE_CARD_PREFIXES[section_key]}-{course.slug}"
     cta = sale.get("cta")
     if not sale:
         cta = _contact_link(contact, label="Quero ser avisado no WhatsApp", item=course.slug, state=state)
+    text = item.get("text")
+    text = text.strip() if isinstance(text, str) else ""
+    if not text and section_key == "principais":
+        text = Truncator(strip_tags(course.description).strip()).chars(200)
     return {
         "anchor": anchor, "course_slug": course.slug, "title": course.title,
-        "text": item.get("text", ""), "cover": _image(item.get("cover")),
+        "text": text, "cover": _image(item.get("cover")),
         "cover_label": course.short_name or course.title, "badges": badges,
         "state": state, "state_label": STATE_LABELS[state],
         **sale, "cta": cta,
@@ -406,7 +445,7 @@ def _prepare_sections(context, request, student_origin, *, preview):
         if key == "family":
             data["turmas"] = _visible_items(data.get("turmas"))
             catalog_items.extend(data["turmas"])
-        elif key in {"extras", "ebooks"}:
+        elif key in COURSE_CARD_PREFIXES or key == "ebooks":
             catalog_items.extend(data["entries"])
         sections.append((key, family, section))
 
@@ -432,8 +471,11 @@ def _prepare_sections(context, request, student_origin, *, preview):
                 "name": family_name, "meta": data.get("family_meta") or data.get("meta"),
                 "turmas": data["turmas"], "no_turmas_text": data.get("no_turmas_text") or "Novas turmas em breve.",
             })
-        elif key == "extras":
-            data["entries"] = [entry for item in data["entries"] if (entry := _extra(item, catalog, contact))]
+        elif key in COURSE_CARD_PREFIXES:
+            data["entries"] = [
+                entry for item in data["entries"]
+                if (entry := _course_card(item, catalog, contact, section_key=key))
+            ]
         elif key == "ebooks":
             data["entries"] = [entry for item in data["entries"] if (entry := _ebook(item, catalog))]
         else:
@@ -532,7 +574,7 @@ def build_context(request, content, *, preview=False):
     hero_anchor = next((section["anchor"] for section in context["sections"] if section["key"] == "hero"), "conteudo")
     brand["home_href"] = f"#{hero_anchor}"
     for section in context["sections"]:
-        if section["key"] == "extras":
+        if section["key"] in COURSE_CARD_PREFIXES:
             anchors.update(item["anchor"] for item in section["data"]["entries"])
         elif section["key"].startswith("family:"):
             anchors.update(item["anchor"] for item in section["data"]["turmas"])

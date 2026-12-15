@@ -26,7 +26,7 @@ CHILDREN = {
 }
 
 LANDING_EDIT_LOCATIONS = {
-    "turmas": "Turmas", "extras": "Extras e e-books", "ebooks": "Extras e e-books",
+    "turmas": "Turmas", "principais": "Catálogo", "extras": "Catálogo", "ebooks": "Catálogo",
     "page": "Configurações", "brand": "Configurações", "nav": "Configurações",
     "contact": "Configurações", "footer": "Configurações",
 }

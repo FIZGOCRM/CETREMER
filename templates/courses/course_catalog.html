@@ -1,0 +1,38 @@
+{% extends 'base_membros.html' %}
+{% load cetremer %}
+
+{% block title %}Catálogo de cursos · {{ site.school_name }}{% endblock %}
+
+{% block content %}
+<div class="page xp-page">
+  <header class="page__head">
+    <h1 class="page__title">Catálogo de cursos</h1>
+    <a class="btn btn--outline" href="{% url 'my_courses' %}">Meus cursos</a>
+  </header>
+  <div class="xp-grid">
+    {% for item in catalog_items %}
+      <article class="gcard" aria-label="{{ item.course.title }}">
+        <div class="card">
+          {% include 'partials/gomut/cover.html' with course=item.course only %}
+          {% if item.has_access %}<span class="card__badge">Acesso liberado</span>{% endif %}
+        </div>
+        <div class="gcard__meta">
+          {% if item.course.description %}<p>{{ item.course.description|truncatewords:24 }}</p>{% endif %}
+          {% if item.has_access %}
+            <a class="btn btn--outline" href="{% url 'course_home' item.course.slug %}" aria-label="Acessar {{ item.course.title }}">Acessar curso</a>
+          {% elif item.offer %}
+            <p><strong>{{ item.offer.amount|brl }}</strong><span>{{ item.offer.access_days }} dia{{ item.offer.access_days|pluralize }} de acesso</span></p>
+            <a class="btn btn--red" href="{% url 'checkout' item.course.slug %}" aria-label="Comprar {{ item.course.title }}">Comprar curso</a>
+          {% elif item.contact %}
+            <a class="btn btn--outline" href="{{ item.contact }}" target="_blank" rel="noopener" aria-label="Consultar {{ item.course.title }} pelo WhatsApp">Consultar pelo WhatsApp</a>
+          {% else %}
+            <a class="btn btn--outline" href="{% url 'support' %}" aria-label="Consultar {{ item.course.title }} com a escola">Consultar a escola</a>
+          {% endif %}
+        </div>
+      </article>
+    {% empty %}
+      <p class="empty">Ainda não há cursos no catálogo.</p>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

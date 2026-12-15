@@ -18,8 +18,12 @@
         {% endfor %}
       </fieldset>
       {% endif %}
+      {% if catalog_checkout %}
+      <p>O total de cada opção já inclui o desconto e a tarifa correspondentes. Você poderá abrir o pagamento no Asaas pelo acompanhamento do pedido.</p>
+      {% else %}
       <p>Você será direcionado ao Asaas para pagar. Formas disponíveis: {{ payment_labels|join:', ' }}.</p>
-      <button class="btn btn--primary">Pagar no Asaas</button>
+      {% endif %}
+      <button class="btn btn--primary">{% if catalog_checkout %}Continuar para o pagamento{% else %}Pagar no Asaas{% endif %}</button>
     </form>
     {% else %}
     <p>{{ course.price|brl }}</p>
@@ -31,7 +35,7 @@
     <div class="row gap-10">
       {% if site.whatsapp_url %}<a class="btn btn--primary" href="{{ site.whatsapp_url }}">Falar com a equipe</a>{% endif %}
       <a class="btn btn--secondary" href="{% url 'course_preview' course.slug %}">Voltar ao curso</a>
-      {% if not user.is_authenticated %}<a class="btn btn--secondary" href="{% url 'login' %}">Já sou aluno</a>{% endif %}
+      {% if not user.is_authenticated %}<a class="btn btn--secondary" href="{% url 'login' %}{% if catalog_checkout %}?next={{ request.path|urlencode }}{% endif %}">Já sou aluno</a>{% endif %}
     </div>
   </section>
 </main>

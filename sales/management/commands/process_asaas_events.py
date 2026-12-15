@@ -1,6 +1,7 @@
 from django.core.management.base import BaseCommand, CommandError
 
 from sales.asaas_events import process_asaas_events
+from sales.purchase_email import retry_purchase_confirmations
 
 
 class Command(BaseCommand):
@@ -14,3 +15,6 @@ class Command(BaseCommand):
             raise CommandError("--limit must be between 1 and 100.")
         count = process_asaas_events(limit=limit)
         self.stdout.write(f"Asaas receipts handled: {count}")
+        delivered = retry_purchase_confirmations(limit=min(limit, 5))
+        if delivered:
+            self.stdout.write(f"Purchase confirmations delivered: {delivered}")
