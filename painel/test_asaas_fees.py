@@ -27,7 +27,8 @@ class AsaasSalesFeesTests(TestCase):
             "card_rate_single": "2.99",
             "card_rate_two_to_six": "3.49",
             "card_rate_seven_to_twelve": "3.99",
-            "pix_discount": "0.00",
+            "pix_discount": "45.00",
+            "boleto_discount": "50.00",
         }
 
     def test_defaults_show_standard_provisional_fees(self):
@@ -40,7 +41,8 @@ class AsaasSalesFeesTests(TestCase):
         self.assertEqual(form["card_rate_single"].value(), Decimal("2.99"))
         self.assertEqual(form["card_rate_two_to_six"].value(), Decimal("3.49"))
         self.assertEqual(form["card_rate_seven_to_twelve"].value(), Decimal("3.99"))
-        self.assertEqual(form["pix_discount"].value(), Decimal("0.00"))
+        self.assertEqual(form["pix_discount"].value(), Decimal("50.00"))
+        self.assertEqual(form["boleto_discount"].value(), Decimal("50.00"))
 
     def test_admin_edits_fees_without_calling_asaas_and_by_environment(self):
         with patch.object(AsaasClient, "_request") as provider:
@@ -50,15 +52,20 @@ class AsaasSalesFeesTests(TestCase):
         form = response.context["fees_form"]
         self.assertEqual(form["pix_fee"].value(), Decimal("2.15"))
         self.assertEqual(form["boleto_fee"].value(), Decimal("1.65"))
+        self.assertEqual(form["pix_discount"].value(), Decimal("45.00"))
+        self.assertEqual(form["boleto_discount"].value(), Decimal("50.00"))
         with override_settings(ASAAS_ENVIRONMENT="production"):
             other = self.client.get(PAYMENTS_PAGE).context["fees_form"]
         self.assertEqual(other["pix_fee"].value(), Decimal("1.59"))
         self.assertEqual(other["boleto_fee"].value(), Decimal("1.59"))
+        self.assertEqual(other["pix_discount"].value(), Decimal("50.00"))
+        self.assertEqual(other["boleto_discount"].value(), Decimal("50.00"))
 
     def test_invalid_fee_does_not_save_a_partial_update(self):
-        response = self.client.post(PAYMENTS_PAGE, {**self.values, "pix_fee": "-0.01"})
+        response = self.client.post(PAYMENTS_PAGE, {**self.values, "pix_fee": "-0.01", "boleto_discount": "-0.01"})
         self.assertEqual(response.status_code, 400)
         self.assertIn("pix_fee", response.context["fees_form"].errors)
+        self.assertIn("boleto_discount", response.context["fees_form"].errors)
         form = self.client.get(PAYMENTS_PAGE).context["fees_form"]
         self.assertEqual(form["boleto_fee"].value(), Decimal("1.59"))
 

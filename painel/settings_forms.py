@@ -38,6 +38,9 @@ class AsaasSalesFeesForm(forms.ModelForm):
         fields = (
             "pix_fee", "boleto_fee", "card_fixed_fee",
             "card_rate_single", "card_rate_two_to_six", "card_rate_seven_to_twelve",
-            "pix_discount",
+            "pix_discount", "boleto_discount",
         )
-        help_texts = {"pix_discount": "Use zero quando a venda no Pix tiver o preço cheio do curso."}
+        help_texts = {
+            "pix_discount": "Desconto sobre o preço do curso antes da tarifa do Pix.",
+            "boleto_discount": "Desconto sobre o preço do curso antes da tarifa do boleto.",
+        }

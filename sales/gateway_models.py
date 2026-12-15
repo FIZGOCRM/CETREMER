@@ -63,7 +63,11 @@ class AsaasSalesFees(models.Model):
     )
     pix_discount = models.DecimalField(
         "Desconto do curso no Pix (R$)", max_digits=10, decimal_places=2,
-        default=Decimal("0.00"), validators=[MinValueValidator(Decimal("0"))],
+        default=Decimal("50.00"), validators=[MinValueValidator(Decimal("0"))],
+    )
+    boleto_discount = models.DecimalField(
+        "Desconto do curso no boleto (R$)", max_digits=10, decimal_places=2,
+        default=Decimal("50.00"), validators=[MinValueValidator(Decimal("0"))],
     )
 
 
