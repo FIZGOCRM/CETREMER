@@ -131,6 +131,41 @@ class InPersonCheckoutTests(TestCase):
                 self.assertEqual(response.status_code, 400)
         self.assertFalse(HostedCheckout.objects.exists())
 
+    @override_settings(ASAAS_IN_PERSON_PILOT_EMAIL="piloto@example.test", ASAAS_IN_PERSON_CHECKOUT_ENABLED=False)
+    @patch("sales.catalog_checkout.client_for_connection")
+    def test_private_pilot_restricts_the_test_pix_to_the_configured_student(self, gateway):
+        pilot = self.add_class(program="demo", amount="60.00")
+        client = gateway.return_value
+        client.config.environment = "sandbox"
+        client.create_catalog_customer.return_value = "cus_pilot"
+        client.create_catalog_payment.return_value = SimpleNamespace(
+            payment_id="pay_pilot", installment_id=None, url="https://sandbox.asaas.com/i/piloto",
+        )
+        path = "/inscricoes/piloto/"
+        self.assertRedirects(self.client.get(path), "/login/?next=/inscricoes/piloto/")
+        other = User.objects.create_user(username="outro-piloto", email="outro@example.test", role=User.Role.STUDENT)
+        self.client.force_login(other)
+        self.assertEqual(self.client.get(path).status_code, 404)
+        tester = User.objects.create_user(username="piloto", email="piloto@example.test", role=User.Role.STUDENT)
+        self.client.force_login(tester)
+        response = self.client.get(path)
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "R$ 60,00")
+        values = list(response.context["form"].fields["payment"].choices)
+        self.assertEqual(len(values), 1)
+        self.assertIn("R$ 10,00", values[0][1])
+        data = {"name": "Pessoa do piloto", "email": "outro@example.test", "cpf": "11144477735",
+                "class_id": pilot, "payment": values[0][0]}
+        self.assertEqual(self.client.post("/inscricoes/acls/", data).status_code, 503)
+        response = self.client.post(path, data)
+        checkout = HostedCheckout.objects.get(in_person_class_id=pilot)
+        self.assertRedirects(response, reverse("hosted_checkout_status", args=[checkout.pk]))
+        self.assertEqual((checkout.amount, checkout.discount), (Decimal("10.00"), Decimal("50.00")))
+        self.assertEqual(checkout.email, "piloto@example.test")
+        self.assertEqual(checkout.billing_types, ["PIX"])
+        self.client.post(path, data)
+        self.assertEqual(HostedCheckout.objects.count(), 1)
+
     def test_presential_quotes_match_the_advertised_price_and_cash_discount(self):
         cases = [
             ("acls", "2200.00", "R$ 2.150,00", "4x de R$ 550,00", "R$ 2.291,94"),

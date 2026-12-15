@@ -69,14 +69,17 @@ def in_person_classes(request, class_id=None):
     except AsaasError:
         origin = ""
     if origin:
-        links = [(item.label, origin + reverse("in_person_checkout", args=[item])) for item in InPersonClass.Program]
+        links = [
+            (item.label, origin + reverse("in_person_checkout", args=[item]))
+            for item in InPersonClass.Program if item != InPersonClass.Program.PILOT
+        ]
     response = page(
         request, "in_person_classes", classes=InPersonClass.objects.all(), selected=selected, form=form,
         locked=locked, checkout_links=links, enabled=settings.ASAAS_IN_PERSON_CHECKOUT_ENABLED,
         registrations=registers.filter(in_person_class=selected).order_by("-created_at") if selected else None,
         class_checkout_url=(
             origin + reverse("in_person_checkout", args=[selected.program]) + f"?turma={selected.pk}"
-            if selected and origin else ""
+            if selected and origin and selected.program != InPersonClass.Program.PILOT else ""
         ),
     )
     response.status_code = status

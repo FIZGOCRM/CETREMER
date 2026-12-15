@@ -179,6 +179,7 @@ class InPersonClass(models.Model):
     class Program(models.TextChoices):
         ACLS = "acls", "ACLS"
         PALS = "pals", "PALS"
+        PILOT = "demo", "Piloto presencial CETREMER"
 
     program = models.CharField(max_length=4, choices=Program.choices)
     starts_on = models.DateField()
