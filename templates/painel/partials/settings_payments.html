@@ -36,3 +36,16 @@
     <button class="btn btn--outline" name="action" value="disconnect">Desconectar</button>
   {% endif %}
 </form>
+
+<section class="gp-stack" aria-labelledby="sales-fees-title">
+  <h3 id="sales-fees-title">Tarifas de venda</h3>
+  <p class="muted">Informe as tarifas da conta Asaas para este ambiente. As vendas públicas são liberadas separadamente.</p>
+  {% if not sales_fees_saved %}<p class="muted">Valores de referência. Confira as tarifas de Pix e boleto na conta antes de liberar as vendas.</p>{% endif %}
+  <form method="post" class="gp-form gp-stack">
+    {% csrf_token %}
+    {{ fees_form.as_p }}
+    <div class="gp-actions">
+      <button class="btn btn--primary" name="action" value="save_sales_fees">Salvar tarifas</button>
+    </div>
+  </form>
+</section>

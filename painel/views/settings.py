@@ -10,13 +10,14 @@ from sales.asaas_connections import (
 )
 from sales.gateway_models import GatewayEnvironment
 from sales.integrations.asaas.errors import AsaasError
+from sales.models import AsaasSalesFees
 from django.shortcuts import redirect, render
 from django.urls import reverse
 from core.decorators import painel_required
 from users.models import SiteSettings, EmailLog, User
 from users.services import save_site_configuration,send_configuration_test
 from users.notifications import pending_email_count
-from painel.settings_forms import AsaasConnectionForm, SECTIONS, SiteConfigurationForm
+from painel.settings_forms import AsaasConnectionForm, AsaasSalesFeesForm, SECTIONS, SiteConfigurationForm
 from .common import page
 
 @sensitive_post_parameters("asaas_api_key")
@@ -62,6 +63,13 @@ def _payments_settings(request):
     connection = current_asaas_connection()
     action = request.POST.get("action")
     form = AsaasConnectionForm(request.POST if action == "connect" else None)
+    environment = django_settings.ASAAS_ENVIRONMENT
+    sales_fees = AsaasSalesFees.objects.filter(environment=environment).first()
+    fees_form = AsaasSalesFeesForm(
+        request.POST if action == "save_sales_fees" else None,
+        instance=sales_fees or AsaasSalesFees(environment=environment),
+        label_suffix="",
+    )
     status = 200
 
     if request.method == "POST":
@@ -89,6 +97,16 @@ def _payments_settings(request):
                 disconnect_asaas(actor=request.user, expected_version=expected_version)
                 messages.success(request, "Conexão com o Asaas removida do CETREMER.")
                 return redirect(back)
+            elif action == "save_sales_fees":
+                if fees_form.is_valid() and environment in GatewayEnvironment.values:
+                    AsaasSalesFees.objects.update_or_create(
+                        environment=environment, defaults=fees_form.cleaned_data,
+                    )
+                    messages.success(request, "Tarifas de venda salvas.")
+                    return redirect(back)
+                if environment not in GatewayEnvironment.values:
+                    fees_form.add_error(None, "O ambiente do Asaas precisa estar configurado.")
+                status = 400
             else:
                 status = 400
         except AsaasError as exc:
@@ -105,6 +123,8 @@ def _payments_settings(request):
     form.label_suffix = ""
     return render(request, "painel/settings.html", {
         "form": form,
+        "fees_form": fees_form,
+        "sales_fees_saved": sales_fees is not None,
         "tab": "pagamentos",
         "asaas_connection": connection,
         "connection_version": asaas_connection_version(connection),

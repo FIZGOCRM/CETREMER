@@ -1,4 +1,5 @@
 from django import forms
+from sales.models import AsaasSalesFees
 from users.models import SiteSettings
 
 SECTIONS={
@@ -28,3 +29,15 @@ class AsaasConnectionForm(forms.Form):
             render_value=False, attrs={"autocomplete": "off", "spellcheck": "false"},
         ),
     )
+
+
+
+class AsaasSalesFeesForm(forms.ModelForm):
+    class Meta:
+        model = AsaasSalesFees
+        fields = (
+            "pix_fee", "boleto_fee", "card_fixed_fee",
+            "card_rate_single", "card_rate_two_to_six", "card_rate_seven_to_twelve",
+            "pix_discount",
+        )
+        help_texts = {"pix_discount": "Use zero quando a venda no Pix tiver o preço cheio do curso."}
