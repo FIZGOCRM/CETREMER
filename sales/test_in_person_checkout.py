@@ -60,6 +60,14 @@ class InPersonCheckoutTests(TestCase):
             "class_id": class_id, "payment": choice,
         }
 
+    def test_checkout_displays_the_full_installment_count_and_total(self):
+        class_id = self.add_class(amount="2200.00")
+        response = self.client.get(f"/inscricoes/acls/?turma={class_id}")
+        self.assertContains(response, "3 parcelas · total R$ 2.200,00")
+        self.assertContains(response, "2 de R$ 733,33 e última de R$ 733,34")
+        self.assertContains(response, "data-registration-payment")
+        self.assertContains(response, "in-person-checkout.js")
+
     @patch("sales.catalog_checkout.client_for_connection")
     def test_payment_confirms_one_registration_without_creating_an_online_account(self, gateway):
         class_id = self.add_class()

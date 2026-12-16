@@ -1,7 +1,7 @@
 """Asaas invoices for the public catalog, independent of the hosted pilot."""
 
 from datetime import date, timedelta
-from decimal import Decimal, ROUND_DOWN
+from decimal import Decimal
 from uuid import UUID
 
 from django.conf import settings
@@ -17,7 +17,7 @@ from .asaas_connections import client_for_connection
 from .hosted_checkout import CONFIRMED_STATES, _apply_refund, fulfill_checkout
 from .integrations.asaas.errors import AsaasError
 from .models import AsaasSalesFees, HostedCheckout, HostedCheckoutItem
-from .sale_pricing import in_person_sale_estimates, sale_estimates
+from .sale_pricing import in_person_sale_estimates, installment_amounts, sale_estimates
 
 
 STATUS = HostedCheckout.Status
@@ -48,8 +48,7 @@ def priced_payment_choices(amount, quote_reference, *, methods=None, fees=None, 
             continue
         label = f"{quote.label} · total {brl(quote.total)}"
         if quote.installments > 1:
-            installment = (quote.total / quote.installments).quantize(Decimal("0.01"), rounding=ROUND_DOWN)
-            last = quote.total - installment * (quote.installments - 1)
+            installment, last = installment_amounts(quote.total, quote.installments)
             if last == installment:
                 label = f"{quote.installments}x de {brl(installment)} · total {brl(quote.total)}"
             else:
