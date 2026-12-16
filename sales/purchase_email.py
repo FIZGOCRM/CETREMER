@@ -22,7 +22,7 @@ from .models import HostedCheckout, InPersonClass
 
 
 IN_PERSON_LANDING = "https://cetremer.com.br/cursos/"
-IN_PERSON_SUPPORT = "https://cetremer.com.br/plantaosemgpt/index.php?r=whatsapp"
+IN_PERSON_SUPPORT = "https://wa.me/556799885581"
 IN_PERSON_PROGRAMS = {
     InPersonClass.Program.ACLS: {
         "name": "Suporte Avançado de Vida Cardiovascular",
@@ -67,7 +67,7 @@ def _in_person_context(checkout):
         "title": checkout.product_title,
         "program": program,
         "course_url": f"{IN_PERSON_LANDING}#{turma.program}" if program else "",
-        "policy_url": f"{IN_PERSON_LANDING}#politica-cancelamento",
+        "policy_url": f"{IN_PERSON_LANDING}politica-cancelamento.html",
         "support_url": IN_PERSON_SUPPORT,
         "total": brl(checkout.amount),
         "method": _payment_method(checkout.billing_types[0], checkout.installment_count),

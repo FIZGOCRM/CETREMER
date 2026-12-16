@@ -174,6 +174,8 @@ class PurchaseConfirmationTests(TestCase):
             self.assertIn("20 horas", body)
             self.assertIn("R$ 2.400,00", body)
             self.assertIn("https://cetremer.com.br/cursos/#pals", body)
+            self.assertIn("https://cetremer.com.br/cursos/politica-cancelamento.html", body)
+            self.assertIn("https://wa.me/556799885581", body)
             self.assertIn(str(checkout.pk), body)
             self.assertNotIn("/senha/nova/", body)
             self.assertNotIn("16 horas", body)
