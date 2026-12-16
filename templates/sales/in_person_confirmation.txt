@@ -1,0 +1,38 @@
+{% autoescape off %}{% if refunded %}Pagamento estornado na CETREMER{% else %}Inscrição confirmada na CETREMER{% endif %}
+
+Olá, {{ attendee }}.
+{% if refunded %}O pagamento da sua inscrição no {{ title }} foi estornado.
+{% else %}Sua inscrição no {{ title }} está confirmada.
+{% endif %}
+Curso: {{ title }}{% if program %} · {{ program.name }}{% endif %}
+Início: {{ turma.starts_on|date:"d/m/Y" }}
+{% if turma.ends_on != turma.starts_on %}Encerramento: {{ turma.ends_on|date:"d/m/Y" }}
+{% endif %}Local: {{ turma.location }}
+{% if program %}Formato: presencial · {{ program.hours }}
+{% endif %}{% if refunded %}Valor estornado: {% else %}Total pago: {% endif %}{{ total }}
+Forma de pagamento: {{ method }}
+Referência da compra: {{ reference }}
+{% if program and not refunded %}
+Sobre o curso
+
+{{ program.audience }}
+
+O que você vai praticar
+{% for topic in program.topics %}- {{ topic }}
+{% endfor %}
+Preparação: consulte as orientações sobre material oficial da AHA em português e a autoavaliação pré-curso. O treinamento inclui prática com manequins e simulações em equipe.
+
+Avaliação: {{ program.assessment }} A prova teórica tem 50 questões e exige ao menos 84% de acertos.
+
+Certificação: após a aprovação, você recebe o eCard da American Heart Association, emitido pelo IPATRE e válido por dois anos.
+
+Ver programa completo e orientações do curso:
+{{ course_url }}
+
+Cancelamento e remarcação:
+{{ policy_url }}
+{% endif %}
+{% if program and not refunded %}Para confirmar horários, orientações de chegada ou material, fale com a equipe:
+{% else %}Fale com a equipe:
+{% endif %}{{ support_url }}
+{% endautoescape %}

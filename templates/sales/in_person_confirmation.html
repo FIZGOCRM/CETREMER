@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% if refunded %}Pagamento estornado{% else %}Inscrição confirmada{% endif %} · CETREMER</title>
+</head>
+<body style="margin:0;padding:0;background-color:#F6F4F2;color:#1E1F22;font-family:Arial,Helvetica,sans-serif;-webkit-text-size-adjust:100%;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color:#F6F4F2;">
+    <tr>
+      <td align="center" style="padding:24px 12px;">
+        <!--[if mso]><table role="presentation" width="600" cellspacing="0" cellpadding="0"><tr><td><![endif]-->
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:600px;background-color:#FFFFFF;">
+          <tr>
+            <td style="padding:30px 24px;background-color:#141517;color:#FFFFFF;border-top:4px solid #C8372F;">
+              <p style="margin:0 0 18px;font-size:14px;line-height:20px;font-weight:bold;letter-spacing:2px;color:#FF8A80;">CETREMER</p>
+              <h1 style="margin:0;font-size:30px;line-height:36px;color:#FFFFFF;">{% if refunded %}Pagamento estornado{% else %}Inscrição confirmada{% endif %}</h1>
+              <p style="margin:10px 0 0;font-size:19px;line-height:25px;font-weight:bold;color:#FFFFFF;">{{ title }}</p>
+              {% if program %}<p style="margin:4px 0 0;font-size:15px;line-height:22px;color:#D6D6DA;">{{ program.name }}</p>{% endif %}
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:24px 24px 0;font-size:16px;line-height:24px;color:#34312F;">
+              <p style="margin:0 0 8px;">Olá, {{ attendee }}.</p>
+              <p style="margin:0 0 20px;">{% if refunded %}O pagamento da sua inscrição no {{ title }} foi estornado.{% else %}Sua inscrição no {{ title }} está confirmada. Guarde este e-mail com os dados da sua turma.{% endif %}</p>
+
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color:#FBE9E7;">
+                <tr>
+                  <td style="padding:18px 16px;border-left:4px solid #C8372F;">
+                    <h2 style="margin:0 0 10px;font-size:18px;line-height:24px;color:#1E1F22;">Sua turma</h2>
+                    <p style="margin:0;"><strong>Início</strong> {{ turma.starts_on|date:"d/m/Y" }}</p>
+                    {% if turma.ends_on != turma.starts_on %}<p style="margin:4px 0 0;"><strong>Encerramento</strong> {{ turma.ends_on|date:"d/m/Y" }}</p>{% endif %}
+                    <p style="margin:4px 0 0;"><strong>Local</strong> {{ turma.location }}</p>
+                    {% if program %}<p style="margin:4px 0 0;"><strong>Formato</strong> Presencial · {{ program.hours }}</p>{% endif %}
+                  </td>
+                </tr>
+              </table>
+
+              {% if program and not refunded %}
+                <h2 style="margin:24px 0 8px;font-size:20px;line-height:26px;color:#1E1F22;">Sobre o curso</h2>
+                <p style="margin:0 0 12px;">{{ program.audience }}</p>
+                <h3 style="margin:14px 0 6px;font-size:16px;line-height:24px;color:#1E1F22;">O que você vai praticar</h3>
+                <ul style="margin:0 0 12px;padding-left:22px;">
+                  {% for topic in program.topics %}<li>{{ topic }}</li>{% endfor %}
+                </ul>
+                <p style="margin:12px 0 0;"><strong>Preparação.</strong> Consulte as orientações sobre material oficial da AHA em português e a autoavaliação pré-curso. O treinamento inclui prática com manequins e simulações em equipe.</p>
+                <p style="margin:12px 0 0;"><strong>Avaliação.</strong> {{ program.assessment }} A prova teórica tem 50 questões e exige ao menos 84% de acertos.</p>
+                <p style="margin:12px 0 0;"><strong>Certificação.</strong> Após a aprovação, você recebe o eCard da American Heart Association, emitido pelo IPATRE e válido por dois anos.</p>
+                <table role="presentation" cellspacing="0" cellpadding="0" style="margin-top:18px;">
+                  <tr>
+                    <td bgcolor="#C8372F" style="background-color:#C8372F;border-radius:6px;mso-padding-alt:12px 16px;">
+                      <a href="{{ course_url }}" style="display:inline-block;padding:12px 16px;color:#FFFFFF;font-size:15px;line-height:21px;font-weight:bold;text-decoration:none;">Ver programa completo do {{ title }}</a>
+                    </td>
+                  </tr>
+                </table>
+              {% endif %}
+
+              <h2 style="margin:24px 0 8px;padding-top:18px;border-top:1px solid #E2DDD8;font-size:20px;line-height:26px;color:#1E1F22;">Resumo do pagamento</h2>
+              <p style="margin:0;"><strong>{% if refunded %}Valor estornado{% else %}Total pago{% endif %}</strong> {{ total }}</p>
+              <p style="margin:4px 0 0;"><strong>Forma de pagamento</strong> {{ method }}</p>
+              <p style="margin:4px 0 22px;font-size:14px;line-height:21px;overflow-wrap:anywhere;word-break:break-word;"><strong>Referência da compra</strong> {{ reference }}</p>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:18px 24px 22px;border-top:1px solid #E2DDD8;color:#4A4643;font-size:14px;line-height:22px;">
+              {% if program and not refunded %}
+                <p style="margin:0 0 6px;">Precisa confirmar horários, orientações de chegada ou informações sobre o material?</p>
+                <p style="margin:0;"><a href="{{ support_url }}" style="color:#A92D26;font-weight:bold;">Fale com a equipe</a> · <a href="{{ policy_url }}" style="color:#A92D26;">Cancelamento e remarcação</a></p>
+              {% else %}
+                <p style="margin:0;"><a href="{{ support_url }}" style="color:#A92D26;font-weight:bold;">Fale com a equipe da CETREMER</a></p>
+              {% endif %}
+            </td>
+          </tr>
+        </table>
+        <!--[if mso]></td></tr></table><![endif]-->
+      </td>
+    </tr>
+  </table>
+</body>
+</html>

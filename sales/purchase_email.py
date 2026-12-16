@@ -3,7 +3,7 @@
 from functools import partial
 
 from django.contrib.auth.tokens import default_token_generator
-from django.core.mail import send_mail
+from django.core.mail import EmailMultiAlternatives, send_mail
 from django.db import transaction
 from django.db.models import F
 from django.template.loader import render_to_string
@@ -18,24 +18,78 @@ from users.models import EmailLog, SiteSettings, User
 from users.notifications import PURCHASE_CONFIRMATION_KIND, available_email_deliveries, claim_email_delivery
 
 from .asaas_connections import checkout_origin
-from .models import HostedCheckout
+from .models import HostedCheckout, InPersonClass
+
+
+IN_PERSON_LANDING = "https://cetremer.com.br/cursos/"
+IN_PERSON_SUPPORT = "https://cetremer.com.br/plantaosemgpt/index.php?r=whatsapp"
+IN_PERSON_PROGRAMS = {
+    InPersonClass.Program.ACLS: {
+        "name": "Suporte Avançado de Vida Cardiovascular",
+        "hours": "16 horas",
+        "audience": "Para profissionais que atendem emergências em adultos e estudantes do último ano de Medicina ou Enfermagem.",
+        "topics": (
+            "Ritmos cardíacos, taquicardia e bradicardia.",
+            "Reanimação, desfibrilação, manejo das vias aéreas e ventilação.",
+            "Cuidados pós-parada, comunicação e coordenação da equipe.",
+            "Síndromes coronarianas agudas e AVC.",
+        ),
+        "assessment": "Três avaliações práticas com cenários de suporte básico de vida, parada respiratória e atendimento integrado.",
+    },
+    InPersonClass.Program.PALS: {
+        "name": "Suporte Avançado de Vida em Pediatria",
+        "hours": "20 horas",
+        "audience": "Para profissionais que atendem emergências em bebês e crianças e estudantes do último ano de Medicina ou Enfermagem.",
+        "topics": (
+            "Reconhecimento de emergências respiratórias e cardiovasculares em crianças.",
+            "Vias aéreas, ventilação e acesso vascular pediátrico.",
+            "Identificação de arritmias e prevenção da parada cardiorrespiratória.",
+            "Reanimação de bebês e crianças e trabalho em equipe.",
+        ),
+        "assessment": "Três avaliações práticas com reanimação e desfibrilação, reanimação em bebês e simulação pediátrica integrada.",
+    },
+}
+
+
+def _payment_method(billing_type, installments):
+    method = {"PIX": "Pix", "BOLETO": "Boleto", "CREDIT_CARD": "Cartão de crédito"}[billing_type]
+    if billing_type == "CREDIT_CARD" and installments and installments > 1:
+        method += f" ({installments} parcelas)"
+    return method
+
+
+def _in_person_context(checkout):
+    turma = checkout.in_person_class
+    program = IN_PERSON_PROGRAMS.get(turma.program)
+    return {
+        "turma": turma,
+        "attendee": checkout.name,
+        "title": checkout.product_title,
+        "program": program,
+        "course_url": f"{IN_PERSON_LANDING}#{turma.program}" if program else "",
+        "policy_url": f"{IN_PERSON_LANDING}#politica-cancelamento",
+        "support_url": IN_PERSON_SUPPORT,
+        "total": brl(checkout.amount),
+        "method": _payment_method(checkout.billing_types[0], checkout.installment_count),
+        "reference": checkout.pk,
+        "refunded": checkout.status == HostedCheckout.Status.REFUNDED,
+    }
 
 
 def record_purchase_confirmation(user, checkout, *, billing_type, installments):
     """Persist the receipt in the same transaction that confirms the purchase."""
     if checkout.status != HostedCheckout.Status.PAID:
         raise ValueError("O e-mail de compra exige um pagamento confirmado.")
-    method = {"PIX": "Pix", "BOLETO": "Boleto", "CREDIT_CARD": "Cartão de crédito"}[billing_type]
-    if billing_type == "CREDIT_CARD" and installments and installments > 1:
-        method += f" ({installments} parcelas)"
-    details = render_to_string("sales/purchase_receipt.txt", {
-        "titles": [checkout.product_title] if checkout.in_person_class_id else checkout.items.order_by("pk").values_list("name", flat=True),
-        "total": brl(checkout.amount),
-        "method": method,
-        "reference": checkout.pk,
-        "class_label": checkout.class_label,
-        "in_person": bool(checkout.in_person_class_id),
-    }).strip()
+    if checkout.in_person_class_id:
+        details = render_to_string("sales/in_person_confirmation.txt", _in_person_context(checkout)).strip()
+    else:
+        details = render_to_string("sales/purchase_receipt.txt", {
+            "titles": checkout.items.order_by("pk").values_list("name", flat=True),
+            "total": brl(checkout.amount),
+            "method": _payment_method(billing_type, installments),
+            "reference": checkout.pk,
+            "class_label": checkout.class_label,
+        }).strip()
     receipt, created = EmailLog.objects.get_or_create(
         kind=PURCHASE_CONFIRMATION_KIND, reference=str(checkout.pk),
         defaults={
@@ -51,6 +105,14 @@ def record_purchase_confirmation(user, checkout, *, billing_type, installments):
 
 @sensitive_variables("body", "token", "activation_url")
 def _send_receipt(receipt, checkout):
+    if checkout.in_person_class_id:
+        context = _in_person_context(checkout)
+        subject = "Pagamento estornado na CETREMER" if context["refunded"] else receipt.subject
+        body = render_to_string("sales/in_person_confirmation.txt", context).strip()
+        message = EmailMultiAlternatives(subject=subject, body=body, to=[checkout.email])
+        message.attach_alternative(render_to_string("sales/in_person_confirmation.html", context), "text/html")
+        return message.send(fail_silently=False)
+
     user = receipt.user
     body = receipt.body
     if checkout.status == HostedCheckout.Status.REFUNDED:
@@ -80,7 +142,7 @@ def _deliver_purchase_confirmation(log_id, *, smtp_configured=False):
     status = "failed"
     try:
         receipt = EmailLog.objects.select_related("user").get(pk=log_id)
-        checkout = HostedCheckout.objects.select_related("course").get(pk=receipt.reference)
+        checkout = HostedCheckout.objects.select_related("course", "in_person_class").get(pk=receipt.reference)
         if _send_receipt(receipt, checkout):
             status = "sent"
     except Exception:
