@@ -184,6 +184,7 @@ class InPersonCheckoutTests(TestCase):
                 self.assertIn(four_installments, choices["CREDIT_CARD:4"])
                 self.assertIn(twelve_total, choices["CREDIT_CARD:12"])
                 self.assertContains(response, 'href="https://cetremer.com.br/cursos/"')
+                self.assertContains(response, 'href="https://cetremer.com.br/cursos/politica-cancelamento.html"')
 
     def test_price_change_rejects_a_stale_choice_and_disabled_checkout_cannot_charge(self):
         class_id = self.add_class()
