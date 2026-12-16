@@ -1,1 +1,7 @@
-<nav class="gp-tabs" aria-label="Relatórios"><a class="gp-tab" href="{% url 'painel:reports' %}"{% if request.resolver_match.url_name == 'reports' %} aria-current="page"{% endif %}>Por curso</a><a class="gp-tab" href="{% url 'painel:lesson_metrics' %}"{% if request.resolver_match.url_name == 'lesson_metrics' %} aria-current="page"{% endif %}>Por aula</a></nav>
+<nav class="gp-tabs" aria-label="Relatórios">
+  {% with report_name=request.resolver_match.url_name %}
+    <a class="gp-tab" href="{% url 'painel:reports' %}"{% if report_name == 'reports' %} aria-current="page"{% endif %}>Por curso</a>
+    <a class="gp-tab" href="{% url 'painel:lesson_metrics' %}"{% if report_name == 'lesson_metrics' %} aria-current="page"{% endif %}>Por aula</a>
+    <a class="gp-tab" href="{% url 'painel:sales_funnel' %}"{% if report_name == 'sales_funnel' or report_name == 'sales_funnel_orders' %} aria-current="page"{% endif %}>Funil de vendas</a>
+  {% endwith %}
+</nav>

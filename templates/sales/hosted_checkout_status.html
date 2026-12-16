@@ -1,6 +1,13 @@
 {% extends 'base_public.html' %}
-{% load cetremer %}
+{% load static cetremer %}
 {% block title %}Status da compra · {{ site.school_name }}{% endblock %}
+{% block extra_js %}
+{% if sales_funnel_enabled and purchase.in_person_class_id %}
+  <script src="{% static 'js/sales-funnel.js' %}" defer
+          data-funnel-site="status" data-funnel-endpoint="{% url 'sales_funnel_event' %}"
+          data-funnel-program="{{ purchase.in_person_class.program }}" data-funnel-class="{{ purchase.in_person_class_id }}"></script>
+{% endif %}
+{% endblock %}
 {% block content %}
 <main class="container course-body">
   <section class="card card--pad-lg stack gap-18">
@@ -10,7 +17,7 @@
     {% if purchase.status == 'PENDING' %}
       <p>{% if purchase.in_person_class_id %}A inscrição é confirmada após o pagamento no Asaas.{% else %}O acesso é liberado após a confirmação do Asaas.{% endif %}</p>
       {% if purchase.is_catalog and not purchase.hosted_url %}<p>A cobrança está sendo preparada. Atualize esta página em instantes.</p>{% endif %}
-      {% if purchase.hosted_url and show_provider_link %}<a class="btn btn--primary" href="{{ purchase.hosted_url }}" {% if purchase.is_catalog %}target="_blank" rel="noopener noreferrer"{% else %}rel="noreferrer"{% endif %}>{% if purchase.is_catalog %}Abrir pagamento no Asaas{% else %}Voltar ao checkout{% endif %}</a>{% endif %}
+      {% if purchase.hosted_url and show_provider_link %}<a class="btn btn--primary" href="{{ purchase.hosted_url }}"{% if sales_funnel_enabled %} data-funnel-gateway{% endif %} {% if purchase.is_catalog %}target="_blank" rel="noopener noreferrer"{% else %}rel="noreferrer"{% endif %}>{% if purchase.is_catalog %}Abrir pagamento no Asaas{% else %}Voltar ao checkout{% endif %}</a>{% endif %}
       <a class="btn btn--secondary" href="{% url 'hosted_checkout_status' purchase.pk %}">Atualizar status</a>
     {% elif purchase.status == 'PAID' and purchase.in_person_class_id %}
       <p>Sua inscrição foi confirmada. Confira no e-mail o comprovante e os dados da turma.</p>

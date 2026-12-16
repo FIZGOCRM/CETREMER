@@ -11,6 +11,7 @@ from users import views as user_views
 from courses import views as course_views
 from sales import views as sales_views
 from sales.in_person_checkout import in_person_checkout
+from sales.funnel import sales_funnel_event
 from sales.webhook_views import asaas_webhook
 from community import views as community_views
 from courses import student_views
@@ -54,6 +55,7 @@ urlpatterns = [
     path('courses/lesson/<int:lesson_id>/heartbeat/', player_views.heartbeat, name='lesson_heartbeat'),
     path('courses/lesson/<int:lesson_id>/ended/', player_views.ended, name='lesson_ended'),
     path('webhooks/asaas/', asaas_webhook, name='asaas_webhook'),
+    path('medicao/inscricoes/', sales_funnel_event, name='sales_funnel_event'),
     path('admin/', admin.site.urls),
     path('painel/', include('painel.urls')),
     path('ao-vivo/', live_views.agenda, name='live_classes'),

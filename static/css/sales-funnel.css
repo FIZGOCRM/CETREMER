@@ -1,0 +1,55 @@
+.cetremer-funnel-choices {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  width: min(100% - 32px, 1080px);
+  margin: 16px auto 0;
+  padding: 16px 20px;
+  border: 1px solid #e2ddd8;
+  border-radius: 12px;
+  background: #fff;
+  color: #1e1f22;
+  font: 400 14px/1.5 Inter, system-ui, sans-serif;
+}
+
+.cetremer-funnel-choices[hidden] { display: none; }
+.cetremer-funnel-choices h2 { margin: 0 0 4px; font-size: 16px; }
+.cetremer-funnel-choices p { margin: 0; color: #5f5a56; }
+.cetremer-funnel-choices__actions { display: flex; gap: 8px; }
+
+.cetremer-funnel-choices button,
+.cetremer-funnel-preferences {
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid #a59a94;
+  border-radius: 7px;
+  background: #fff;
+  color: #59211e;
+  font: 600 14px/1.3 Inter, system-ui, sans-serif;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.cetremer-funnel-choices button:hover,
+.cetremer-funnel-preferences:hover { background: #fff3f1; }
+
+.cetremer-funnel-choices :focus-visible,
+.cetremer-funnel-preferences:focus-visible {
+  outline: 2px solid #b8322b;
+  outline-offset: 3px;
+}
+
+.cetremer-funnel-preferences-wrap {
+  width: min(100% - 32px, 1080px);
+  margin: 12px auto 0;
+}
+
+.registration-footer .cetremer-funnel-preferences-wrap { width: min(100% - 48px, 1080px); }
+.site-footer .cetremer-funnel-preferences-wrap { width: auto; margin: 0; }
+
+@media (max-width: 680px) {
+  .cetremer-funnel-choices { display: grid; gap: 12px; padding: 14px; }
+  .registration-footer .cetremer-funnel-preferences-wrap { width: calc(100% - 28px); }
+}

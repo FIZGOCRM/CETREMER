@@ -20,6 +20,8 @@ CHILDREN = {
     "weekly_selection": ("courses", "Top 10 da semana"), "students_import": ("students", "Importar alunos"),
     "plan_manage": ("students", "Plano de acesso"), "support_settings": ("settings", "Central de ajuda"),
     "lesson_metrics": ("reports", "Por aula"),
+    "sales_funnel": ("reports", "Funil de vendas"),
+    "sales_funnel_orders": ("reports", "Pedidos do funil"),
     "landing_edit": ("landing", "Seções"), "landing_media": ("landing", "Mídias"),
     "landing_preview": ("landing", "Prévia"), "landing_publish": ("landing", "Publicação"),
     "landing_restore": ("landing", "Restaurar versão"),

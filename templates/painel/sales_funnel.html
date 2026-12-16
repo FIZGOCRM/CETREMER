@@ -1,0 +1,211 @@
+{% extends 'base_painel_gomut.html' %}
+{% load static cetremer l10n %}
+
+{% block page_title_text %}Funil de vendas{% endblock %}
+{% block page_title %}Funil de vendas{% endblock %}
+{% block subtitle %}<p class="gp-subtitle">Inscrições presenciais de ACLS e PALS.</p>{% endblock %}
+{% block page_class %}gp-sales-report{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'gomut/painel/sales-report.css' %}">{% endblock %}
+
+{% block content %}
+  {% include 'painel/partials/report_tabs.html' %}
+  <nav class="gp-seg" aria-label="Acompanhamento das inscrições">
+    <a class="gp-seg__opt" href="{% url 'painel:sales_funnel' %}{% querystring tab_query %}"{% if not show_orders %} aria-current="true"{% endif %}>Funil</a>
+    <a class="gp-seg__opt" href="{% url 'painel:sales_funnel_orders' %}{% querystring tab_query %}"{% if show_orders %} aria-current="true"{% endif %}>Pedidos</a>
+  </nav>
+
+  <form method="get" class="gp-card gp-card--pad gp-sales-report__filters" aria-label="Filtros do relatório">
+    {% for field in form %}
+      <div class="gp-field">
+        <label class="gp-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+        {{ field }}
+        {% if field.errors %}<div class="gp-error">{{ field.errors }}</div>{% endif %}
+      </div>
+    {% endfor %}
+    <div class="gp-actions">
+      <button class="btn btn--primary" type="submit">Filtrar relatório</button>
+    </div>
+  </form>
+
+  {% if show_orders and orders.paginator %}
+    <section class="gp-card gp-card--clip gp-sales-report__orders" aria-labelledby="sales-orders-title">
+      <header class="gp-card__head">
+        <div>
+          <h2 class="gp-section-title" id="sales-orders-title">Pedidos presenciais</h2>
+          <p class="gp-help">Pedidos criados no período e sua situação atual.</p>
+        </div>
+        <span class="gp-badge gp-badge--neutral">{{ orders.paginator.count }} pedido{{ orders.paginator.count|pluralize }}</span>
+      </header>
+      <div class="gp-table-wrap" tabindex="0" role="region" aria-label="Tabela de pedidos">
+        <table class="gp-table">
+          <thead>
+            <tr><th>Data</th><th>Comprador</th><th>Curso e turma</th><th>Pagamento</th><th>Valor</th><th>Situação</th><th>Origem e campanha</th></tr>
+          </thead>
+          <tbody>
+            {% for row in order_rows %}
+              {% with order=row.order %}
+                <tr>
+                  <td class="gp-sales-report__nowrap">{{ order.created_at|date:"d/m/Y H:i" }}</td>
+                  <td>
+                    <strong>{{ order.name|default:"Nome indisponível" }}</strong>
+                    <small class="gp-help">{{ order.email }}</small>
+                  </td>
+                  <td>
+                    <strong>{{ order.in_person_class.get_program_display }}</strong>
+                    <small class="gp-help">{{ order.class_label|default:order.in_person_class.registration_label }}</small>
+                  </td>
+                  <td>
+                    {{ row.method|default:"Indisponível" }}
+                    {% if order.installment_count > 1 %}<small class="gp-help">{{ order.installment_count }} parcelas</small>{% endif %}
+                  </td>
+                  <td class="gp-sales-report__nowrap">{{ order.amount|brl }}</td>
+                  <td><span class="gp-badge gp-badge--{{ row.status_level }}">{{ row.status }}</span></td>
+                  <td>
+                    {% with journey=order.funnel_journey %}
+                      {% firstof journey.source journey.referrer "Sem origem registrada" %}
+                      {% if journey.campaign %}<small class="gp-help">{{ journey.campaign }}</small>{% endif %}
+                    {% endwith %}
+                  </td>
+                </tr>
+              {% endwith %}
+            {% empty %}
+              <tr><td colspan="7" class="gp-empty">Nenhum pedido encontrado com estes filtros.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% if orders.paginator.num_pages > 1 %}
+        <nav class="gp-card__foot" aria-label="Páginas de pedidos">
+          <span>Página {{ orders.number }} de {{ orders.paginator.num_pages }}</span>
+          <div class="gp-actions">
+            {% if orders.has_previous %}<a class="btn btn--outline btn--sm" href="{% querystring page_query pagina=orders.previous_page_number %}">Anterior</a>{% endif %}
+            {% if orders.has_next %}<a class="btn btn--outline btn--sm" href="{% querystring page_query pagina=orders.next_page_number %}">Próxima</a>{% endif %}
+          </div>
+        </nav>
+      {% endif %}
+    </section>
+  {% elif funnel %}
+    <section class="gp-kpis gp-sales-report__kpis" aria-label="Indicadores da jornada">
+      {% include 'painel/partials/kpi.html' with icon='eye' title='Visitas à LP' value=funnel.stages.lp_view|default:0 hint='Jornadas medidas na página dos cursos' %}
+      {% include 'painel/partials/kpi.html' with icon='users' title='Aberturas do checkout' value=funnel.stages.checkout_view|default:0 hint='Jornadas distintas com abertura medida' %}
+      {% include 'painel/partials/kpi.html' with icon='check-circle' title='Vendas rastreadas' value=funnel.tracked_sales hint='Pedidos confirmados ligados à medição' %}
+      {% if funnel.conversion is not None %}
+        {% with rate=funnel.conversion|floatformat:1|add:"%" %}
+          {% include 'painel/partials/kpi.html' with icon='chart' title='Conversão do checkout' value=rate hint='Jornadas do checkout com venda confirmada' %}
+        {% endwith %}
+      {% else %}
+        {% include 'painel/partials/kpi.html' with icon='chart' title='Conversão do checkout' value='—' hint='Aguardando aberturas medidas' %}
+      {% endif %}
+    </section>
+
+    <div class="gp-sales-report__grid">
+      <section class="gp-card gp-card--pad" aria-labelledby="sales-journey-title">
+        <h2 class="gp-section-title" id="sales-journey-title">Etapas da inscrição</h2>
+        {% if funnel.measured %}
+          <p class="gp-help">Jornadas iniciadas no período, contadas uma vez por etapa. Uma jornada pode começar direto no checkout.</p>
+          <ol class="gp-sales-report__steps">
+            {% for step in funnel.steps %}
+              <li>
+                <span>{{ step.label }}</span>
+                <strong>{{ step.count }}</strong>
+                <span aria-hidden="true" class="gp-sales-report__bar"><span style="width: {{ step.width|unlocalize }}%"></span></span>
+              </li>
+            {% endfor %}
+          </ol>
+          <p class="gp-help">A etapa de pagamento registra escolhas feitas no formulário. O visitante pode seguir com o meio já selecionado.</p>
+          {% if funnel.stages.checkout_view %}
+            <p class="gp-help"><strong>{{ funnel.checkouts_without_sale }}</strong> jornada{{ funnel.checkouts_without_sale|pluralize }} com checkout aberto sem compra confirmada até agora. Esse grupo inclui pagamentos em aberto.</p>
+          {% endif %}
+        {% else %}
+          <div class="gp-empty">
+            <strong class="gp-empty__title">Nenhuma jornada medida</strong>
+            <p>As etapas aparecerão quando houver visitas com medição aceita para os filtros selecionados.</p>
+          </div>
+        {% endif %}
+      </section>
+      <section class="gp-card gp-card--pad" aria-labelledby="sales-totals-title">
+        <h2 class="gp-section-title" id="sales-totals-title">Pedidos no período</h2>
+        <p class="gp-help">Pedidos pela data de criação, inclusive os sem origem registrada. Valores brutos.</p>
+        <dl class="gp-sales-report__totals">
+          <div><dt>Registrados</dt><dd>{{ funnel.orders.count }}</dd></div>
+          <div><dt>Confirmados</dt><dd>{{ funnel.orders.paid }}</dd></div>
+          <div><dt>Aguardando pagamento</dt><dd>{{ funnel.orders.pending }}</dd></div>
+          <div><dt>Estornados</dt><dd>{{ funnel.orders.refunded }}</dd></div>
+          <div><dt>Valor dos pedidos confirmados</dt><dd>{{ funnel.orders.paid_amount|brl }}</dd></div>
+          <div><dt>Valor dos pedidos estornados</dt><dd>{{ funnel.orders.refunded_amount|brl }}</dd></div>
+        </dl>
+        <a class="gp-link" href="{% url 'painel:sales_funnel_orders' %}{% querystring tab_query %}">Ver pedidos</a>
+      </section>
+    </div>
+
+    <section class="gp-card gp-card--clip" aria-labelledby="sales-campaigns-title">
+      <header class="gp-card__head">
+        <div>
+          <h2 class="gp-section-title" id="sales-campaigns-title">Origens e campanhas</h2>
+          <p class="gp-help">Até 25 combinações de origem, canal e campanha entre as jornadas medidas.</p>
+        </div>
+      </header>
+      <div class="gp-table-wrap" tabindex="0" role="region" aria-label="Tabela de origens e campanhas">
+        <table class="gp-table">
+          <thead><tr><th>Origem</th><th>Canal</th><th>Campanha</th><th>Visitas à LP</th><th>Aberturas do checkout</th><th>Vendas</th><th>Valor bruto</th></tr></thead>
+          <tbody>
+            {% for row in funnel.campaigns %}
+              <tr>
+                <td>{{ row.source|default:"Sem origem registrada" }}</td>
+                <td>{{ row.medium|default:"—" }}</td><td>{{ row.campaign|default:"—" }}</td>
+                <td>{{ row.visits }}</td><td>{{ row.checkouts }}</td><td>{{ row.sales }}</td>
+                <td class="gp-sales-report__nowrap">{{ row.amount|brl }}</td>
+              </tr>
+            {% empty %}
+              <tr><td colspan="7" class="gp-empty">Nenhuma origem ou campanha medida no período.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <div class="gp-sales-report__grid gp-sales-report__breakdown">
+      <section class="gp-card gp-card--clip" aria-labelledby="sales-positions-title">
+        <header class="gp-card__head">
+          <div>
+            <h2 class="gp-section-title" id="sales-positions-title">Cliques por posição na LP</h2>
+            <p class="gp-help">Jornadas distintas por curso e posição do botão.</p>
+          </div>
+        </header>
+        <div class="gp-table-wrap" tabindex="0" role="region" aria-label="Tabela de cliques por posição">
+          <table class="gp-table gp-sales-report__compact-table">
+            <thead><tr><th>Curso</th><th>Posição</th><th>Jornadas</th></tr></thead>
+            <tbody>
+              {% for row in funnel.click_positions %}
+                <tr><td>{{ row.program }}</td><td>{{ row.position }}</td><td>{{ row.count }}</td></tr>
+              {% empty %}
+                <tr><td colspan="3" class="gp-empty">Nenhum clique medido no período.</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="gp-card gp-card--clip" aria-labelledby="sales-methods-title">
+        <header class="gp-card__head">
+          <div>
+            <h2 class="gp-section-title" id="sales-methods-title">Pedidos por meio de pagamento</h2>
+            <p class="gp-help">Pedidos criados no período, pela situação atual.</p>
+          </div>
+        </header>
+        <div class="gp-table-wrap" tabindex="0" role="region" aria-label="Tabela de meios de pagamento">
+          <table class="gp-table gp-sales-report__compact-table">
+            <thead><tr><th>Meio</th><th>Pedidos</th><th>Confirmados</th><th>Aguardando</th></tr></thead>
+            <tbody>
+              {% for row in funnel.payment_methods %}
+                <tr><td>{{ row.method|default:"Indisponível" }}</td><td>{{ row.count }}</td><td>{{ row.paid }}</td><td>{{ row.pending }}</td></tr>
+              {% empty %}
+                <tr><td colspan="4" class="gp-empty">Nenhum pedido registrado no período.</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  {% endif %}
+{% endblock %}

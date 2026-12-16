@@ -5,6 +5,7 @@ services:
       DJANGO_SETTINGS_MODULE: core.settings_public
       GUNICORN_CMD_ARGS: "--no-control-socket"
       GOMUT_NOTIFICATION_EMAIL_ENABLED: "False"
+      SALES_FUNNEL_ENABLED: "${SALES_FUNNEL_ENABLED:-0}"
       GOMUT_STUDENT_HOST: emergensimples.gomut.com.br
       GOMUT_PRODUCER_HOST: painel.emergensimples.gomut.com.br
     networks:
