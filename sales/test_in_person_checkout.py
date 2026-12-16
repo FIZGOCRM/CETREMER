@@ -68,6 +68,35 @@ class InPersonCheckoutTests(TestCase):
         self.assertContains(response, "data-registration-payment")
         self.assertContains(response, "in-person-checkout.js")
 
+    @override_settings(SALES_FUNNEL_ENABLED=True, SALES_FUNNEL_LANDING_ORIGINS=("https://cetremer.com.br",))
+    @patch("sales.in_person_checkout.open_catalog_checkout")
+    def test_checkout_attaches_consented_journey_only_to_a_new_order(self, gateway):
+        class_id = self.add_class()
+        endpoint = reverse("sales_funnel_event")
+        created = self.client.post(
+            endpoint, {"action": "start", "source": "instagram"},
+            content_type="application/json", headers={"Origin": "https://cetremer.com.br"},
+        )
+        token = created.json()["token"]
+        response = self.client.post(
+            endpoint, {"action": "event", "token": token, "stage": "checkout_view", "program": "acls"},
+            content_type="application/json", headers={"Origin": "http://testserver"},
+        )
+        self.assertEqual(response.status_code, 204)
+        data = {**self.payment_data(class_id), "funnel_token": token}
+        response = self.client.post("/inscricoes/acls/", data)
+        self.assertEqual(response.status_code, 302)
+        purchase = HostedCheckout.objects.get()
+        self.assertEqual(purchase.funnel_journey.source, "instagram")
+        self.assertEqual(purchase.status, HostedCheckout.Status.PENDING)
+        self.assertEqual(gateway.call_count, 1)
+
+        data["funnel_token"] = "invalid"
+        self.assertEqual(self.client.post("/inscricoes/acls/", data).status_code, 302)
+        purchase.refresh_from_db()
+        self.assertEqual(purchase.funnel_journey.source, "instagram")
+        self.assertEqual(gateway.call_count, 1)
+
     @patch("sales.catalog_checkout.client_for_connection")
     def test_payment_confirms_one_registration_without_creating_an_online_account(self, gateway):
         class_id = self.add_class()

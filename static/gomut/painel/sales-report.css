@@ -1,0 +1,62 @@
+.gp-sales-report__filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+  align-items: end;
+  gap: 14px;
+  margin-block: 18px;
+}
+
+.gp-sales-report__kpis { margin-block-end: 18px; }
+
+.gp-sales-report__grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 18px;
+  margin-block: 18px;
+}
+
+.gp-sales-report__grid h2 + .gp-help,
+.gp-sales-report .gp-card__head h2 + .gp-help { margin-block: 6px 0; }
+
+.gp-sales-report__grid .gp-empty { margin-block-start: 14px; }
+
+.gp-sales-report__steps,
+.gp-sales-report__totals {
+  display: grid;
+  gap: 12px;
+  margin: 18px 0;
+  padding: 0;
+  list-style: none;
+}
+
+.gp-sales-report__steps > li,
+.gp-sales-report__totals > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 6px 12px;
+}
+
+.gp-sales-report__totals dd { margin: 0; font-weight: 650; text-align: end; }
+.gp-sales-report__totals > div:last-child { padding-block-start: 10px; border-block-start: 1px solid var(--gp-line); }
+
+.gp-sales-report__bar {
+  display: block;
+  grid-column: 1 / -1;
+  height: 6px;
+  border-radius: var(--gp-radius-pill);
+  overflow: hidden;
+  background: var(--gp-soft);
+}
+
+.gp-sales-report__bar > span { display: block; height: 100%; background: var(--gp-brand); }
+.gp-sales-report .gp-table td small { display: block; overflow-wrap: anywhere; }
+.gp-sales-report .gp-table td { overflow-wrap: anywhere; }
+.gp-sales-report__nowrap { white-space: nowrap; }
+.gp-sales-report__breakdown { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.gp-sales-report .gp-sales-report__compact-table { min-width: 0; }
+
+@media (max-width: 800px) {
+  .gp-sales-report__grid { grid-template-columns: minmax(0, 1fr); }
+}

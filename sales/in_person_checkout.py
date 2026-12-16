@@ -20,6 +20,7 @@ from users.models import User
 from users.validators import validate_cpf
 
 from .catalog_checkout import open_catalog_checkout, priced_payment_choices
+from .funnel import attribute_order
 from .hosted_checkout import BROWSER_SESSION, PAYMENT_LABELS, checkout_route, connected_checkout
 from .integrations.asaas.errors import AsaasError
 from .models import AsaasSalesFees, HostedCheckout, InPersonClass
@@ -131,7 +132,7 @@ def _prepare_registration(*, connection, selected, browser_id, name, email, paym
 
 
 @never_cache
-@sensitive_post_parameters("cpf")
+@sensitive_post_parameters("cpf", "funnel_token")
 @sensitive_variables("form", "data")
 @require_http_methods(["GET", "HEAD", "POST"])
 def in_person_checkout(request, program):
@@ -201,14 +202,20 @@ def in_person_checkout(request, program):
                             open_catalog_checkout(purchase, document=data["cpf"])
                         except AsaasError:
                             pass
+                        if not pilot:
+                            attribute_order(purchase.pk, program, request.POST.get("funnel_token"))
                     return redirect(checkout_route(purchase))
             form.data["cpf"] = ""
     elif class_code:
         error = "Esta turma não está disponível. Escolha outra data."
 
-    return render(request, "sales/in_person_checkout.html", {
+    response = render(request, "sales/in_person_checkout.html", {
         "program": program, "title": InPersonClass.Program(program).label,
         "dates": [row for row, _ in options_by_class.values()],
         "selected": selected, "form": form, "error": error,
         "checkout_action": request.path, "pilot": pilot,
+        "sales_funnel_enabled": settings.SALES_FUNNEL_ENABLED and not pilot,
     }, status=status)
+    if request.GET.get("jornada"):
+        response["Referrer-Policy"] = "no-referrer"
+    return response

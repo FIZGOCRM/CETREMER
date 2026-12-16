@@ -7,6 +7,11 @@
 {% endblock %}
 {% block extra_js %}
 {% if selected %}<script src="{% static 'js/in-person-checkout.js' %}" defer></script>{% endif %}
+{% if sales_funnel_enabled and not pilot %}
+  <script src="{% static 'js/sales-funnel.js' %}" defer
+          data-funnel-site="checkout" data-funnel-endpoint="{% url 'sales_funnel_event' %}"
+          data-funnel-program="{{ program }}" data-funnel-class="{{ selected.pk|default:0 }}"></script>
+{% endif %}
 {% endblock %}
 
 {% block body_class %}is-public registration-page{% endblock %}
@@ -30,6 +35,7 @@
   {% if selected %}
     <form method="post" action="{{ checkout_action }}" class="registration-grid" data-registration-payment>
       {% csrf_token %}
+      {% if sales_funnel_enabled and not pilot %}<input type="hidden" name="funnel_token" value="">{% endif %}
       {{ form.class_id }}
       {{ form.class_id.errors }}
       <div class="registration-details">

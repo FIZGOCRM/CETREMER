@@ -208,6 +208,46 @@ class InPersonClass(models.Model):
         return f"{self.get_program_display()} · {self.registration_label}"
 
 
+class SalesJourney(models.Model):
+    class Origin(models.TextChoices):
+        LANDING = "landing", "Landing page"
+        CHECKOUT = "checkout", "Checkout"
+
+    id = models.UUIDField(primary_key=True, default=uuid4, editable=False)
+    origin = models.CharField(max_length=12, choices=Origin.choices)
+    started_at = models.DateTimeField(auto_now_add=True, db_index=True)
+    source = models.CharField(max_length=80, blank=True)
+    medium = models.CharField(max_length=80, blank=True)
+    campaign = models.CharField(max_length=80, blank=True)
+    content = models.CharField(max_length=80, blank=True)
+    referrer = models.CharField(max_length=100, blank=True)
+
+
+class SalesFunnelEvent(models.Model):
+    class Stage(models.TextChoices):
+        LP_VIEW = "lp_view", "Visita à landing page"
+        ENROLL_CLICK = "enroll_click", "Clique em inscrição"
+        CHECKOUT_VIEW = "checkout_view", "Entrada no checkout"
+        CLASS_SELECTED = "class_selected", "Turma escolhida"
+        PAYMENT_SELECTED = "payment_selected", "Forma de pagamento escolhida"
+        GATEWAY_OPEN = "gateway_open", "Abertura do Asaas"
+
+    journey = models.ForeignKey(SalesJourney, on_delete=models.CASCADE, related_name="events")
+    stage = models.CharField(max_length=20, choices=Stage.choices)
+    program = models.CharField(max_length=4, blank=True)
+    class_number = models.PositiveIntegerField(default=0)
+    detail = models.CharField(max_length=12, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["journey", "stage", "program", "class_number", "detail"],
+                name="sales_journey_event_unique",
+            ),
+        ]
+
+
 class HostedCheckout(models.Model):
     class Status(models.TextChoices):
         PENDING = "PENDING", "Aguardando pagamento"
@@ -226,6 +266,9 @@ class HostedCheckout(models.Model):
     course = models.ForeignKey(Course, on_delete=models.PROTECT, null=True, blank=True)
     in_person_class = models.ForeignKey(
         InPersonClass, on_delete=models.PROTECT, null=True, blank=True, related_name="registrations",
+    )
+    funnel_journey = models.ForeignKey(
+        SalesJourney, on_delete=models.SET_NULL, null=True, blank=True, related_name="orders",
     )
     email = models.EmailField()
     name = models.CharField(max_length=255)

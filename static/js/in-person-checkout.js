@@ -56,6 +56,7 @@
     const method = event.target.value;
     payment.value = method === card ? installmentSelect.value : optionsByMethod.get(method)[0].value;
     renderSelection();
+    window.dispatchEvent(new CustomEvent("cetremer:payment-method-selected", { detail: method }));
   });
   installmentSelect.addEventListener("change", () => {
     payment.value = installmentSelect.value;

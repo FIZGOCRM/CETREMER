@@ -217,4 +217,5 @@ def hosted_checkout_status(request, checkout_id):
             show_provider_link = show_provider_link or matches_pilot_snapshot(purchase, offer)
     return render(request, "sales/hosted_checkout_status.html", {
         "purchase": purchase, "show_provider_link": show_provider_link,
+        "sales_funnel_enabled": settings.SALES_FUNNEL_ENABLED and purchase.funnel_journey_id is not None,
     })

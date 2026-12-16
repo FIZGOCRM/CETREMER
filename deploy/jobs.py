@@ -30,6 +30,8 @@ def due_jobs(now,state):
         result.append(('run_live_reminders',slot))
     if (now.hour,now.minute)>=(4,15) and state.get('backup')!=day:
         result.append(('backup',day))
+    if production and (now.hour, now.minute) >= (4, 30) and state.get('purge_sales_funnel') != day:
+        result.append(('purge_sales_funnel', day))
     return result
 
 

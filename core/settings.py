@@ -173,6 +173,12 @@ ASAAS_CHECKOUT_MODE = os.environ.get('ASAAS_CHECKOUT_MODE', 'off')
 ASAAS_CATALOG_CHECKOUT_ENABLED = os.environ.get('ASAAS_CATALOG_CHECKOUT_ENABLED', '').lower() in ('true', '1', 'yes')
 ASAAS_IN_PERSON_CHECKOUT_ENABLED = os.environ.get('ASAAS_IN_PERSON_CHECKOUT_ENABLED', '').lower() in ('true', '1', 'yes')
 ASAAS_IN_PERSON_PILOT_EMAIL = os.environ.get('ASAAS_IN_PERSON_PILOT_EMAIL', '').strip()
+SALES_FUNNEL_ENABLED = os.environ.get("SALES_FUNNEL_ENABLED", "0") == "1"
+SALES_FUNNEL_LANDING_ORIGINS = tuple(
+    origin.strip() for origin in os.environ.get(
+        "SALES_FUNNEL_LANDING_ORIGINS", "https://cetremer.com.br,https://www.cetremer.com.br",
+    ).split(",") if origin.strip()
+)
 ASAAS_IN_PERSON_CHECKOUT_METHODS = tuple(
     method.strip().upper() for method in os.environ.get('ASAAS_IN_PERSON_CHECKOUT_METHODS', 'PIX,BOLETO,CREDIT_CARD').split(',')
     if method.strip()
