@@ -1,32 +1,23 @@
 # Integração dos botões de inscrição da LP CETREMER
 
-## Prompt para o Codex da LP
+## Execute a integração na LP publicada
 
-Trabalhe no projeto que publica a página `https://cetremer.com.br/cursos/`. Atualize os destinos dos botões de inscrição para que cada curso abra o checkout do Emergensimples correspondente. Use somente as URLs definitivas entregues pela equipe do checkout.
+Edite e publique a LP em `https://cetremer.com.br/cursos/` neste atendimento. Os dois checkouts abaixo estão abertos e validados em produção. O resultado esperado é que os seis botões da página publicada levem ao checkout correto.
 
-| Botão na LP | URL de produção validada |
-| --- | --- |
-| Quero me inscrever no ACLS | `https://emergensimples.gomut.com.br/inscricoes/acls/` |
-| Quero me inscrever no PALS | `https://emergensimples.gomut.com.br/inscricoes/pals/` |
+Use a cópia de trabalho `outputs/cursos-preview/index.html` do projeto. A publicação usa o Gerenciador de arquivos da QueenHost/cPanel e o arquivo `/home/cetremer/public_html/public/cursos/index.html`, conforme o retorno da manutenção da LP.
 
-1. Localize os seis botões de inscrição já mapeados no projeto. São três links `Quero me inscrever no ACLS` e três `Quero me inscrever no PALS`. Na página publicada, todos apontam para o WhatsApp com um texto sobre o respectivo curso.
-2. Troque o destino de cada botão pelo link da linha correspondente. Se vários botões reutilizam os mesmos dados ou componente, altere a fonte compartilhada. Use navegação normal na mesma aba para o checkout. Cada link geral abre o curso correspondente e permite escolher a turma no checkout. Se a equipe também entregar URLs específicas para botões de turma, use cada uma apenas no botão da data correspondente.
-3. Mantenha o botão de atendimento `Falar no WhatsApp` e a navegação interna. Atualize a resposta de `Como faço a inscrição?` para explicar que o aluno escolhe a turma e conclui o pagamento no checkout. Preço final, formas de pagamento e confirmação da inscrição são responsabilidade do checkout. Se houver diferença entre as condições anunciadas na LP e as exibidas no checkout, reporte os trechos antes de publicá-los.
-4. Abra a prévia da LP em desktop e celular. Clique em cada variante dos dois botões. Confirme que aparece o curso correto, que a turma fica selecionada nos links específicos e que o checkout abre até a primeira tela de compra. Encerre o teste nessa tela. Revise também se os parâmetros fornecidos nas URLs foram preservados.
-5. Depois de conferir a prévia, publique pelo fluxo habitual do projeto. Os dois checkouts da tabela estão ativos em produção.
-6. Após publicar, abra a LP oficial, repita a conferência dos destinos e devolva o endereço publicado, os botões atualizados e qualquer pendência encontrada.
+| Botão | Quantidade | Destino |
+| --- | ---: | --- |
+| Quero me inscrever no ACLS | 3 | `https://emergensimples.gomut.com.br/inscricoes/acls/` |
+| Quero me inscrever no PALS | 3 | `https://emergensimples.gomut.com.br/inscricoes/pals/` |
 
-## Passo a passo para quem mantém a LP
+1. Troque os destinos dos três botões de ACLS e dos três de PALS nos cards dos cursos, na seção de turmas e na área final. Abra o checkout na mesma aba. Cada URL abre a escolha de turma do respectivo curso.
+2. Mantenha o botão geral **Falar no WhatsApp**, os links da política e a navegação interna. Na resposta de **Como faço a inscrição?**, use “Clique no botão do curso, escolha sua turma e conclua o pagamento no checkout. Você recebe a confirmação da inscrição por e-mail após a aprovação do pagamento.” Na FAQ de pagamento, indique que as opções e os valores finais aparecem no checkout.
+3. Abra a prévia em desktop e celular. Teste os seis botões como visitante e confirme curso, escolha de turma e valores até a primeira tela de compra. Encerre o teste antes de emitir uma cobrança.
+4. Publique a LP e reabra `https://cetremer.com.br/cursos/`. Confira no site publicado que há três botões para ACLS, três para PALS e que o botão geral de atendimento abre o WhatsApp.
+5. Informe o resultado verificado na página publicada. Se faltar acesso ao projeto ou ao cPanel, diga qual acesso está impedindo a publicação.
 
-1. Cole o prompt acima no Codex que tem acesso ao projeto da LP.
-2. Na prévia, confirme os dois destinos e confira se as condições de pagamento anunciadas batem com as exibidas no checkout.
-3. Publique pelo fluxo habitual e confira os seis botões em `https://cetremer.com.br/cursos/`.
-
-## Entrega da equipe do checkout
-
-A equipe do Emergensimples cadastra as datas, locais e preços em **Divulgação → Turmas presenciais**. O painel mostra o link geral de cada curso e o link da turma selecionada.
-
-### Cadastro das turmas de 2027
+## Valores e turmas para conferência
 
 As quatro turmas estão disponíveis no checkout de produção. A LP informa Três Lagoas, MS, como local. [LP oficial da CETREMER](https://cetremer.com.br/cursos/)
 

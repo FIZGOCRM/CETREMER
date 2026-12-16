@@ -13,6 +13,9 @@
         {% csrf_token %}
         {{ form.as_p }}
         <p>O total de cada opção é o valor cobrado. O pagamento será aberto no Asaas.</p>
+        {% if not pilot %}
+          <p>Antes de pagar, consulte a <a href="https://cetremer.com.br/cursos/politica-cancelamento.html" target="_blank" rel="noopener noreferrer">política de cancelamento e transferência da CETREMER</a>.</p>
+        {% endif %}
         <button class="btn btn--primary">Continuar para o pagamento</button>
       </form>
       {% if not pilot %}<a class="btn btn--secondary" href="{% url 'in_person_checkout' program %}">Escolher outra turma</a>{% endif %}
