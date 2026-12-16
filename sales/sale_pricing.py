@@ -1,7 +1,7 @@
 """Estimate the buyer's total with the configured Asaas fees."""
 
 from dataclasses import dataclass, replace
-from decimal import Decimal, ROUND_UP
+from decimal import Decimal, ROUND_DOWN, ROUND_UP
 
 
 @dataclass(frozen=True)
@@ -12,6 +12,11 @@ class SaleEstimate:
     discount: Decimal
     surcharge: Decimal | None
     total: Decimal | None
+
+
+def installment_amounts(total, count):
+    installment = (total / count).quantize(Decimal("0.01"), rounding=ROUND_DOWN)
+    return installment, total - installment * (count - 1)
 
 
 def sale_estimates(amount, fees):

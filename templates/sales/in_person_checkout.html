@@ -1,35 +1,147 @@
 {% extends 'base_public.html' %}
-{% load cetremer %}
+{% load static cetremer %}
+
 {% block title %}Inscrição no {{ title }} · CETREMER{% endblock %}
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/in-person-checkout.css' %}">
+{% endblock %}
+{% block extra_js %}
+{% if selected %}<script src="{% static 'js/in-person-checkout.js' %}" defer></script>{% endif %}
+{% endblock %}
+
+{% block body_class %}is-public registration-page{% endblock %}
+
+{% block header %}
+<header class="registration-header">
+  <div class="registration-wrap registration-header__inner">
+    <a class="registration-brand" href="https://cetremer.com.br/cursos/">
+      <img src="{% static 'landing/img/logo-emergensimples.png' %}" alt="" width="38" height="39">
+      <span><strong>CETREMER</strong><small>Centro de Treinamento em Emergência</small></span>
+    </a>
+    <a class="registration-back" href="https://cetremer.com.br/cursos/">← <span>Ver cursos</span></a>
+  </div>
+</header>
+{% endblock %}
+
 {% block content %}
-<main class="container course-body">
-  <section class="card card--pad-lg stack gap-18">
-    <h1 class="section-card__title">Inscrição no {{ title }}</h1>
-    {% if error %}<p role="alert">{{ error }}</p>{% endif %}
-    {% if selected %}
-      <p>{{ selected.registration_label }}</p>
-      <p>Preço da inscrição {{ selected.amount|brl }}</p>
-      <form method="post" action="{{ checkout_action }}" class="stack gap-18">
-        {% csrf_token %}
-        {{ form.as_p }}
-        <p>O total de cada opção é o valor cobrado. O pagamento será aberto no Asaas.</p>
-        {% if not pilot %}
-          <p>Antes de pagar, consulte a <a href="https://cetremer.com.br/cursos/politica-cancelamento.html" target="_blank" rel="noopener noreferrer">política de cancelamento e transferência da CETREMER</a>.</p>
+<div class="registration-wrap registration-body">
+  <h1>Inscrição no {{ title }}</h1>
+  {% if error %}<p class="registration-alert" role="alert">{{ error }}</p>{% endif %}
+  {% if selected %}
+    <form method="post" action="{{ checkout_action }}" class="registration-grid" data-registration-payment>
+      {% csrf_token %}
+      {{ form.class_id }}
+      {{ form.class_id.errors }}
+      <div class="registration-details">
+        {% if form.non_field_errors %}
+          <div class="registration-alert" role="alert">{{ form.non_field_errors }}</div>
         {% endif %}
-        <button class="btn btn--primary">Continuar para o pagamento</button>
-      </form>
-      {% if not pilot %}<a class="btn btn--secondary" href="{% url 'in_person_checkout' program %}">Escolher outra turma</a>{% endif %}
-    {% elif dates %}
-      <h2>Escolha a turma</h2>
-      <ul class="stack gap-18">
+        <section class="registration-panel" aria-labelledby="registration-buyer">
+          <h2 id="registration-buyer">Dados da inscrição</h2>
+          <div class="registration-fields">
+            <div class="registration-field registration-field--wide">
+              {{ form.name.label_tag }}{{ form.name }}{{ form.name.errors }}
+            </div>
+            <div class="registration-field">
+              {{ form.email.label_tag }}{{ form.email }}{{ form.email.errors }}
+            </div>
+            <div class="registration-field">
+              {{ form.cpf.label_tag }}{{ form.cpf }}{{ form.cpf.errors }}
+            </div>
+          </div>
+        </section>
+        <section class="registration-panel" aria-labelledby="registration-payment">
+          <h2 id="registration-payment">Pagamento</h2>
+          <div class="registration-field" data-payment-source>
+            {{ form.payment.label_tag }}{{ form.payment }}
+          </div>
+          <fieldset class="registration-methods" data-payment-methods hidden>
+            <legend>Forma de pagamento</legend>
+            <div class="registration-methods__grid" data-method-choices></div>
+          </fieldset>
+          <template data-method-template>
+            <label class="registration-method">
+              <input type="radio" name="registration_method">
+              <span class="registration-method__name"></span>
+              <span class="registration-method__detail"></span>
+            </label>
+          </template>
+          <div class="registration-field registration-installments" data-installments hidden>
+            <label for="registration-installments">Parcelas</label>
+            <select id="registration-installments" aria-describedby="registration-breakdown"></select>
+            <p class="registration-note" id="registration-breakdown"></p>
+          </div>
+          {% if form.payment.errors %}
+            <div class="registration-payment-error" role="alert">{{ form.payment.errors }}</div>
+          {% endif %}
+        </section>
+      </div>
+
+      <aside class="registration-summary" aria-labelledby="registration-summary">
+        <div class="registration-summary__class">
+          <h2 id="registration-summary">Sua turma</h2>
+          <p class="registration-summary__date">
+            <time datetime="{{ selected.starts_on|date:'Y-m-d' }}">{{ selected.starts_on|date:'d/m/Y' }}</time>
+            {% if selected.ends_on != selected.starts_on %}
+              <span> a </span><time datetime="{{ selected.ends_on|date:'Y-m-d' }}">{{ selected.ends_on|date:'d/m/Y' }}</time>
+            {% endif %}
+          </p>
+          <p>{{ selected.location }} · Presencial</p>
+          {% if not pilot %}<a href="{% url 'in_person_checkout' program %}">Escolher outra turma</a>{% endif %}
+        </div>
+        <div class="registration-summary__payment">
+          <dl class="registration-totals">
+            <div><dt>Preço da inscrição</dt><dd>{{ selected.amount|brl }}</dd></div>
+            <div class="registration-totals__discount" data-discount-row hidden>
+              <dt>Desconto</dt><dd data-discount></dd>
+            </div>
+            <div class="registration-totals__surcharge" data-surcharge-row hidden>
+              <dt>Acréscimo do parcelamento</dt><dd data-surcharge></dd>
+            </div>
+            <div class="registration-totals__total" data-total-row hidden aria-live="polite">
+              <dt>Total a pagar</dt><dd data-payment-total></dd>
+            </div>
+          </dl>
+          <noscript><p class="registration-note">O total de cada opção aparece na lista de formas de pagamento.</p></noscript>
+          <button class="registration-submit" type="submit">Continuar para o pagamento</button>
+          <p class="registration-note">O pagamento será concluído no Asaas.</p>
+          {% if not pilot %}
+            <a class="registration-policy" href="https://cetremer.com.br/cursos/politica-cancelamento.html" target="_blank" rel="noopener noreferrer">Política de cancelamento e transferência</a>
+          {% endif %}
+        </div>
+      </aside>
+    </form>
+  {% elif dates %}
+    <section class="registration-panel registration-dates" aria-labelledby="registration-dates">
+      <h2 id="registration-dates">Escolha a turma</h2>
+      <ul>
         {% for date in dates %}
-          <li><a href="{% url 'in_person_checkout' program %}?turma={{ date.pk }}">{{ date.registration_label }} · {{ date.amount|brl }}</a></li>
+          <li>
+            <a href="{% url 'in_person_checkout' program %}?turma={{ date.pk }}">
+              <span><strong>{{ date.registration_label }}</strong><small>{{ date.amount|brl }} · Presencial</small></span>
+              <span class="registration-dates__action">Selecionar <span aria-hidden="true">→</span></span>
+            </a>
+          </li>
         {% endfor %}
       </ul>
-    {% else %}
+    </section>
+  {% else %}
+    <div class="registration-panel registration-dates">
       <p>Inscrições indisponíveis no momento.</p>
-    {% endif %}
-    <a class="btn btn--secondary" href="https://cetremer.com.br/cursos/">Ver cursos na CETREMER</a>
-  </section>
-</main>
+    </div>
+  {% endif %}
+</div>
+{% endblock %}
+
+{% block footer %}
+<footer class="registration-footer">
+  <div class="registration-wrap registration-footer__inner">
+    <span>© {% now "Y" %} CETREMER · Centro de Treinamento em Emergência</span>
+    <div>
+      <a href="{% url 'verify_certificate' %}">Verificar certificado</a>
+      {% if site.terms_url %}<a href="{{ site.terms_url }}">Termos de Uso</a>{% endif %}
+      {% if site.privacy_url %}<a href="{{ site.privacy_url }}">Política de Privacidade</a>{% endif %}
+    </div>
+  </div>
+</footer>
 {% endblock %}

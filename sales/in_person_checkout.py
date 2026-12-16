@@ -15,6 +15,7 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.debug import sensitive_post_parameters, sensitive_variables
 from django.views.decorators.http import require_http_methods
 
+from courses.templatetags.cetremer import brl
 from users.models import User
 from users.validators import validate_cpf
 
@@ -22,10 +23,18 @@ from .catalog_checkout import open_catalog_checkout, priced_payment_choices
 from .hosted_checkout import BROWSER_SESSION, PAYMENT_LABELS, checkout_route, connected_checkout
 from .integrations.asaas.errors import AsaasError
 from .models import AsaasSalesFees, HostedCheckout, InPersonClass
+from .sale_pricing import installment_amounts
 from .views import BuyerForm
 
 PILOT_PRICE = Decimal("60.00")
 PILOT_TOTAL = Decimal("10.00")
+
+
+class RegistrationPaymentSelect(forms.Select):
+    def create_option(self, name, value, label, selected, index, subindex=None, attrs=None):
+        option = super().create_option(name, value, label, selected, index, subindex, attrs)
+        option["attrs"].update(self.payment_details[str(value)])
+        return option
 
 
 class RegistrationForm(BuyerForm):
@@ -34,11 +43,36 @@ class RegistrationForm(BuyerForm):
         label="CPF de quem vai pagar", max_length=20, validators=[validate_cpf],
         widget=forms.TextInput(attrs={"inputmode": "numeric", "autocomplete": "off"}),
     )
-    payment = forms.ChoiceField(label="Forma de pagamento")
+    payment = forms.ChoiceField(label="Forma de pagamento", widget=RegistrationPaymentSelect)
 
     def __init__(self, *args, options, pilot_email="", **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields["payment"].choices = [(key, label) for key, (label, _) in options.items()]
+        self.fields["name"].widget.attrs["autocomplete"] = "name"
+        self.fields["email"].widget.attrs["autocomplete"] = "email"
+        choices = []
+        details = {}
+        for key, (_, quote) in options.items():
+            total = brl(quote.total)
+            label = quote.label
+            breakdown = ""
+            if quote.installments > 1:
+                installment, last = installment_amounts(quote.total, quote.installments)
+                if installment == last:
+                    label = f"{quote.installments}x de {brl(installment)}"
+                else:
+                    label = f"{quote.installments} parcelas"
+                    breakdown = f"{quote.installments - 1} de {brl(installment)} e última de {brl(last)}"
+            choices.append((key, f"{label} · total {total}"))
+            details[key] = {
+                "data-method": quote.method,
+                "data-method-label": PAYMENT_LABELS[quote.method],
+                "data-total": total,
+                "data-discount": brl(quote.discount) if quote.discount else "",
+                "data-surcharge": brl(quote.surcharge) if quote.surcharge else "",
+                "data-breakdown": breakdown,
+            }
+        self.fields["payment"].choices = choices
+        self.fields["payment"].widget.payment_details = details
         if pilot_email:
             self.fields["email"].disabled = True
             self.initial["email"] = pilot_email
