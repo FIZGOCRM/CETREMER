@@ -1,3 +1,4 @@
+from datetime import date
 from decimal import Decimal
 from unittest.mock import patch
 from urllib.parse import urlsplit
@@ -14,7 +15,7 @@ from users.models import EmailLog, FirstAccessCode, SiteSettings, User
 from users.notifications import retry_pending_emails
 
 from .gateway_models import AsaasConnection
-from .models import HostedCheckout, HostedCheckoutItem
+from .models import HostedCheckout, HostedCheckoutItem, InPersonClass
 from .purchase_email import record_purchase_confirmation, retry_purchase_confirmations
 
 
@@ -141,3 +142,63 @@ class PurchaseConfirmationTests(TestCase):
         manual = User.objects.create_user(username="manual", email="manual@example.test")
         self.client.post(reverse("password_reset"), {"email": manual.email}, secure=True)
         self.assertEqual(len(mail.outbox), 2)
+
+    def in_person_order(self, program):
+        turma = InPersonClass.objects.create(
+            program=program, starts_on=date(2027, 4, 10), ends_on=date(2027, 4, 11),
+            location="Três Lagoas, MS", amount=Decimal("2450.00"),
+        )
+        return HostedCheckout.objects.create(
+            connection=self.checkout.connection, environment="sandbox", billing_types=["PIX"],
+            browser_id=uuid4(), in_person_class=turma, email="presencial@example.test",
+            name="Aluna <de teste>", amount=Decimal("2400.00"), status=HostedCheckout.Status.PAID,
+            is_catalog=True, class_label=turma.registration_label,
+        )
+
+    def test_presential_confirmation_sends_one_branded_email_with_the_purchased_class(self):
+        checkout = self.in_person_order(InPersonClass.Program.PALS)
+        with self.captureOnCommitCallbacks(execute=True):
+            record_purchase_confirmation(None, checkout, billing_type="PIX", installments=1)
+            record_purchase_confirmation(None, checkout, billing_type="PIX", installments=1)
+
+        message, = mail.outbox
+        self.assertEqual(message.to, [checkout.email])
+        self.assertEqual(message.subject, "Inscrição confirmada na CETREMER")
+        html, media_type = message.alternatives[0]
+        self.assertEqual(media_type, "text/html")
+        for body in (message.body, html):
+            self.assertIn("PALS", body)
+            self.assertIn("10/04/2027", body)
+            self.assertIn("11/04/2027", body)
+            self.assertIn("Três Lagoas, MS", body)
+            self.assertIn("20 horas", body)
+            self.assertIn("R$ 2.400,00", body)
+            self.assertIn("https://cetremer.com.br/cursos/#pals", body)
+            self.assertIn(str(checkout.pk), body)
+            self.assertNotIn("/senha/nova/", body)
+            self.assertNotIn("16 horas", body)
+        self.assertIn("Aluna &lt;de teste&gt;", html)
+        self.assertNotIn("Aluna <de teste>", html)
+        self.assertEqual(EmailLog.objects.get(reference=str(checkout.pk)).status, "sent")
+
+    def test_retry_of_a_refunded_presential_order_reports_the_estorno_in_both_parts(self):
+        checkout = self.in_person_order(InPersonClass.Program.ACLS)
+        record_purchase_confirmation(None, checkout, billing_type="PIX", installments=1)
+        checkout.status = HostedCheckout.Status.REFUNDED
+        checkout.save(update_fields=["status"])
+        self.assertEqual(retry_purchase_confirmations(), 1)
+        message, = mail.outbox
+        self.assertEqual(message.subject, "Pagamento estornado na CETREMER")
+        self.assertIn("foi estornado", message.body)
+        self.assertIn("foi estornado", message.alternatives[0].content)
+        self.assertNotIn("sua inscrição está confirmada", message.body.lower())
+
+    def test_presential_pilot_stays_identified_as_a_test_without_course_claims(self):
+        checkout = self.in_person_order(InPersonClass.Program.PILOT)
+        with self.captureOnCommitCallbacks(execute=True):
+            record_purchase_confirmation(None, checkout, billing_type="PIX", installments=1)
+        message, = mail.outbox
+        for body in (message.body, message.alternatives[0].content):
+            self.assertIn("Piloto presencial CETREMER", body)
+            self.assertNotIn("eCard", body)
+            self.assertNotIn("https://cetremer.com.br/cursos/#", body)
