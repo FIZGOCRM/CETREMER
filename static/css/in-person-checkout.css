@@ -207,6 +207,13 @@ body.registration-page {
   color: var(--reg-muted);
   font-size: 12px;
 }
+.registration-footer__inner, .registration-footer__inner > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
 
 @media (max-width: 790px) {
   .registration-grid { grid-template-columns: minmax(0, 1fr); gap: 16px; }

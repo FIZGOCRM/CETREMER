@@ -135,6 +135,13 @@
 
 {% block footer %}
 <footer class="registration-footer">
-  <div class="registration-wrap">© {% now "Y" %} CETREMER · Centro de Treinamento em Emergência</div>
+  <div class="registration-wrap registration-footer__inner">
+    <span>© {% now "Y" %} CETREMER · Centro de Treinamento em Emergência</span>
+    <div>
+      <a href="{% url 'verify_certificate' %}">Verificar certificado</a>
+      {% if site.terms_url %}<a href="{{ site.terms_url }}">Termos de Uso</a>{% endif %}
+      {% if site.privacy_url %}<a href="{{ site.privacy_url }}">Política de Privacidade</a>{% endif %}
+    </div>
+  </div>
 </footer>
 {% endblock %}
