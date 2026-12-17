@@ -7,13 +7,14 @@ from uuid import UUID
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import transaction
+from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.debug import sensitive_variables
 
 from courses.templatetags.cetremer import brl
 from users.models import User
 
-from .asaas_connections import client_for_connection
+from .asaas_connections import checkout_origin, client_for_connection
 from .hosted_checkout import CONFIRMED_STATES, _apply_refund, fulfill_checkout
 from .integrations.asaas.errors import AsaasError
 from .models import AsaasSalesFees, HostedCheckout, HostedCheckoutItem
@@ -104,9 +105,12 @@ def open_catalog_checkout(checkout, *, document):
         due_on = timezone.localdate() + timedelta(days=3)
         if checkout.in_person_class_id:
             due_on = min(due_on, checkout.in_person_class.starts_on)
+        options = {}
+        if checkout.mentorship_term_months:
+            options["return_url"] = checkout_origin() + reverse("hosted_checkout_status", args=[checkout.pk]) + "?retorno=asaas"
         invoice = client.create_catalog_payment(
             checkout.pk, customer=customer, billing_type=checkout.billing_types[0],
-            count=checkout.installment_count, amount=checkout.amount,
+            count=checkout.installment_count, amount=checkout.amount, **options,
             due_on=due_on, title=checkout.product_title if checkout.in_person_class_id else checkout.items.get().name,
         )
     except AsaasError as error:

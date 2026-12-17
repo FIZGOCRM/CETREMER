@@ -3,8 +3,15 @@
   <p>{{ purchase.get_status_display }}</p>
 {% else %}
   {% if purchase.confirmed_at %}
-    <p>Seu acesso acompanha a regularização das parcelas. Consultar pagamentos continua disponível quando houver atraso.</p>
-    {% if user.is_authenticated and user.pk == purchase.buyer_id %}<p><a href="{% url 'member_course' purchase.course.slug %}">Acessar o curso</a></p>{% endif %}
+    <p>Sua matrícula no Plantão Sem GPT está liberada. O e-mail de acesso é <strong>{{ purchase.email }}</strong>.</p>
+    {% if user.is_authenticated and user.pk == purchase.buyer_id %}
+      <a class="btn btn--primary" href="{% url 'member_course' purchase.course.slug %}">Acessar minha mentoria</a>
+    {% elif purchase.buyer.has_usable_password %}
+      <a class="btn btn--primary" href="{% url 'login' %}?next={% url 'member_course' purchase.course.slug %}">Entrar na mentoria</a>
+    {% else %}
+      <p>Para criar sua senha, abra o link no e-mail de confirmação. Confira também o spam. Se precisar de outro link, solicite-o com o e-mail da compra.</p>
+      <a class="btn btn--primary" href="{% url 'password_reset' %}">Solicitar link de acesso</a>
+    {% endif %}
   {% else %}
     <p>Seu acesso será liberado após a confirmação do primeiro pagamento pelo Asaas.</p>
   {% endif %}

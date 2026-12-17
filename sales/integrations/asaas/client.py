@@ -112,6 +112,21 @@ class AsaasClient:
                 payload = json.loads(body, parse_float=Decimal)
         except HTTPError as exc:
             status = exc.code
+            if status == 400 and path == "/payments" and data and "callback" in data:
+                try:
+                    rejection = json.loads(exc.read(MAX_RESPONSE_BYTES + 1))
+                    errors = rejection.get("errors", []) if isinstance(rejection, dict) else []
+                    if len(errors) == 1 and isinstance(errors[0], dict):
+                        detail = str(errors[0].get("description", "")).casefold()
+                        if errors[0].get("code") == "invalid_object" and (
+                            "nenhum domínio configurado" in detail or
+                            ("domínio" in detail and ("redirecionamento" in detail or "url" in detail))
+                        ):
+                            raise AsaasError("callback_domain_rejected", http_status=400) from None
+                except (ValueError, OSError, UnicodeError):
+                    pass
+                finally:
+                    exc.close()
             exc.close()
             raise self._http_error(status) from None
         except (URLError, OSError, TimeoutError, HTTPException):
@@ -238,7 +253,7 @@ class AsaasClient:
         })
         return resource_id(result.get("id"), "cus_")
 
-    def create_catalog_payment(self, reference, *, customer, billing_type, count, amount, due_on, title):
+    def create_catalog_payment(self, reference, *, customer, billing_type, count, amount, due_on, title, return_url=None):
         resource_id(customer, "cus_")
         if billing_type not in {"PIX", "BOLETO", "CREDIT_CARD"} or not 1 <= count <= 12:
             raise AsaasError("invalid_request")
@@ -246,11 +261,22 @@ class AsaasClient:
             "customer": customer, "billingType": billing_type, "dueDate": due_on.isoformat(),
             "externalReference": checkout_uuid(reference), "description": title,
         }
+        if return_url:
+            payload["callback"] = {"successUrl": return_url, "autoRedirect": True}
         if count == 1:
             payload["value"] = float(amount)
         else:
             payload.update(installmentCount=count, totalValue=float(amount))
-        result = self._request("/payments", data=payload)
+        try:
+            result = self._request("/payments", data=payload)
+        except AsaasError as error:
+            if error.code != "callback_domain_rejected":
+                raise
+            # A definitive rejection created no invoice. Keep payment available until the merchant configures its domain.
+            import logging
+            logging.getLogger(__name__).warning("Asaas: domínio de retorno da mentoria recusado.")
+            del payload["callback"]
+            result = self._request("/payments", data=payload)
         payment = PaymentSnapshot.from_payload(result)
         if payment.external_reference != payload["externalReference"] or payment.customer_id != customer or payment.billing_type != billing_type:
             raise AsaasError("catalog_invoice_mismatch")

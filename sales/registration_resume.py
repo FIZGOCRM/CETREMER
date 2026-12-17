@@ -55,15 +55,24 @@ def send_resume_link(purchase):
 
     token = signing.dumps([str(purchase.pk), now.isoformat()], salt=TOKEN_SALT)
     path = reverse("resume_in_person_registration", args=[token])
-    try:
-        sent = send_mail(
-            "Continue sua inscrição na CETREMER",
-            "Você pode continuar o pagamento da sua inscrição usando este link:\n\n"
-            f"{origin}{path}\n\n"
-            "O link vale por 30 minutos e pode ser usado uma vez. "
-            "O pagamento continua com o valor e a forma selecionados na inscrição original.",
-            None, [purchase.email], fail_silently=True,
+    subject = "Continue sua inscrição na CETREMER"
+    body = (
+        f"Você pode continuar o pagamento da sua inscrição usando este link:\n\n{origin}{path}\n\n"
+        "O link vale por 30 minutos e pode ser usado uma vez. "
+        "O pagamento continua com o valor e a forma selecionados na inscrição original."
+    )
+    if purchase.mentorship_term_months:
+        subject = "Compra iniciada · Plantão Sem GPT"
+        body = (
+            "Sua inscrição no Plantão Sem GPT foi iniciada. Se você já está pagando no Asaas, "
+            "basta concluir por lá.\n\n"
+            f"Se fechou a página ou teve dificuldade para pagar, retome pelo link abaixo. "
+            f"Ele vale por 30 minutos e pode ser usado uma vez.\n{origin}{path}\n\n"
+            "Se já pagou, aguarde a confirmação. Você receberá outro e-mail com as instruções de acesso.\n\n"
+            "Mensagem automática da CETREMER."
         )
+    try:
+        sent = send_mail(subject, body, None, [purchase.email], fail_silently=True)
     except (OSError, ValueError):
         sent = 0
     if not sent:

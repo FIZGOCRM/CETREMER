@@ -254,3 +254,28 @@ class MentorshipCheckoutTests(TestCase):
         self.assertEqual(send_mentorship_notices(today=date(2027, 2, 15)), 0)
         self.assertEqual(len(mail.outbox), 1)
         self.assertIn("16/02/2027", mail.outbox[0].body)
+
+    @override_settings(ASAAS_CHECKOUT_ORIGIN="https://aluno.example.test",
+                       EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
+    def test_mentorship_start_email_and_pending_return(self):
+        from sales.hosted_checkout import BROWSER_SESSION
+        from sales.registration_resume import send_resume_link
+
+        purchase = HostedCheckout.objects.create(course=self.course, connection=self.connection,
+            environment="sandbox", browser_id="99692472-f132-4e0e-8bc9-38e1dcd62691",
+            email="qa@example.test", name="QA", amount=10, billing_types=["PIX"],
+            is_catalog=True, mentorship_term_months=12, hosted_url="https://sandbox.asaas.com/i/teste")
+        site = SiteSettings.load()
+        site.email_host = "smtp.example.test"
+        site.save(update_fields=["email_host"])
+        self.assertTrue(send_resume_link(purchase))
+        self.assertEqual(mail.outbox[0].subject, "Compra iniciada · Plantão Sem GPT")
+        self.assertIn("teve dificuldade para pagar", mail.outbox[0].body)
+        session = self.client.session
+        session[BROWSER_SESSION] = str(purchase.browser_id)
+        session.save()
+        response = self.client.get(reverse("hosted_checkout_status", args=[purchase.pk]), {"retorno": "asaas"})
+        self.assertContains(response, "Estamos confirmando seu pagamento")
+        self.assertNotContains(response, "Abrir primeiro pagamento")
+        purchase.refresh_from_db()
+        self.assertIsNone(purchase.confirmed_at)

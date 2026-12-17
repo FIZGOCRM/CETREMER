@@ -102,6 +102,9 @@ def record_purchase_confirmation(user, checkout, *, billing_type, installments):
             "reference": checkout.pk,
             "class_label": checkout.class_label,
         }).strip()
+    if mentorship and installments == 1:
+        subject = "Pagamento confirmado · Seu acesso ao Plantão Sem GPT"
+        details = f"Seu pagamento de {brl(checkout.amount)} foi confirmado. Sua matrícula no Plantão Sem GPT está ativa.\n\n" + details
     receipt, created = EmailLog.objects.get_or_create(
         kind=PURCHASE_CONFIRMATION_KIND, reference=str(checkout.pk),
         defaults={
