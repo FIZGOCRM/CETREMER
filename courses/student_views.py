@@ -32,10 +32,12 @@ def dashboard(request):
         request.session.pop("active_course_slug", None)
         return render(request, "courses/my_courses.html", {"my_courses": items})
     from .experience_views import render_home
-    selected_slug = request.session.get("active_course_slug")
+    welcome_slug = request.session.pop("welcome_course_slug", None) or request.GET.get("boas-vindas")
+    welcome = next((item for item in hero_courses if item["access"].allowed and item["course"].slug == welcome_slug), None)
+    selected_slug = welcome_slug if welcome else request.session.get("active_course_slug")
     enrollment = next((item for item in active if item.course.slug == selected_slug), active[0])
     request.session["active_course_slug"] = enrollment.course.slug
-    return render_home(request, enrollment, hero_courses=hero_courses, summary=summary)
+    return render_home(request, enrollment, hero_courses=hero_courses, summary=summary, welcome=welcome)
 
 
 

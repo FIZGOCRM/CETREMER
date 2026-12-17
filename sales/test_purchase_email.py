@@ -109,7 +109,13 @@ class PurchaseConfirmationTests(TestCase):
                                               "new_password2": "Long strong password #981",
                                               "csrfmiddlewaretoken": response.context["csrf_token"]},
                                   secure=True, HTTP_ORIGIN="https://testserver")
-        self.assertRedirects(result, reverse("member_course", args=[self.course.slug]))
+        self.assertRedirects(result, reverse("dashboard"), fetch_redirect_response=False)
+        home = self.client.get(result.url)
+        self.assertContains(home, 'id="course-welcome"')
+        self.assertContains(home, self.course.title)
+        self.assertNotContains(self.client.get(result.url), 'id="course-welcome"')
+        self.assertContains(self.client.get(result.url, {"boas-vindas": self.course.slug}), 'id="course-welcome"')
+        self.assertNotContains(self.client.get(result.url, {"boas-vindas": "other"}), 'id="course-welcome"')
         self.assertEqual(int(self.client.session["_auth_user_id"]), self.user.pk)
         self.assertContains(Client().get(path), "Link indisponível")
 
