@@ -1,9 +1,11 @@
 """Checkout and customer billing page for Plantão Sem GPT."""
 
-from uuid import uuid4
+from decimal import Decimal
+from uuid import UUID, uuid4
 
 from django import forms
 from django.conf import settings
+from django.core import signing
 from django.db import IntegrityError, OperationalError, transaction
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
@@ -29,6 +31,10 @@ from .registration_resume import RESUMED_REGISTRATIONS, send_resume_link
 from .sale_pricing import installment_amounts
 
 
+TEST_SALT = "mentorship-live-test-v1"
+TEST_PRICE = Decimal("10.00")
+
+
 class MentorshipForm(forms.Form):
     name = forms.CharField(label="Nome completo", max_length=255, widget=forms.TextInput(attrs={"autocomplete": "name"}))
     email = forms.EmailField(label="Seu e-mail", widget=forms.EmailInput(attrs={"autocomplete": "email"}))
@@ -37,13 +43,13 @@ class MentorshipForm(forms.Form):
     installments = forms.TypedChoiceField(label="Parcelas", coerce=int)
     total = forms.DecimalField(widget=forms.HiddenInput, max_digits=10, decimal_places=2)
 
-    def __init__(self, *args, amount, **kwargs):
+    def __init__(self, *args, amount, max_installments=MAX_INSTALLMENTS, **kwargs):
         super().__init__(*args, **kwargs)
         self.initial["total"] = amount
         self.fields["installments"].required = False
         choices = []
         self.installment_details = {}
-        for count in range(1, MAX_INSTALLMENTS + 1):
+        for count in range(1, max_installments + 1):
             installment, last = installment_amounts(amount, count)
             if count == 1:
                 label = f"À vista · {brl(amount)}"
@@ -108,20 +114,29 @@ def payment_redirect(request, purchase, target):
 
 
 @transaction.atomic
-def _prepare_order(*, course, offer, connection, buyer, data, browser_id):
+def _prepare_order(*, course, offer, connection, buyer, data, browser_id, test_id=None):
     offer = Offer.objects.select_for_update().get(pk=offer.pk)
     if not offer.is_active:
         raise Offer.DoesNotExist
-    if offer.amount != data["total"]:
+    amount = TEST_PRICE if test_id else offer.amount
+    if amount != data["total"]:
         raise Offer.DoesNotExist
+    if test_id:
+        claimed = mentorship_orders().filter(pk=test_id).first()
+        if claimed:
+            if claimed.browser_id != UUID(browser_id) or claimed.email != data["email"].lower():
+                raise Http404
+            return claimed, False
     orders = mentorship_orders().filter(course=course, email=data["email"].lower())
     existing = orders.filter(status=HostedCheckout.Status.PENDING).first()
     if existing:
+        if test_id:
+            raise forms.ValidationError("Use um e-mail de teste que ainda não tenha uma compra em aberto para esta mentoria.")
         if existing.connection_id != connection.pk:
             raise IntegrityError("A cobrança anterior usa outra conexão.")
         return existing, False
-    amount = offer.amount
     purchase = HostedCheckout.objects.create(
+        pk=test_id or uuid4(),
         course=course, environment=connection.environment, connection=connection, buyer=buyer,
         browser_id=browser_id, email=data["email"].lower(), name=data["name"], amount=amount,
         is_catalog=True, billing_types=[data["method"]], installment_count=data["installments"],
@@ -136,7 +151,18 @@ def _prepare_order(*, course, offer, connection, buyer, data, browser_id):
 @never_cache
 @sensitive_post_parameters("cpf")
 @require_http_methods(["GET", "HEAD", "POST"])
-def mentorship_checkout(request):
+def mentorship_checkout(request, invite=None):
+    test_id = None
+    if invite:
+        try:
+            test_id = UUID(signing.loads(invite, salt=TEST_SALT, max_age=86400))
+        except (signing.BadSignature, ValueError, TypeError):
+            raise Http404
+        claimed = mentorship_orders().filter(pk=test_id).first()
+        if claimed:
+            if not can_open_mentorship_order(request, claimed):
+                raise Http404
+            return redirect(checkout_route(claimed))
     course = get_object_or_404(Course, slug=COURSE_SLUG, is_published=True)
     buyer = request.user if request.user.is_authenticated else None
     if buyer and buyer.role != User.Role.STUDENT:
@@ -154,12 +180,13 @@ def mentorship_checkout(request):
         course=course, code=OFFER_CODE, is_active=True, kind=Offer.Kind.ONE_OFF, access_days__gt=0,
     ).first() if settings.ASAAS_MENTORSHIP_CHECKOUT_ENABLED else None
     connection = connected_checkout(require_verified_webhook=True) if offer else None
-    context = {"course": course, "offer": offer, "grace_days": GRACE_DAYS, "term_months": TERM_MONTHS}
+    amount = TEST_PRICE if test_id else offer.amount if offer else None
+    context = {"course": course, "amount": amount, "is_test": bool(test_id), "offer": offer, "grace_days": GRACE_DAYS, "term_months": TERM_MONTHS}
     if not connection:
         return render(request, "sales/mentorship_checkout.html", context, status=503)
 
     form = MentorshipForm(
-        request.POST if request.method == "POST" else None, amount=offer.amount,
+        request.POST if request.method == "POST" else None, amount=amount, max_installments=1 if test_id else MAX_INSTALLMENTS,
         initial={"name": buyer.get_full_name() if buyer else "", "email": buyer.email if buyer else "", "installments": 1},
     )
     context["form"] = form
@@ -176,7 +203,7 @@ def mentorship_checkout(request):
             status__in=[HostedCheckout.Status.FAILED, HostedCheckout.Status.CANCELED, HostedCheckout.Status.REFUNDED],
         ).order_by("-created_at").first()
         if not prior or not (can_open_mentorship_order(request, prior) or remembers_payment(request, prior)):
-            return redirect(reverse("login") + "?next=" + reverse("mentorship_checkout"))
+            return redirect(reverse("login") + "?next=" + request.path)
         if prior.confirmed_at or prior.status == HostedCheckout.Status.PAID:
             if can_open_mentorship_order(request, prior):
                 return redirect(checkout_route(prior))
@@ -184,8 +211,11 @@ def mentorship_checkout(request):
     browser_id = request.session.setdefault(BROWSER_SESSION, str(uuid4()))
     try:
         purchase, created = _prepare_order(
-            course=course, offer=offer, connection=connection, buyer=buyer, data=data, browser_id=browser_id,
+            course=course, offer=offer, connection=connection, buyer=buyer, data=data, browser_id=browser_id, test_id=test_id,
         )
+    except forms.ValidationError as exc:
+        form.add_error(None, exc)
+        return render(request, "sales/mentorship_checkout.html", context, status=409)
     except Offer.DoesNotExist:
         return redirect("mentorship_checkout")
     except (IntegrityError, OperationalError):
@@ -229,7 +259,7 @@ def mentorship_checkout(request):
                 ):
                     raise IntegrityError("O pedido mudou durante a troca.")
                 purchase, created = _prepare_order(
-                    course=course, offer=offer, connection=connection, buyer=buyer, data=data, browser_id=browser_id,
+                    course=course, offer=offer, connection=connection, buyer=buyer, data=data, browser_id=browser_id, test_id=test_id,
                 )
         except (AsaasError, IntegrityError, OperationalError):
             form.add_error(None, "A troca ainda não foi confirmada. Aguarde um instante e tente novamente.")

@@ -90,6 +90,7 @@ urlpatterns = [
     path('courses/<slug:course_slug>/checkout/', sales_views.checkout, name='checkout'),
     path('courses/<slug:course_slug>/checkout/process/', sales_views.process_checkout, name='process_checkout'),
     path('checkout/asaas/<uuid:checkout_id>/', sales_views.hosted_checkout_status, name='hosted_checkout_status'),
+    path('mentoria/plantao-sem-gpt/teste/<str:invite>/', mentorship_checkout, name='mentorship_test_checkout'),
     path('mentoria/plantao-sem-gpt/', mentorship_checkout, name='mentorship_checkout'),
     path('mentoria/pedido/<uuid:checkout_id>/parcela/<int:number>/', mentorship_installment, name='mentorship_installment'),
     path('inscricoes/piloto/', in_person_checkout, {'program': 'demo'}, name='in_person_pilot'),

@@ -145,6 +145,34 @@ class MentorshipCheckoutTests(TestCase):
         self.assertEqual(order.status, HostedCheckout.Status.PAID)
         self.assertEqual(HostedCheckout.objects.count(), 1)
 
+    @patch("sales.mentorship_views.send_resume_link")
+    @patch("sales.mentorship_views.open_catalog_checkout")
+    @patch("sales.mentorship_views.connected_checkout")
+    def test_private_live_test_offer_is_signed_single_use_and_price_isolated(self, connected, gateway, mailer):
+        from uuid import uuid4
+        from django.core import signing
+        from sales.mentorship_views import TEST_SALT
+        connected.return_value = self.connection
+        checkout_id = uuid4()
+        token = signing.dumps(str(checkout_id), salt=TEST_SALT)
+        url = reverse("mentorship_test_checkout", args=[token])
+        self.assertEqual(self.client.get(url.replace(token, "invalid")).status_code, 404)
+        self.assertContains(self.client.get(url), "R$ 10,00")
+        public = reverse("mentorship_checkout")
+        self.assertContains(self.client.get(public), "R$ 7.200,00")
+        data = {"name": "Teste", "cpf": "11144477735", "email": "teste@example.test",
+                "method": "PIX", "total": "10.00"}
+        self.assertEqual(self.client.post(public, data).status_code, 302)
+        self.assertFalse(HostedCheckout.objects.exists())
+        def link(order, **kwargs):
+            HostedCheckout.objects.filter(pk=order.pk).update(hosted_url="https://sandbox.asaas.com/i/teste")
+        gateway.side_effect = link
+        self.assertRedirects(self.client.post(url, data), "https://sandbox.asaas.com/i/teste", fetch_redirect_response=False)
+        order = HostedCheckout.objects.get(pk=checkout_id)
+        self.assertEqual((order.course, order.amount, order.mentorship_term_months), (self.course, Decimal("10.00"), 12))
+        self.assertEqual(Client().post(url, {**data, "email": "outro@example.test"}).status_code, 404)
+        gateway.assert_called_once()
+
     def test_pix_without_installment_selector_and_boleto_rounding(self):
         from sales.mentorship_views import MentorshipForm
 

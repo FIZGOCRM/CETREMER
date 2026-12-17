@@ -6,6 +6,7 @@
 {% block content %}
 <main class="registration-wrap registration-body">
   <h1>Mentoria Plantão Sem GPT</h1>
+  {% if is_test %}<p>Compra de teste em produção · pagamento real à vista</p>{% endif %}
   {% if form %}
     <form method="post" class="registration-grid">
       {% csrf_token %}
@@ -46,16 +47,16 @@
           <h2>Sua mentoria</h2>
           <p>Acesso por {{ term_months }} meses</p>
           <p>O primeiro pagamento confirmado libera o acesso.</p>
-          <p>As demais parcelas têm {{ grace_days }} dias corridos de tolerância após o vencimento.</p>
+          {% if not is_test %}<p>As demais parcelas têm {{ grace_days }} dias corridos de tolerância após o vencimento.</p>{% endif %}
         </div>
         <div class="registration-summary__payment">
-          <dl class="registration-totals"><div><dt>Valor total</dt><dd>{{ offer.amount|brl }}</dd></div></dl>
+          <dl class="registration-totals"><div><dt>Valor total</dt><dd>{{ amount|brl }}</dd></div></dl>
           <button class="btn btn--primary" type="submit">Continuar para o pagamento</button>
         </div>
       </aside>
     </form>
-    <script src="{% static 'js/mentorship-payment.js' %}" data-total="{{ offer.amount|brl }}"></script>
-    {% if not user.is_authenticated %}<p><a href="{% url 'login' %}?next={% url 'mentorship_checkout' %}">Já sou aluno</a></p>{% endif %}
+    <script src="{% static 'js/mentorship-payment.js' %}" data-total="{{ amount|brl }}"></script>
+    {% if not user.is_authenticated %}<p><a href="{% url 'login' %}?next={{ request.path }}">Já sou aluno</a></p>{% endif %}
   {% else %}
     <p class="registration-alert" role="status">As inscrições online da mentoria estão temporariamente indisponíveis.</p>
   {% endif %}
