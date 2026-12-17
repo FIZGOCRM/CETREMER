@@ -7,7 +7,7 @@ GROUPS = (
     ("Alunos", (("students", "Alunos", "users"), ("expirations", "Vencimentos", "calendar"))),
     ("Divulgação", (("landing", "Landing page", "layers"), ("in_person_classes", "Turmas presenciais", "calendar"))),
     ("Atendimento", (("community", "Comunidade", "message"), ("tickets", "Chamados", "help"))),
-    ("Negócio", (("reports", "Relatórios", "chart"), ("settings", "Configurações", "settings"))),
+    ("Negócio", (("commercial_dashboard", "Vendas e inscrições", "chart"), ("reports", "Relatórios", "chart"), ("settings", "Configurações", "settings"))),
 )
 CHILDREN = {
     "course_new": ("courses", "Criar curso"), "course_edit": ("courses", "Detalhes"),

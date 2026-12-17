@@ -1,13 +1,46 @@
 {% extends 'base_painel_gomut.html' %}
+{% load cetremer %}
 {% block topbar_eyebrow %}<span class="gp-home-date">{{ today|date:'l, j \d\e F'|capfirst }}</span>{% endblock %}
 {% block page_title %}{{ greeting }}, {{ site.school_name }}{% endblock %}
 {% block topbar_actions %}<a class="btn" href="{% url 'painel:students' %}?adicionar=1">+ Adicionar aluno</a><a class="btn btn--primary" href="{% url 'painel:course_new' %}">+ Criar curso</a>{% endblock %}
 {% block content %}
+<section class="gp-card gp-card--pad gp-stack" aria-labelledby="home-sales-title">
+ <div class="gp-actions">
+  <div><h2 id="home-sales-title">Vendas e inscrições</h2><p class="gp-help">Últimos 30 dias</p></div>
+  <a class="btn btn--sm" href="{% url 'painel:commercial_dashboard' %}">Abrir vendas e inscrições →</a>
+ </div>
+ <div class="gp-kpis" aria-label="Indicadores de vendas">
+  {% with total=commercial.confirmed_amount|brl %}{% include 'painel/partials/kpi.html' with icon='chart' title='Valor bruto confirmado' value=total hint='vendas com data confirmada' %}{% endwith %}
+  {% include 'painel/partials/kpi.html' with icon='award' title='Pagamentos confirmados' value=commercial.confirmed_count hint='pedidos pagos' %}
+  {% include 'painel/partials/kpi.html' with icon='users' title='Matrículas online' value=commercial.enrollment_count hint='inclui matrículas manuais' %}
+  {% include 'painel/partials/kpi.html' with icon='clock' title='Pedidos em aberto' value=commercial.pending_count hint='aguardando pagamento' %}
+ </div>
+ <h3>Compradores recentes</h3>
+ <div class="gp-table-wrap" tabindex="0" role="region" aria-label="Tabela de compradores recentes">
+  <table class="gp-table">
+   <thead><tr><th scope="col">Comprador</th><th scope="col">Curso</th><th scope="col">Confirmação</th><th scope="col">Total</th></tr></thead>
+   <tbody>
+   {% for sale in recent_buyers %}
+    <tr>
+     <td>{{ sale.name|default:sale.email }}</td>
+     <td>{{ sale.product_title }}{% if sale.in_person_class_id %}<br><small class="gp-help">{{ sale.class_label|default:sale.in_person_class.registration_label }}</small>{% endif %}</td>
+     <td>{{ sale.confirmed_at|date:"d/m/Y H:i" }}</td>
+     <td>{{ sale.amount|brl }}</td>
+    </tr>
+   {% empty %}
+    <tr><td colspan="4">Ainda não há pagamentos confirmados com data registrada.</td></tr>
+   {% endfor %}
+   </tbody>
+  </table>
+ </div>
+</section>
+{% if issues %}
 <section class="gp-card gp-card--clip gp-home-alerts">
  <header class="gp-card__head"><h2>Precisa de você agora <span class="gp-badge gp-badge--warn">{{ issues|length }} pendência{{ issues|pluralize }}</span></h2><span class="gp-help">Some daqui quando for resolvido</span></header>
  <ul class="gp-list">{% for item in issues %}<li class="gp-list__row">
  <span class="gp-iconbox gp-iconbox--{{ item.tone }}">{% include 'painel/partials/icon.html' with icon=item.icon %}</span><div class="gp-list__body"><strong>{{ item.title }}</strong>{% if item.detail %}<small>{{ item.detail }}</small>{% endif %}</div><a class="btn btn--sm" href="{{ item.url }}">{{ item.action }} ›</a></li>{% empty %}<li class="gp-list__row">Tudo em dia por aqui.</li>{% endfor %}</ul>
 </section>
+{% endif %}
 <section class="gp-kpis" aria-label="Indicadores">
  {% include 'painel/partials/kpi.html' with icon='users' title='Acessaram nos últimos 7 dias' value=report.active_7 hint='alunos diferentes' %}
  {% include 'painel/partials/kpi.html' with icon='clock' title='Tempo assistido' value=watched hint='nos últimos 7 dias' %}

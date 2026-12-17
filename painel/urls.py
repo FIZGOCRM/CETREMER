@@ -5,6 +5,7 @@ from .views import quizzes
 from .views import materials
 from .views import preview
 from .views import reports
+from .views.commercial import commercial_dashboard
 from .views.sales_reporting import sales_report
 from .views import weekly
 from .views import home_features
@@ -31,6 +32,7 @@ urlpatterns = [
     path('visualizar/encerrar/',preview.preview_end,name='preview_end'),
     path('visualizar/<int:student_id>/',preview.preview_start,name='preview_start'),
     path('relatorios/',reports.reports,name='reports'),
+    path('vendas/', commercial_dashboard, name='commercial_dashboard'),
     path('relatorios/aulas/', reports.lesson_report, name='lesson_metrics'),
     path('relatorios/funil-de-vendas/', sales_report, name='sales_funnel'),
     path('relatorios/funil-de-vendas/pedidos/', sales_report, {'tab': 'orders'}, name='sales_funnel_orders'),

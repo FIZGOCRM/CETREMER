@@ -1,4 +1,4 @@
-from datetime import timedelta
+from datetime import datetime, time, timedelta
 from unittest.mock import patch
 
 from django.test import TestCase
@@ -118,3 +118,17 @@ class ExpiryNotificationTests(TestCase):
             run_daily_notifications();run_daily_notifications();retry_pending_emails()
             send.assert_called_once()
         self.assertEqual(EmailLog.objects.get(kind='expiry').status,'sent')
+
+    def test_activated_mail_does_not_send_an_existing_expiry_window(self):
+        self.set_remaining_days(3)
+        site = SiteSettings.load()
+        site.email_host = "smtp.example.org"
+        site.save(update_fields=["email_host"])
+        now = timezone.make_aware(datetime.combine(self.today, time(hour=12)))
+        with self.settings(NOTIFICATION_EMAIL_ENABLED=True, NOTIFICATION_EMAIL_FROM=now - timedelta(hours=1)):
+            with patch("django.utils.timezone.now", return_value=now), patch("users.notifications.send_mail") as send:
+                run_daily_notifications()
+                retry_pending_emails()
+                send.assert_not_called()
+        self.assertEqual(Notification.objects.filter(kind="expiry").count(), 1)
+        self.assertFalse(EmailLog.objects.filter(kind="expiry").exists())

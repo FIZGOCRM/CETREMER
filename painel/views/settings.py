@@ -16,7 +16,6 @@ from django.urls import reverse
 from core.decorators import painel_required
 from users.models import SiteSettings, EmailLog, User
 from users.services import save_site_configuration,send_configuration_test
-from users.notifications import pending_email_count
 from painel.settings_forms import AsaasConnectionForm, AsaasSalesFeesForm, SECTIONS, SiteConfigurationForm
 from .common import page
 
@@ -39,7 +38,9 @@ def settings(request):
                 else:messages.error(request,'E-mail de teste não foi enviado. Confira SMTP, remetente e registro de envio.')
             else:messages.success(request,'Configurações salvas.')
             return redirect(reverse('painel:settings')+'?aba='+tab)
-    return page(request,'settings',form=form,tab=tab,email_password_set=bool(site.email_password_encrypted),pending_email_count=pending_email_count(),email_logs=EmailLog.objects.select_related('user').order_by('-created_at')[:30])
+    email_logs = EmailLog.objects.exclude(status="not_sent").select_related("user").order_by("-created_at")[:30] if tab == "avisos" else ()
+    return page(request, "settings", form=form, tab=tab, email_password_set=bool(site.email_password_encrypted),
+                email_logs=email_logs)
 
 
 _ASAAS_ERRORS = {

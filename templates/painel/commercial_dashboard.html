@@ -1,0 +1,37 @@
+{% extends 'base_painel_gomut.html' %}
+{% load static %}
+
+{% block page_title_text %}Vendas e inscrições{% endblock %}
+{% block page_title %}Vendas e inscrições{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'gomut/painel/commercial.css' %}">{% endblock %}
+{% block topbar_actions %}<a class="btn btn--outline" href="{% url 'painel:sales_funnel' %}">Ver funil de vendas</a>{% endblock %}
+
+{% block content %}
+<div class="gp-commercial gp-stack">
+  <nav class="gp-seg" aria-label="Vendas e inscrições">
+    <a class="gp-seg__opt" href="{% url 'painel:commercial_dashboard' %}{% querystring tab_query %}"{% if not registrations %} aria-current="true"{% endif %}>Vendas</a>
+    <a class="gp-seg__opt" href="{% url 'painel:commercial_dashboard' %}{% querystring tab_query aba='inscricoes' %}"{% if registrations %} aria-current="true"{% endif %}>Inscrições e matrículas</a>
+  </nav>
+
+  <form method="get" class="gp-card gp-card--pad gp-commercial__filters" aria-label="Filtros comerciais">
+    {% if registrations %}<input type="hidden" name="aba" value="inscricoes">{% endif %}
+    {% for field in form %}
+      <div class="gp-field{% if field.name == 'busca' %} gp-commercial__search{% endif %}">
+        <label class="gp-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+        {{ field }}
+        {% if field.errors %}<div class="gp-error">{{ field.errors }}</div>{% endif %}
+      </div>
+    {% endfor %}
+    <div class="gp-actions">
+      <button class="btn btn--primary" type="submit">Filtrar</button>
+      <a class="gp-link" href="{% url 'painel:commercial_dashboard' %}{% if registrations %}?aba=inscricoes{% endif %}">Limpar</a>
+    </div>
+  </form>
+
+  {% if registrations and online_enrollments.paginator %}
+    {% include 'painel/commercial_registrations.html' %}
+  {% elif overview %}
+    {% include 'painel/commercial_sales.html' %}
+  {% endif %}
+</div>
+{% endblock %}

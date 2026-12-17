@@ -68,6 +68,37 @@ class NotificationTests(TestCase):
         self.assertEqual(EmailLog.objects.get(user=self.user, kind='test').status, 'not_sent')
         send.assert_not_called()
 
+    def test_mail_activation_ignores_previous_outbox_and_old_publications(self):
+        from users.models import EmailLog, Notification
+        from users.notifications import retry_pending_emails, run_content_notifications
+
+        now = timezone.now()
+        start = now - timedelta(hours=1)
+        Enrollment.objects.filter(pk=self.enrollment.pk).update(enrolled_at=start - timedelta(days=2))
+        Lesson.objects.create(module=self.module, title="Aula anterior", published_at=start - timedelta(seconds=1))
+        Lesson.objects.create(module=self.module, title="Aula posterior", published_at=start)
+        old_log = EmailLog.objects.create(user=self.user, kind="test", reference="old-record", subject="Aviso anterior")
+        EmailLog.objects.filter(pk=old_log.pk).update(created_at=start - timedelta(seconds=1))
+        site = SiteSettings.load()
+        site.email_host = "smtp.example.org"
+        site.save(update_fields=["email_host"])
+
+        with self.settings(NOTIFICATION_EMAIL_ENABLED=True, NOTIFICATION_EMAIL_FROM=start):
+            with patch("users.notifications.send_mail", return_value=1) as send:
+                run_content_notifications()
+                retry_pending_emails()
+                run_content_notifications()
+                retry_pending_emails()
+
+        self.assertEqual(Notification.objects.filter(kind="new_lesson").count(), 2)
+        self.assertEqual(EmailLog.objects.filter(kind="new_lesson").get().status, "sent")
+        send.assert_called_once_with(
+            "Nova aula disponível", "Aula posterior foi publicada em Curso de avisos.",
+            None, ["notice@example.org"], fail_silently=False,
+        )
+        old_log.refresh_from_db()
+        self.assertEqual(old_log.status, "not_sent")
+
     def test_new_lesson_only_notifies_after_module_available(self):
         from users.notifications import run_daily_notifications
         from users.models import Notification
@@ -114,6 +145,29 @@ class NotificationTests(TestCase):
         run_daily_notifications();run_daily_notifications();run_live_reminders();run_live_reminders()
         self.assertEqual(Notification.objects.filter(kind='live_today').count(),1)
         self.assertEqual(EmailLog.objects.filter(kind='live_reminder').count(),1)
+
+    def test_activation_honors_the_live_reminder_window_opening(self):
+        from courses.models import LiveEvent, LiveReminder
+        from users.models import EmailLog, Notification
+        from users.notifications import run_live_reminders
+
+        now = timezone.now()
+        site = SiteSettings.load()
+        site.email_host = "smtp.example.org"
+        site.save(update_fields=["email_host"])
+        for title, wait in (("Já estava na janela", 30), ("Entrou depois do corte", 50)):
+            event = LiveEvent.objects.create(
+                course=self.course, title=title, starts_at=now + timedelta(minutes=wait),
+            )
+            LiveReminder.objects.create(student=self.user.student_profile, event=event)
+        with self.settings(NOTIFICATION_EMAIL_ENABLED=True, NOTIFICATION_EMAIL_FROM=now - timedelta(minutes=15)):
+            with patch("users.notifications.send_mail", return_value=1) as send:
+                run_live_reminders()
+                run_live_reminders()
+        self.assertEqual(Notification.objects.filter(kind="live_reminder").count(), 2)
+        self.assertEqual(EmailLog.objects.filter(kind="live_reminder").get().subject,
+                         "Em breve: Entrou depois do corte")
+        send.assert_called_once()
 
     def test_read_all_only_changes_current_users_notifications(self):
         from users.models import Notification
