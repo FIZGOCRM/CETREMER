@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Emergensimples — tokens de design
+   Emergensimples — tokens de design (fundação dez/2026)
    Paleta base: preto / vermelho / branco (referência Netflix).
    Tudo o que define a identidade mora aqui; o resto do CSS só consome.
    ========================================================================== */
@@ -71,6 +71,38 @@ html[data-area] {
   --z-tabbar: 55;
   --z-modal: 100;
   --z-toast: 200;
+
+  /* ---- fundação (dez/2026): tokens novos. Os de cima não mudaram de valor. ---- */
+  --c-field: #242424;
+  --c-field-line: #4d4d4d;
+  --c-row-current: #333333;
+  --c-divider: #404040;
+  --c-on-red: #ffffff;
+  --c-text-meta: #d2d2d2;
+  --c-ink-70: rgba(255, 255, 255, 0.7);
+  --c-ink-50: rgba(255, 255, 255, 0.5);
+  --c-ink-40: rgba(255, 255, 255, 0.4);
+  --c-state-hover: rgba(128, 128, 128, 0.4);
+  --c-state-press: rgba(128, 128, 128, 0.2);
+  --c-state-row: rgba(255, 255, 255, 0.06);
+  --c-btn-dim: rgba(109, 109, 110, 0.7);
+  --c-btn-dim-hover: rgba(109, 109, 110, 0.4);
+  --c-glass: rgba(42, 42, 42, 0.6);
+  --c-progress-track: rgba(255, 255, 255, 0.28);
+  --c-scrim: rgba(0, 0, 0, 0.72);
+  --c-danger: #eb3942;
+  --c-focus: #ffffff;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+  --shadow-menu: 0 2px 8px rgba(0, 0, 0, 0.4);
+  --t-preview: 800ms;
+  --ease-menu: cubic-bezier(0.32, 0.94, 0.6, 1);
+  --z-menu: 60;
 }
 
 @media (max-width: 1499px) { html[data-area] { --cols: 5; } }

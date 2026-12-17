@@ -53,7 +53,7 @@
 .xp-body section, .xp-page section { margin: 2.5rem 0; }
 .xp h2, .xp-page h2 { font-size: clamp(1.25rem, 2.2vw, 1.9rem); line-height: 1.15; margin: 0 0 1rem; }
 .xp-heading { display: flex; flex-wrap: wrap; gap: .25rem .65rem; align-items: baseline; }
-.xp-heading > a { color: #88c7cc; font-size: var(--fs-xs); font-weight: 600; }
+.xp-heading > a { color: var(--c-text-2); font-size: var(--fs-xs); font-weight: 600; }
 .xp-heading > a::after { content: "›"; padding-left: .25em; }
 .xp-heading > a:hover, .xp-news:not(.xp-news--shelf) a { text-decoration: underline; text-underline-offset: .2em; }
 .xp-shelf { display: grid; grid-auto-flow: column; grid-auto-columns: clamp(14rem,24vw,21rem); justify-content: start; align-items: stretch; overflow-x: auto; gap: 1rem; padding: .25rem .2rem .8rem; scroll-snap-type: x proximity; }
@@ -122,14 +122,14 @@
 .xp-news__cover { position: relative; display: block; }
 .xp-new { position: absolute; top: 0; right: 0; padding: 2px 6px; border-radius: 0 var(--radius-s); font-size: 10px; text-transform: uppercase; font-weight: bold; background: var(--c-red); color: white; }
 .xp-news--shelf .xp-card__action { top: 1.35rem; }
-.xp :focus-visible, .xp-page :focus-visible { outline: 3px solid #f7cb68; outline-offset: 2px; }
+.xp :focus-visible, .xp-page :focus-visible { outline: 2px solid var(--c-focus); outline-offset: 2px; }
 @media (max-width: 600px) {
   .xp-hero { --art-height: clamp(200px, 85vw, 400px); height: calc(var(--nav-h) + var(--art-height) + 20rem); grid-template-rows: var(--art-height) minmax(0, 1fr); padding: var(--nav-h) 0 0; background: #141414; }
   .xp-hero__art { position: relative; inset: auto; height: 100%; }
   .xp-hero__art::after { background: linear-gradient(0deg, #141414, transparent 12%); }
   .xp-hero__copy { align-self: center; max-width: 100%; padding: 1rem var(--gutter); }
   .xp-hero .hero__title { font-size: clamp(42px, 12vw, 64px); }
-  .xp-hero .hero__title--long { font-size: clamp(32px, 8vw, 44px); }
+  .xp-hero .hero__title--wide, .xp-hero .hero__title--long { max-width: 100%; font-size: var(--fs-page); overflow-wrap: anywhere; }
   .xp-hero .btn--lg { padding-inline: 14px; }
   .xp .xp-shelf { grid-auto-columns: min(74vw, 18rem); }
   .xp .xp-news--shelf, .xp .xp-shelf--offers, .xp .xp-shelf--ranking { grid-auto-columns: min(50vw, 14rem); }
