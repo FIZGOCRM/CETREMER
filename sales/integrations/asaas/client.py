@@ -82,7 +82,7 @@ class AsaasClient:
         return self._request(path, params=params)
 
     @sensitive_variables("data", "headers", "request", "body", "payload")
-    def _request(self, path, *, params=None, data=None):
+    def _request(self, path, *, params=None, data=None, method=None):
         self.config.validate_api()
         url = self.config.base_url + path
         if params:
@@ -93,10 +93,12 @@ class AsaasClient:
             "Accept": "application/json",
         }
         body = None
+        if method == "DELETE":
+            headers["Content-Type"] = "application/json"
         if data is not None:
             headers["Content-Type"] = "application/json"
             body = json.dumps(data, allow_nan=False).encode()
-        request = Request(url, data=body, method="POST" if body is not None else "GET", headers=headers)
+        request = Request(url, data=body, method=method or ("POST" if body is not None else "GET"), headers=headers)
         try:
             with self.transport(
                 request, timeout=float(self.config.timeout)
@@ -255,6 +257,23 @@ class AsaasClient:
         if count == 1 and payment.amount != amount or bool(payment.installment_id) != (count > 1):
             raise AsaasError("catalog_invoice_mismatch")
         return InvoiceSnapshot(payment.gateway_id, payment.installment_id, invoice_url(result.get("invoiceUrl"), self.config.environment))
+
+    def cancel_unpaid_invoice(self, payment_id, installment_id):
+        resource_id(payment_id, "pay_")
+        if installment_id:
+            if not re.fullmatch(r"[a-zA-Z0-9_-]{1,100}", installment_id):
+                raise AsaasError("invalid_request")
+            target = "/installments/" + installment_id
+        else:
+            target = "/payments/" + payment_id
+        try:
+            result = self._request(target, method="DELETE")
+        except AsaasError as error:
+            if not error.retryable:
+                raise
+            result = self._get(target)
+        if result.get("id") != (installment_id or payment_id) or result.get("deleted") is not True:
+            raise AsaasError("cancellation_not_confirmed")
 
     def get_catalog_invoice(self, payment_id):
         resource_id(payment_id, "pay_")

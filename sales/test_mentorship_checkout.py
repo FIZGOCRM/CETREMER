@@ -77,6 +77,74 @@ class MentorshipCheckoutTests(TestCase):
         self.assertEqual(gateway.call_count, 2)
         self.assertEqual(HostedCheckout.objects.count(), 2)
 
+    @patch("sales.mentorship_views.send_resume_link")
+    @patch("sales.mentorship_views.client_for_connection")
+    @patch("sales.mentorship_views.open_catalog_checkout")
+    @patch("sales.mentorship_views.connected_checkout")
+    def test_payment_switch_checks_gateway_and_remembers_returning_browser(self, connected, gateway, provider, mailer):
+        connected.return_value = self.connection
+        api = provider.return_value
+        api.config.environment = "sandbox"
+        def open_invoice(order, **kwargs):
+            HostedCheckout.objects.filter(pk=order.pk).update(
+                payment_id=f"pay_{order.pk}", hosted_url=f"https://sandbox.asaas.com/i/{order.pk}",
+                gateway_customer_id="cus_demo",
+            )
+        gateway.side_effect = open_invoice
+        path = reverse("mentorship_checkout")
+        data = {"name": "Compradora QA", "email": "qa@example.test", "cpf": "11144477735",
+                "method": "PIX", "total": "7200.00"}
+        self.client.post(path, data)
+        old = HostedCheckout.objects.get()
+        self.client.cookies.pop("sessionid", None)
+        api.get_payment.return_value = PaymentSnapshot(
+            old.payment_id, old.gateway_customer_id, old.amount, "PENDING", "PIX",
+            date(2027, 1, 10), str(old.pk),
+        )
+        changed = {**data, "method": "BOLETO", "installments": 12}
+        # A browser without an order credential cannot cancel a third party's invoice.
+        Client().post(path, changed)
+        api.cancel_unpaid_invoice.assert_not_called()
+        from sales.integrations.asaas.errors import AsaasError
+        api.cancel_unpaid_invoice.side_effect = AsaasError("provider_unavailable")
+        self.assertEqual(self.client.post(path, changed).status_code, 503)
+        self.assertEqual(HostedCheckout.objects.count(), 1)
+        api.cancel_unpaid_invoice.side_effect = None
+        response = self.client.post(path, changed)
+        old.refresh_from_db()
+        self.assertEqual(old.status, HostedCheckout.Status.CANCELED)
+        new = HostedCheckout.objects.get(status=HostedCheckout.Status.PENDING)
+        self.assertEqual((new.billing_types, new.installment_count), (["BOLETO"], 12))
+        self.assertRedirects(response, new.hosted_url, fetch_redirect_response=False)
+        self.assertEqual(gateway.call_count, 2)
+
+    @patch("sales.mentorship_views.client_for_connection")
+    @patch("sales.mentorship_views.connected_checkout")
+    def test_confirmed_pix_is_not_replaced_before_webhook(self, connected, provider):
+        connected.return_value = self.connection
+        browser = "b5124690-a558-473e-b707-d1fcd27c2569"
+        from sales.hosted_checkout import BROWSER_SESSION
+        session = self.client.session
+        session[BROWSER_SESSION] = browser
+        session.save()
+        order = HostedCheckout.objects.create(
+            course=self.course, connection=self.connection, environment="sandbox", browser_id=browser,
+            email="paid@example.test", name="Aluno QA", amount=7200, billing_types=["PIX"],
+            gateway_customer_id="cus_paid", payment_id="pay_paid", mentorship_term_months=12, is_catalog=True,
+        )
+        HostedCheckoutItem.objects.create(checkout=order, course=self.course, amount=7200, name=self.course.title, access_days=365)
+        api = provider.return_value
+        api.config.environment = "sandbox"
+        api.get_payment.return_value = PaymentSnapshot("pay_paid", "cus_paid", Decimal("7200.00"),
+            "RECEIVED", "PIX", date(2027, 1, 10), str(order.pk))
+        response = self.client.post(reverse("mentorship_checkout"), {"name": order.name, "email": order.email,
+            "cpf": "11144477735", "method": "BOLETO", "installments": 3, "total": "7200.00"})
+        self.assertContains(response, "Pagamento identificado")
+        api.cancel_unpaid_invoice.assert_not_called()
+        order.refresh_from_db()
+        self.assertEqual(order.status, HostedCheckout.Status.PAID)
+        self.assertEqual(HostedCheckout.objects.count(), 1)
+
     def test_pix_without_installment_selector_and_boleto_rounding(self):
         from sales.mentorship_views import MentorshipForm
 

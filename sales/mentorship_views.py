@@ -19,11 +19,11 @@ from users.models import User
 from users.validators import validate_cpf
 
 from .asaas_connections import client_for_connection
-from .catalog_checkout import open_catalog_checkout
+from .catalog_checkout import _read_invoice, open_catalog_checkout
 from .hosted_checkout import BROWSER_SESSION, checkout_route, connected_checkout
 from .integrations.asaas.client import invoice_url
 from .integrations.asaas.errors import AsaasError
-from .mentorship import COURSE_SLUG, GRACE_DAYS, MAX_INSTALLMENTS, METHODS, OFFER_CODE, TERM_MONTHS
+from .mentorship import COURSE_SLUG, GRACE_DAYS, MAX_INSTALLMENTS, METHODS, OFFER_CODE, TERM_MONTHS, sync_mentorship_payment
 from .models import HostedCheckout, HostedCheckoutItem, Offer
 from .registration_resume import RESUMED_REGISTRATIONS, send_resume_link
 from .sale_pricing import installment_amounts
@@ -88,6 +88,25 @@ def can_open_mentorship_order(request, purchase):
     )
 
 
+PAYMENT_COOKIE = "mentorship_checkout"
+PAYMENT_COOKIE_AGE = 30 * 86400
+
+
+def remembers_payment(request, purchase):
+    return request.get_signed_cookie(
+        PAYMENT_COOKIE, default="", salt="mentorship-payment", max_age=PAYMENT_COOKIE_AGE,
+    ) == str(purchase.pk)
+
+
+def payment_redirect(request, purchase, target):
+    response = redirect(target)
+    response.set_signed_cookie(
+        PAYMENT_COOKIE, str(purchase.pk), salt="mentorship-payment", max_age=PAYMENT_COOKIE_AGE,
+        path=reverse("mentorship_checkout"), secure=request.is_secure(), httponly=True, samesite="Lax",
+    )
+    return response
+
+
 @transaction.atomic
 def _prepare_order(*, course, offer, connection, buyer, data, browser_id):
     offer = Offer.objects.select_for_update().get(pk=offer.pk)
@@ -126,7 +145,7 @@ def mentorship_checkout(request):
         existing = mentorship_orders().filter(
             course=course, buyer=buyer, status=HostedCheckout.Status.PENDING,
         ).first()
-        if existing:
+        if existing and existing.confirmed_at:
             return redirect(checkout_route(existing))
         if has_course_access(buyer.student_profile, course):
             return redirect("member_course", course_slug=course.slug)
@@ -153,7 +172,15 @@ def mentorship_checkout(request):
 
     data = form.cleaned_data
     if not buyer and User.objects.filter(email__iexact=data["email"]).exists():
-        return redirect(reverse("login") + "?next=" + reverse("mentorship_checkout"))
+        prior = mentorship_orders().filter(course=course, email__iexact=data["email"]).exclude(
+            status__in=[HostedCheckout.Status.FAILED, HostedCheckout.Status.CANCELED, HostedCheckout.Status.REFUNDED],
+        ).order_by("-created_at").first()
+        if not prior or not (can_open_mentorship_order(request, prior) or remembers_payment(request, prior)):
+            return redirect(reverse("login") + "?next=" + reverse("mentorship_checkout"))
+        if prior.confirmed_at or prior.status == HostedCheckout.Status.PAID:
+            if can_open_mentorship_order(request, prior):
+                return redirect(checkout_route(prior))
+            return render(request, "sales/mentorship_payment_confirmed.html")
     browser_id = request.session.setdefault(BROWSER_SESSION, str(uuid4()))
     try:
         purchase, created = _prepare_order(
@@ -164,11 +191,49 @@ def mentorship_checkout(request):
     except (IntegrityError, OperationalError):
         form.add_error(None, "A solicitação está em processamento. Aguarde e tente novamente.")
         return render(request, "sales/mentorship_checkout.html", context, status=503)
-    if not created and not can_open_mentorship_order(request, purchase):
+    if not created and not (can_open_mentorship_order(request, purchase) or remembers_payment(request, purchase)):
         sent = send_resume_link(purchase)
         return render(request, "sales/registration_resume_sent.html", {
             "sent": sent, "retry_url": reverse("mentorship_checkout"),
         }, status=200 if sent else 503)
+    selection_changed = (
+        purchase.billing_types != [data["method"]] or purchase.installment_count != data["installments"]
+        or purchase.amount != data["total"]
+    )
+    if not created and purchase.confirmed_at:
+        return render(request, "sales/mentorship_payment_confirmed.html")
+    if not created and (purchase.payment_id or selection_changed):
+        try:
+            if not purchase.payment_id:
+                raise AsaasError("invoice_not_ready")
+            api = client_for_connection(purchase.connection)
+            if api.config.environment != purchase.environment:
+                raise AsaasError("environment_mismatch")
+            payment_id, group, payments = _read_invoice(purchase, api.get_payment(purchase.payment_id), api)
+            if any(payment.status not in {"PENDING", "OVERDUE"} for payment in payments):
+                if any(payment.status in {"CONFIRMED", "RECEIVED"} for payment in payments):
+                    sync_mentorship_payment(purchase.pk, payments, payment_id=payment_id, group=group)
+                    return render(request, "sales/mentorship_payment_confirmed.html")
+                raise AsaasError("payment_under_review")
+            if not selection_changed and purchase.hosted_url:
+                target = invoice_url(purchase.hosted_url, purchase.environment)
+                send_resume_link(purchase)
+                return payment_redirect(request, purchase, target)
+            if not selection_changed:
+                return redirect(checkout_route(purchase))
+            api.cancel_unpaid_invoice(payment_id, group)
+            with transaction.atomic():
+                previous = mentorship_orders().filter(pk=purchase.pk, confirmed_at__isnull=True)
+                if not previous.filter(status__in=[HostedCheckout.Status.PENDING, HostedCheckout.Status.CANCELED]).update(
+                    status=HostedCheckout.Status.CANCELED, hosted_url="",
+                ):
+                    raise IntegrityError("O pedido mudou durante a troca.")
+                purchase, created = _prepare_order(
+                    course=course, offer=offer, connection=connection, buyer=buyer, data=data, browser_id=browser_id,
+                )
+        except (AsaasError, IntegrityError, OperationalError):
+            form.add_error(None, "A troca ainda não foi confirmada. Aguarde um instante e tente novamente.")
+            return render(request, "sales/mentorship_checkout.html", context, status=503)
     if created:
         try:
             open_catalog_checkout(purchase, document=data["cpf"])
@@ -181,7 +246,9 @@ def mentorship_checkout(request):
         and purchase.amount == data["total"]
     ):
         try:
-            return redirect(invoice_url(purchase.hosted_url, purchase.environment))
+            target = invoice_url(purchase.hosted_url, purchase.environment)
+            send_resume_link(purchase)
+            return payment_redirect(request, purchase, target)
         except AsaasError:
             pass
     return redirect(checkout_route(purchase))

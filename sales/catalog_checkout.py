@@ -247,6 +247,8 @@ def apply_catalog_event(event, *, client=None):
         raise AsaasError("checkout_payment_review")
     if checkout.status == STATUS.REFUNDED:
         return True
+    if checkout.mentorship_term_months and checkout.status == STATUS.CANCELED and event.event_type == "PAYMENT_DELETED":
+        return True
     api = client or client_for_connection(event.connection)
     if api.config.environment != checkout.environment:
         raise AsaasError("environment_mismatch")
