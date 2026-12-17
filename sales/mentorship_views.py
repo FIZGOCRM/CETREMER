@@ -193,8 +193,8 @@ def mentorship_checkout(request):
         return render(request, "sales/mentorship_checkout.html", context, status=503)
     if not created and not (can_open_mentorship_order(request, purchase) or remembers_payment(request, purchase)):
         sent = send_resume_link(purchase)
-        return render(request, "sales/registration_resume_sent.html", {
-            "sent": sent, "retry_url": reverse("mentorship_checkout"),
+        return render(request, "sales/mentorship_resume_sent.html", {
+            "sent": sent, "email": data["email"], "retry_url": reverse("mentorship_checkout"),
         }, status=200 if sent else 503)
     selection_changed = (
         purchase.billing_types != [data["method"]] or purchase.installment_count != data["installments"]
