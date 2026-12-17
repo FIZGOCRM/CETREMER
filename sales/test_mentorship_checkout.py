@@ -49,14 +49,28 @@ class MentorshipCheckoutTests(TestCase):
                    "installments": 12, "method": "CREDIT_CARD", "total": "7200.00"}
         self.assertEqual(self.client.post(path, details).status_code, 400)
         self.assertEqual(HostedCheckout.objects.count(), 0)
-        response = self.client.post(path, {**details, "method": "PIX"})
+        self.assertEqual(self.client.post(path, {**details, "method": "PIX"}).status_code, 400)
+        self.assertFalse(HostedCheckout.objects.exists())
+        response = self.client.post(path, {**details, "method": "BOLETO"})
         purchase = HostedCheckout.objects.get()
         self.assertRedirects(response, reverse("hosted_checkout_status", args=[purchase.pk]))
         self.assertEqual((purchase.amount, purchase.installment_count), (Decimal("7200.00"), 12))
-        self.assertEqual(purchase.billing_types, ["PIX"])
+        self.assertEqual(purchase.billing_types, ["BOLETO"])
         gateway.assert_called_once()
         self.assertFalse(User.objects.filter(email=purchase.email).exists())
         self.assertEqual(Client().get(response["Location"]).status_code, 404)
+
+    def test_pix_without_installment_selector_and_boleto_rounding(self):
+        from sales.mentorship_views import MentorshipForm
+
+        data = {"name": "Teste", "email": "teste@example.test", "cpf": "11144477735",
+                "total": "7200.00", "method": "PIX"}
+        form = MentorshipForm(data, amount=Decimal("7200.00"))
+        self.assertTrue(form.is_valid(), form.errors)
+        self.assertEqual(form.cleaned_data["installments"], 1)
+        self.assertFalse(MentorshipForm({**data, "method": "BOLETO"}, amount=Decimal("7200")).is_valid())
+        self.assertEqual(dict(form.fields["installments"].choices)[7], "7 parcelas")
+        self.assertIn("654,60", form.installment_details[11])
 
     def test_first_payment_grants_access_grace_and_late_payment_restores_it(self):
         from sales.mentorship import sync_mentorship_payment

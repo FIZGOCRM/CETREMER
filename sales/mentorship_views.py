@@ -39,18 +39,36 @@ class MentorshipForm(forms.Form):
     def __init__(self, *args, amount, **kwargs):
         super().__init__(*args, **kwargs)
         self.initial["total"] = amount
-        self.fields["installments"].choices = [
-            (count, self._installment_label(amount, count)) for count in range(1, MAX_INSTALLMENTS + 1)
-        ]
+        self.fields["installments"].required = False
+        choices = []
+        self.installment_details = {}
+        for count in range(1, MAX_INSTALLMENTS + 1):
+            installment, last = installment_amounts(amount, count)
+            if count == 1:
+                label = f"À vista · {brl(amount)}"
+            elif installment == last:
+                label = f"{count}x de {brl(installment)}"
+            else:
+                label = f"{count} parcelas"
+                self.installment_details[count] = (
+                    f"As primeiras {count - 1} parcelas são de {brl(installment)} cada. "
+                    f"A última é de {brl(last)}."
+                )
+            choices.append((count, label))
+        self.fields["installments"].choices = choices
 
-    @staticmethod
-    def _installment_label(amount, count):
-        if count == 1:
-            return f"À vista · {brl(amount)}"
-        installment, last = installment_amounts(amount, count)
-        if installment == last:
-            return f"{count}x de {brl(installment)}"
-        return f"{count - 1}x de {brl(installment)} + última de {brl(last)}"
+    def clean(self):
+        data = super().clean()
+        method = data.get("method")
+        count = data.get("installments")
+        if method == "PIX":
+            if count and count != 1:
+                self.add_error("installments", "O pagamento por Pix é à vista.")
+            else:
+                data["installments"] = 1
+        elif method == "BOLETO" and not count and "installments" not in self.errors:
+            self.add_error("installments", "Selecione o número de parcelas do boleto.")
+        return data
 
     def clean_cpf(self):
         return validate_cpf(self.cleaned_data["cpf"])

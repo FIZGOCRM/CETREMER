@@ -27,7 +27,18 @@
             <legend>Forma de pagamento</legend>
             {{ form.method }}{{ form.method.errors }}
           </fieldset>
-          <div class="registration-field">{{ form.installments.label_tag }}{{ form.installments }}{{ form.installments.errors }}</div>
+          <p id="payment-guidance" role="status">Selecione a forma de pagamento.</p>
+          <fieldset id="boleto-options" disabled hidden style="border:0;padding:0;margin:0">
+            <div class="registration-field">{{ form.installments.label_tag }}{{ form.installments }}</div>
+            <p id="installment-detail" aria-live="polite" hidden></p>
+          </fieldset>
+          {{ form.installments.errors }}
+          <noscript>
+            <label for="boleto-count">Parcelas do boleto (Pix é sempre à vista)</label>
+            <select id="boleto-count" name="installments">{% for value,label in form.fields.installments.choices %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select>
+            {% for count,detail in form.installment_details.items %}<p>{{ count }} parcelas. {{ detail }}</p>{% endfor %}
+          </noscript>
+          {{ form.installment_details|json_script:"installment-details" }}
         </section>
       </div>
       <aside class="registration-summary">
@@ -43,6 +54,7 @@
         </div>
       </aside>
     </form>
+    <script src="{% static 'js/mentorship-payment.js' %}" data-total="{{ offer.amount|brl }}"></script>
     {% if not user.is_authenticated %}<p><a href="{% url 'login' %}?next={% url 'mentorship_checkout' %}">Já sou aluno</a></p>{% endif %}
   {% else %}
     <p class="registration-alert" role="status">As inscrições online da mentoria estão temporariamente indisponíveis.</p>
