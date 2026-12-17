@@ -9,8 +9,8 @@ from django.utils import timezone
 
 from courses.models import AccessPeriod, Enrollment
 from courses.services import add_calendar_months
-from users.services import enroll_student
 
+from .operations_email import enroll_checkout_student
 from .integrations.asaas.errors import AsaasError
 from .models import HostedCheckout, MentorshipInstallment, Order
 
@@ -107,9 +107,9 @@ def sync_mentorship_payment(checkout_id, payments, *, payment_id, group):
 
 def _sync_access(checkout, total_received, payments):
     try:
-        user = enroll_student(
+        user = enroll_checkout_student(
             course=checkout.course, email=checkout.email, full_name=checkout.name,
-            student_id=checkout.buyer_id, source="purchase",
+            student_id=checkout.buyer_id,
         )
     except ValidationError:
         raise AsaasError("checkout_student_unavailable") from None

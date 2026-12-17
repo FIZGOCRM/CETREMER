@@ -1,4 +1,5 @@
 """Queue administrative summaries independently of the buyer's messages."""
+from contextvars import ContextVar
 from datetime import timedelta
 
 from django.conf import settings
@@ -9,9 +10,22 @@ from django.utils import timezone
 
 from courses.models import Enrollment
 from courses.templatetags.cetremer import brl
-from users.models import User
+from users.models import EmailLog, User
+from users.notifications import PURCHASE_CONFIRMATION_KIND
+from users.services import enroll_student
 from .models import HostedCheckout, MentorshipInstallment, OperationsEmail
 from .transaction_email import send_transaction_email
+
+
+_purchase_enrollment = ContextVar("purchase_enrollment", default=False)
+
+
+def enroll_checkout_student(**kwargs):
+    token = _purchase_enrollment.set(True)
+    try:
+        return enroll_student(source="purchase", **kwargs)
+    finally:
+        _purchase_enrollment.reset(token)
 
 
 def queue(event, headline, facts):
@@ -23,13 +37,13 @@ def queue(event, headline, facts):
 
 @receiver(post_save, sender=User)
 def student_created(sender, instance, created, raw=False, **kwargs):
-    if created and not raw and instance.role == User.Role.STUDENT and settings.OPERATIONS_EMAIL_RECIPIENTS:
+    if created and not raw and not _purchase_enrollment.get() and instance.role == User.Role.STUDENT and settings.OPERATIONS_EMAIL_RECIPIENTS:
         queue(f"student:{instance.pk}", "Novo aluno cadastrado", [("Aluno", instance.email or instance.username)])
 
 
 @receiver(post_save, sender=Enrollment)
 def enrollment_created(sender, instance, created, raw=False, **kwargs):
-    if created and not raw and settings.OPERATIONS_EMAIL_RECIPIENTS:
+    if created and not raw and not _purchase_enrollment.get() and settings.OPERATIONS_EMAIL_RECIPIENTS:
         queue(f"enrollment:{instance.pk}", "Nova matrícula registrada", [
             ("Aluno", instance.student.user.email), ("Curso", instance.course.title), ("Origem", instance.get_source_display())])
 
@@ -44,6 +58,14 @@ def checkout_status(checkout, status):
     facts = [("Comprador", checkout.email), ("Curso", checkout.product_title), ("Valor do pedido", brl(checkout.amount)),
              ("Forma de pagamento", ", ".join({"PIX": "Pix", "BOLETO": "Boleto", "CREDIT_CARD": "Cartão de crédito"}.get(m, m)
                                              for m in checkout.billing_types)), ("Pedido", str(checkout.pk))]
+    if status == "PAID" and checkout.mentorship_term_months and checkout.installment_count > 1:
+        # The final installment already reports this payment.
+        return
+    if status == "PAID":
+        facts.append(("Inscrição" if checkout.in_person_class_id else "Matrícula",
+                      "Confirmada" if checkout.in_person_class_id else "Ativa"))
+        if checkout.mentorship_term_months:
+            facts.append(("E-mail de acesso", "Aguardando envio"))
     queue(f"checkout:{checkout.pk}:{status}", labels[status], facts)
 
 
@@ -64,17 +86,19 @@ def installment_saved(sender, instance, raw=False, **kwargs):
     status = "PAGA" if instance.confirmed_at else instance.status
     labels = {"PAGA": "Parcela paga", "OVERDUE": "Parcela vencida", "REFUNDED": "Parcela estornada"}
     if status in labels:
+        facts = []
+        if status == "PAGA" and instance.number == 1:
+            facts.extend([("Matrícula", "Ativa"), ("E-mail de acesso", "Aguardando envio")])
         queue(f"installment:{instance.pk}:{status}", labels[status], [
             ("Comprador", checkout.email), ("Curso", checkout.product_title),
             ("Parcela", f"{instance.number} de {checkout.installment_count}"), ("Valor da parcela", brl(instance.amount)),
-            ("Pedido", str(checkout.pk))])
+            ("Pedido", str(checkout.pk)), *facts])
 
 
-def access_notice(checkout, stage):
+def first_access_completed(checkout):
     if not settings.OPERATIONS_EMAIL_RECIPIENTS or checkout.environment != "production":
         return
-    labels = {"email": "E-mail de acesso enviado", "activated": "Primeiro acesso concluído"}
-    queue(f"access:{checkout.pk}:{stage}", labels[stage], [
+    queue(f"access:{checkout.pk}:activated", "Primeiro acesso concluído", [
         ("Aluno", checkout.email), ("Curso", checkout.product_title), ("Pedido", str(checkout.pk))])
 
 
@@ -86,8 +110,16 @@ def deliver_operations_emails(limit=40):
         lease = timezone.now() + timedelta(minutes=10)
         if not pending.filter(pk=item.pk, next_attempt_at=item.next_attempt_at).update(next_attempt_at=lease):
             continue
-        delivered = send_transaction_email("Controle · " + item.headline, item.recipient, category="Acompanhamento da plataforma",
-            headline=item.headline, paragraphs=["Registro administrativo da Emergensimples."], facts=item.facts,
+        facts = dict(item.facts)
+        if "E-mail de acesso" in facts:
+            receipt = EmailLog.objects.filter(reference=facts["Pedido"], kind=PURCHASE_CONFIRMATION_KIND).first()
+            if receipt:
+                facts["E-mail de acesso"] = "Enviado" if receipt.status == "sent" else "Aguardando envio"
+        subject = " · ".join(filter(None, ("Controle", item.headline, facts.get("Curso"))))
+        person = facts.get("Comprador") or facts.get("Aluno")
+        preview = " · ".join(filter(None, (person, facts.get("Valor da parcela") or facts.get("Valor do pedido"))))
+        delivered = send_transaction_email(subject, item.recipient, category="Operação CETREMER",
+            headline=item.headline, paragraphs=[preview or item.headline], facts=list(facts.items()),
             fail_silently=True)
         if delivered:
             pending.filter(pk=item.pk, next_attempt_at=lease).update(sent_at=timezone.now())

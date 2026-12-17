@@ -14,10 +14,11 @@ from django.utils import timezone
 from courses.models import AccessPeriod, Enrollment
 from users.first_access import issue_code
 from users.models import User
-from users.services import enroll_student, first_access_message, send_first_access_code
+from users.services import first_access_message, send_first_access_code
 
 from .asaas_connections import checkout_origin, client_for_connection, current_asaas_connection, webhook_config
 from .integrations.asaas.client import checkout_uuid, hosted_url
+from .operations_email import enroll_checkout_student
 from .integrations.asaas.errors import AsaasError
 from .mentorship import OFFER_CODE as MENTORSHIP_OFFER_CODE
 from .models import HostedCheckout, HostedCheckoutItem, Offer, Order, OrderBump, WebhookEvent
@@ -291,9 +292,9 @@ def fulfill_checkout(checkout, *, billing_type, payment_id):
         raise AsaasError("checkout_buyer_missing")
     for item in items:
         try:
-            user = enroll_student(
+            user = enroll_checkout_student(
                 course=item.course, student_id=checkout.buyer_id, email=checkout.email,
-                full_name=checkout.name, source="purchase",
+                full_name=checkout.name,
             )
         except ValidationError:
             raise AsaasError("checkout_student_unavailable") from None
