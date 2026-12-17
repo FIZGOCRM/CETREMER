@@ -78,10 +78,22 @@ def _in_person_context(checkout):
 
 def record_purchase_confirmation(user, checkout, *, billing_type, installments):
     """Persist the receipt in the same transaction that confirms the purchase."""
-    if checkout.status != HostedCheckout.Status.PAID:
+    mentorship = bool(checkout.mentorship_term_months and checkout.confirmed_at)
+    if checkout.status != HostedCheckout.Status.PAID and not mentorship:
         raise ValueError("O e-mail de compra exige um pagamento confirmado.")
+    subject = "Pagamento confirmado na CETREMER"
     if checkout.in_person_class_id:
         details = render_to_string("sales/in_person_confirmation.txt", _in_person_context(checkout)).strip()
+        subject = "Inscrição confirmada na CETREMER"
+    elif mentorship and installments > 1:
+        first = checkout.mentorship_installments.get(number=1)
+        details = (
+            f"A primeira parcela da {checkout.product_title} foi confirmada. Seu acesso está liberado.\n\n"
+            f"Primeira parcela paga: {brl(first.amount)}\n"
+            f"Valor total contratado: {brl(checkout.amount)} em {installments} parcelas\n\n"
+            "Para consultar as próximas parcelas, entre na sua conta e abra Parcelas da mentoria."
+        )
+        subject = "Primeira parcela confirmada · Plantão Sem GPT"
     else:
         details = render_to_string("sales/purchase_receipt.txt", {
             "titles": checkout.items.order_by("pk").values_list("name", flat=True),
@@ -94,7 +106,7 @@ def record_purchase_confirmation(user, checkout, *, billing_type, installments):
         kind=PURCHASE_CONFIRMATION_KIND, reference=str(checkout.pk),
         defaults={
             "user": user, "body": details,
-            "subject": "Inscrição confirmada na CETREMER" if checkout.in_person_class_id else "Pagamento confirmado na CETREMER",
+            "subject": subject,
         },
     )
     if receipt.user_id != getattr(user, "pk", None):

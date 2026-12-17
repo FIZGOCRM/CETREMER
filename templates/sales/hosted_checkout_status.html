@@ -11,10 +11,12 @@
 {% block content %}
 <main class="container course-body">
   <section class="card card--pad-lg stack gap-18">
-    <h1 class="section-card__title">{% if purchase.payment_overdue %}Pagamento vencido{% else %}{{ purchase.get_status_display }}{% endif %}</h1>
+    <h1 class="section-card__title">{% if purchase.mentorship_term_months %}Parcelas da mentoria{% elif purchase.payment_overdue %}Pagamento vencido{% else %}{{ purchase.get_status_display }}{% endif %}</h1>
     <p>{{ purchase.product_title }} · {{ purchase.amount|brl }}</p>
     {% if purchase.class_label %}<p>Turma de {{ purchase.class_label }}</p>{% endif %}
-    {% if purchase.status == 'PENDING' %}
+    {% if purchase.mentorship_term_months %}
+      {% include 'sales/mentorship_installments.html' %}
+    {% elif purchase.status == 'PENDING' %}
       {% if purchase.payment_due_on %}<p>Vencimento em {{ purchase.payment_due_on|date:'d/m/Y' }}.</p>{% endif %}
       {% if purchase.payment_overdue %}<p>Consulte no Asaas se o pagamento desta cobrança ainda está disponível.</p>{% endif %}
       <p>{% if purchase.in_person_class_id %}A inscrição é confirmada após o pagamento no Asaas.{% else %}O acesso é liberado após a confirmação do Asaas.{% endif %}</p>

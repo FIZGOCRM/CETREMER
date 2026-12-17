@@ -145,7 +145,7 @@ def sales_summary(orders, days):
 
 
 def commercial_order_listing(orders):
-    return orders.select_related("course", "in_person_class").prefetch_related("items").order_by(
+    return orders.select_related("course", "in_person_class").prefetch_related("items", "mentorship_installments").order_by(
         Coalesce("confirmed_at", "created_at").desc(), "-pk",
     )
 
@@ -155,6 +155,10 @@ def commercial_order_rows(orders):
     for row in rows:
         order = row["order"]
         row["extra_titles"] = [item.name for item in order.items.all() if item.course_id != order.course_id]
+        if order.mentorship_term_months:
+            paid = [item.amount for item in order.mentorship_installments.all() if item.confirmed_at]
+            row["mentorship_received"] = sum(paid, Decimal("0.00"))
+            row["mentorship_paid_count"] = len(paid)
     return rows
 
 

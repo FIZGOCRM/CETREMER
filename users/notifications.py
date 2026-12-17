@@ -26,7 +26,7 @@ def notify(user,kind,reference,title,body='',url='',*,email=False,send_before=No
 REMINDER_KINDS = {"live_reminder", "live_reminder_24h"}
 CONTENT_KINDS = {"new_lesson", "new_ebook", "new_recording"}
 PURCHASE_CONFIRMATION_KIND = "purchase_confirmation"
-NON_NOTIFICATION_KINDS = {"first_access", "reset_access", "smtp_test", PURCHASE_CONFIRMATION_KIND}
+NON_NOTIFICATION_KINDS = {"first_access", "reset_access", "smtp_test", PURCHASE_CONFIRMATION_KIND, "mentorship_payment_notice"}
 
 
 def recording_available(event, now):

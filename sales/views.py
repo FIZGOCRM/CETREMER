@@ -2,6 +2,7 @@
 
 from django import forms
 from django.conf import settings
+from django.contrib.auth.views import redirect_to_login
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, OperationalError
 from django.http import Http404
@@ -24,6 +25,7 @@ from .hosted_checkout import (
 )
 from .integrations.asaas.errors import AsaasError
 from .models import HostedCheckout
+from .mentorship_views import can_open_mentorship_order
 from .registration_resume import RESUMED_REGISTRATIONS
 
 
@@ -201,7 +203,10 @@ def hosted_checkout_status(request, checkout_id):
     if (
         request.session.get(BROWSER_SESSION) != str(purchase.browser_id)
         and str(purchase.pk) not in request.session.get(RESUMED_REGISTRATIONS, [])
+        and not (purchase.mentorship_term_months and can_open_mentorship_order(request, purchase))
     ):
+        if purchase.mentorship_term_months and purchase.buyer_id and not request.user.is_authenticated:
+            return redirect_to_login(request.path)
         raise Http404
     if purchase.is_catalog and purchase.status == HostedCheckout.Status.PENDING and not purchase.hosted_url:
         now = int(timezone.now().timestamp())

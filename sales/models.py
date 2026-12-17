@@ -290,6 +290,7 @@ class HostedCheckout(models.Model):
     confirmed_at = models.DateTimeField(null=True, blank=True, db_index=True)
     payment_due_on = models.DateField(null=True, blank=True)
     resume_requested_at = models.DateTimeField(null=True, blank=True)
+    mentorship_term_months = models.PositiveSmallIntegerField(null=True, blank=True)
 
     class Meta:
         constraints = [
@@ -331,6 +332,22 @@ class HostedCheckout(models.Model):
             and self.payment_due_on is not None
             and self.payment_due_on < timezone.localdate()
         )
+
+
+class MentorshipInstallment(models.Model):
+    checkout = models.ForeignKey(HostedCheckout, on_delete=models.PROTECT, related_name="mentorship_installments")
+    number = models.PositiveSmallIntegerField()
+    gateway_id = models.CharField(max_length=100, unique=True)
+    due_on = models.DateField()
+    amount = models.DecimalField(max_digits=10, decimal_places=2)
+    status = models.CharField(max_length=60)
+    confirmed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ("number",)
+        constraints = [
+            models.UniqueConstraint(fields=("checkout", "number"), name="one_mentorship_installment_per_number"),
+        ]
 
 
 class HostedCheckoutItem(models.Model):

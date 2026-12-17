@@ -1,0 +1,127 @@
+from datetime import date
+from decimal import Decimal
+from unittest.mock import patch
+
+from django.core import mail
+from django.test import Client, TestCase, override_settings
+from django.urls import reverse
+from django.utils import timezone
+
+from courses.access import access_decision
+from courses.models import Course, Enrollment
+from sales.integrations.asaas.dto import PaymentSnapshot
+from sales.models import AsaasConnection, HostedCheckout, HostedCheckoutItem, MentorshipInstallment, Offer
+from users.models import SiteSettings, User
+
+
+@override_settings(ASAAS_MENTORSHIP_CHECKOUT_ENABLED=True, ASAAS_CATALOG_CHECKOUT_ENABLED=False)
+class MentorshipCheckoutTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        creator = User.objects.create_user(username="produtor-mentoria", role=User.Role.CREATOR)
+        cls.course = Course.objects.create(
+            title="Mentoria Plantão Sem GPT", slug="plantao-sem-gpt", creator=creator.creator_profile, is_published=True,
+        )
+        cls.connection = AsaasConnection.objects.create(environment="sandbox", verified_at=timezone.now())
+        Offer.objects.create(
+            course=cls.course, name="Mentoria · VSL", code="plantao-vsl", kind=Offer.Kind.ONE_OFF,
+            amount=7200, access_days=365, is_active=True,
+        )
+
+    @patch("sales.mentorship_views.connected_checkout")
+    def test_checkout_offers_only_pix_and_boleto_for_the_stated_total(self, connection):
+        connection.return_value = self.connection
+        response = self.client.get(reverse("mentorship_checkout"))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "R$ 7.200,00")
+        self.assertContains(response, "R$ 600,00")
+        self.assertNotContains(response, "Cartão de crédito")
+        form = response.context["form"]
+        self.assertEqual(set(form.fields["method"].choices), {("PIX", "Pix"), ("BOLETO", "Boleto")})
+        self.assertEqual(len(form.fields["installments"].choices), 12)
+
+    @patch("sales.mentorship_views.open_catalog_checkout")
+    @patch("sales.mentorship_views.connected_checkout")
+    def test_twelve_installments_create_only_one_purchase_at_the_approved_price(self, connection, gateway):
+        connection.return_value = self.connection
+        path = reverse("mentorship_checkout")
+        details = {"name": "Compradora QA", "email": "mentoria@example.test", "cpf": "11144477735",
+                   "installments": 12, "method": "CREDIT_CARD", "total": "7200.00"}
+        self.assertEqual(self.client.post(path, details).status_code, 400)
+        self.assertEqual(HostedCheckout.objects.count(), 0)
+        response = self.client.post(path, {**details, "method": "PIX"})
+        purchase = HostedCheckout.objects.get()
+        self.assertRedirects(response, reverse("hosted_checkout_status", args=[purchase.pk]))
+        self.assertEqual((purchase.amount, purchase.installment_count), (Decimal("7200.00"), 12))
+        self.assertEqual(purchase.billing_types, ["PIX"])
+        gateway.assert_called_once()
+        self.assertFalse(User.objects.filter(email=purchase.email).exists())
+        self.assertEqual(Client().get(response["Location"]).status_code, 404)
+
+    def test_first_payment_grants_access_grace_and_late_payment_restores_it(self):
+        from sales.mentorship import sync_mentorship_payment
+
+        checkout = HostedCheckout.objects.create(
+            course=self.course, connection=self.connection, environment="sandbox",
+            browser_id="4cf26ae4-a12e-4ee8-95f4-8aaa1995b93b", email="qa-mentoria@example.test", name="Aluno QA",
+            amount=7200, billing_types=["BOLETO"], gateway_customer_id="cus_mentoria", is_catalog=True,
+            installment_count=3, mentorship_term_months=12,
+        )
+        HostedCheckoutItem.objects.create(
+            checkout=checkout, course=self.course, name=self.course.title, amount=7200, access_days=365,
+        )
+        def payment(number, status):
+            return PaymentSnapshot(
+                f"pay_mentoria{number}", "cus_mentoria", Decimal("2400.00"), status, "BOLETO",
+                date(2027, number, 10), str(checkout.pk), installment_id="mentoria", installment_number=number,
+            )
+        first = [payment(1, "RECEIVED"), payment(2, "PENDING"), payment(3, "PENDING")]
+        with patch("sales.mentorship.timezone.localdate", return_value=date(2027, 1, 10)):
+            sync_mentorship_payment(checkout.pk, first, payment_id="pay_mentoria1", group="mentoria")
+        enrollment = Enrollment.objects.get(course=self.course, student__user__email=checkout.email)
+        self.assertTrue(access_decision(enrollment, on=date(2027, 2, 15)).allowed)
+        self.assertFalse(access_decision(enrollment, on=date(2027, 2, 16)).allowed)
+        second = [payment(1, "RECEIVED"), payment(2, "RECEIVED"), payment(3, "PENDING")]
+        with patch("sales.mentorship.timezone.localdate", return_value=date(2027, 2, 17)):
+            sync_mentorship_payment(checkout.pk, second, payment_id="pay_mentoria1", group="mentoria")
+            sync_mentorship_payment(checkout.pk, second, payment_id="pay_mentoria1", group="mentoria")
+        self.assertTrue(access_decision(enrollment, on=date(2027, 2, 17)).allowed)
+        self.assertFalse(access_decision(enrollment, on=date(2027, 3, 16)).allowed)
+        self.assertEqual(enrollment.access_periods.count(), 1)
+        checkout.refresh_from_db()
+        self.assertEqual(checkout.status, HostedCheckout.Status.PENDING)
+
+    @override_settings(
+        ASAAS_MENTORSHIP_NOTICES_ENABLED=True, ASAAS_CHECKOUT_ORIGIN="https://aluno.example.test",
+        EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend",
+    )
+    @patch("sales.mentorship_notices.client_for_connection")
+    def test_reminder_checks_asaas_before_sending_and_deduplicates(self, client_for_connection):
+        from sales.mentorship_notices import send_mentorship_notices
+
+        buyer = User.objects.create_user(username="pagador-mentoria", email="mensalidade@example.test")
+        checkout = HostedCheckout.objects.create(
+            course=self.course, connection=self.connection, environment="sandbox", buyer=buyer,
+            browser_id="695bd627-1f6b-4243-9174-ff033cfd5aec", email=buyer.email, name="Aluno QA",
+            amount=7200, billing_types=["BOLETO"], gateway_customer_id="cus_mentoria", is_catalog=True,
+            installment_count=12, mentorship_term_months=12,
+        )
+        due_on = date(2027, 2, 10)
+        MentorshipInstallment.objects.create(
+            checkout=checkout, number=2, gateway_id="pay_aviso", due_on=due_on, amount=600, status="PENDING",
+        )
+        site = SiteSettings.load()
+        site.email_host = "smtp.example.test"
+        site.save(update_fields=["email_host"])
+        client = client_for_connection.return_value
+        client.get_payment.return_value = PaymentSnapshot(
+            "pay_aviso", "cus_mentoria", Decimal("600"), "CONFIRMED", "BOLETO", due_on, str(checkout.pk),
+        )
+        self.assertEqual(send_mentorship_notices(today=date(2027, 2, 11)), 0)
+        client.get_payment.return_value = PaymentSnapshot(
+            "pay_aviso", "cus_mentoria", Decimal("600"), "OVERDUE", "BOLETO", due_on, str(checkout.pk),
+        )
+        self.assertEqual(send_mentorship_notices(today=date(2027, 2, 15)), 1)
+        self.assertEqual(send_mentorship_notices(today=date(2027, 2, 15)), 0)
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertIn("16/02/2027", mail.outbox[0].body)

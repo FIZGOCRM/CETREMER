@@ -238,7 +238,7 @@ class AsaasClient:
 
     def create_catalog_payment(self, reference, *, customer, billing_type, count, amount, due_on, title):
         resource_id(customer, "cus_")
-        if billing_type not in {"PIX", "BOLETO", "CREDIT_CARD"} or not 1 <= count <= 12 or (count > 1 and billing_type != "CREDIT_CARD"):
+        if billing_type not in {"PIX", "BOLETO", "CREDIT_CARD"} or not 1 <= count <= 12:
             raise AsaasError("invalid_request")
         payload = {
             "customer": customer, "billingType": billing_type, "dueDate": due_on.isoformat(),

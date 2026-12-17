@@ -1,0 +1,31 @@
+{% load cetremer %}
+{% if purchase.status == 'REFUNDED' or purchase.status == 'CANCELED' %}
+  <p>{{ purchase.get_status_display }}</p>
+{% else %}
+  {% if purchase.confirmed_at %}
+    <p>Seu acesso acompanha a regularização das parcelas. Consultar pagamentos continua disponível quando houver atraso.</p>
+    {% if user.is_authenticated and user.pk == purchase.buyer_id %}<p><a href="{% url 'member_course' purchase.course.slug %}">Acessar o curso</a></p>{% endif %}
+  {% else %}
+    <p>Seu acesso será liberado após a confirmação do primeiro pagamento pelo Asaas.</p>
+  {% endif %}
+  {% with installments=purchase.mentorship_installments.all %}
+    {% if installments %}
+      <ol class="stack gap-18">
+        {% for installment in installments %}
+          <li>
+            <strong>Parcela {{ installment.number }} de {{ purchase.installment_count }} · {{ installment.amount|brl }}</strong>
+            <p>Vencimento em {{ installment.due_on|date:"d/m/Y" }}
+            {% if installment.confirmed_at %} · Pagamento confirmado
+            {% elif installment.status == 'REFUNDED' or installment.status == 'DELETED' %} · Parcela indisponível
+            {% else %} · <a href="{% url 'mentorship_installment' purchase.pk installment.number %}">Abrir pagamento no Asaas</a>
+            {% endif %}</p>
+          </li>
+        {% endfor %}
+      </ol>
+    {% elif purchase.hosted_url and not purchase.confirmed_at %}
+      <a class="btn btn--primary" href="{{ purchase.hosted_url }}" rel="noopener noreferrer">Abrir primeiro pagamento no Asaas</a>
+    {% else %}
+      <p>Estamos preparando as parcelas. Atualize esta página em instantes.</p>
+    {% endif %}
+  {% endwith %}
+{% endif %}

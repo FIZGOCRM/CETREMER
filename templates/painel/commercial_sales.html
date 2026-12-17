@@ -48,7 +48,10 @@
                 {% endif %}
               </td>
               <td>{{ row.method|default:'—' }}{% if order.installment_count > 1 %}<small class="gp-help">{{ order.installment_count }} parcelas</small>{% endif %}</td>
-              <td class="gp-commercial__nowrap">{{ order.amount|brl }}</td>
+              <td class="gp-commercial__nowrap">
+                {{ order.amount|brl }}
+                {% if order.mentorship_term_months %}<small class="gp-help">{{ row.mentorship_received|brl }} recebidos · {{ row.mentorship_paid_count }}/{{ order.installment_count }} parcelas</small>{% endif %}
+              </td>
               <td>
                 <span class="gp-badge gp-badge--{{ row.status_level }}">{{ row.status }}</span>
                 {% if order.status == 'PENDING' and order.payment_due_on %}

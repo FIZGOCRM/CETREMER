@@ -31,7 +31,9 @@ RESEND_AFTER = timedelta(minutes=2)
 def _registrations():
     return HostedCheckout.objects.filter(
         is_catalog=True, environment=settings.ASAAS_ENVIRONMENT,
-        in_person_class__program__in=(InPersonClass.Program.ACLS, InPersonClass.Program.PALS),
+    ).filter(
+        Q(in_person_class__program__in=(InPersonClass.Program.ACLS, InPersonClass.Program.PALS))
+        | Q(mentorship_term_months__isnull=False),
     )
 
 

@@ -1,0 +1,52 @@
+{% extends 'base_public.html' %}
+{% load static cetremer %}
+{% block title %}Inscrição na Mentoria Plantão Sem GPT · CETREMER{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/in-person-checkout.css' %}">{% endblock %}
+{% block body_class %}is-public registration-page{% endblock %}
+{% block content %}
+<main class="registration-wrap registration-body">
+  <h1>Mentoria Plantão Sem GPT</h1>
+  {% if form %}
+    <form method="post" class="registration-grid">
+      {% csrf_token %}
+      {{ form.total }}
+      <div class="registration-details">
+        {% if form.non_field_errors %}<div class="registration-alert" role="alert">{{ form.non_field_errors }}</div>{% endif %}
+        {% if form.total.errors %}<div class="registration-alert" role="alert">{{ form.total.errors }}</div>{% endif %}
+        <section class="registration-panel" aria-labelledby="mentorship-buyer">
+          <h2 id="mentorship-buyer">Dados da inscrição</h2>
+          <div class="registration-fields">
+            <div class="registration-field registration-field--wide">{{ form.name.label_tag }}{{ form.name }}{{ form.name.errors }}</div>
+            <div class="registration-field">{{ form.email.label_tag }}{{ form.email }}{{ form.email.errors }}</div>
+            <div class="registration-field">{{ form.cpf.label_tag }}{{ form.cpf }}{{ form.cpf.errors }}</div>
+          </div>
+        </section>
+        <section class="registration-panel" aria-labelledby="mentorship-payment">
+          <h2 id="mentorship-payment">Pagamento</h2>
+          <fieldset class="registration-methods">
+            <legend>Forma de pagamento</legend>
+            {{ form.method }}{{ form.method.errors }}
+          </fieldset>
+          <div class="registration-field">{{ form.installments.label_tag }}{{ form.installments }}{{ form.installments.errors }}</div>
+        </section>
+      </div>
+      <aside class="registration-summary">
+        <div class="registration-summary__class">
+          <h2>Sua mentoria</h2>
+          <p>Acesso por {{ term_months }} meses</p>
+          <p>O primeiro pagamento confirmado libera o acesso.</p>
+          <p>As demais parcelas têm {{ grace_days }} dias corridos de tolerância após o vencimento.</p>
+        </div>
+        <div class="registration-summary__payment">
+          <dl class="registration-totals"><div><dt>Valor total</dt><dd>{{ offer.amount|brl }}</dd></div></dl>
+          <button class="btn btn--primary" type="submit">Continuar para o pagamento</button>
+        </div>
+      </aside>
+    </form>
+    {% if not user.is_authenticated %}<p><a href="{% url 'login' %}?next={% url 'mentorship_checkout' %}">Já sou aluno</a></p>{% endif %}
+  {% else %}
+    <p class="registration-alert" role="status">As inscrições online da mentoria estão temporariamente indisponíveis.</p>
+  {% endif %}
+  <p><a href="https://cetremer.com.br/plantaosemgpt/vsl/">Voltar à página da mentoria</a></p>
+</main>
+{% endblock %}

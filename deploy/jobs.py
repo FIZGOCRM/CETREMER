@@ -28,6 +28,10 @@ def due_jobs(now,state):
         result.append(('run_daily_notifications',day))
     if state.get('run_live_reminders')!=slot:
         result.append(('run_live_reminders',slot))
+    if production and os.environ.get('ASAAS_MENTORSHIP_NOTICES_ENABLED') == '1' and 9 <= now.hour < 19:
+        hour = now.strftime('%Y-%m-%dT%H')
+        if state.get('send_mentorship_notices') != hour:
+            result.append(('send_mentorship_notices', hour))
     if (now.hour,now.minute)>=(4,15) and state.get('backup')!=day:
         result.append(('backup',day))
     if production and (now.hour, now.minute) >= (4, 30) and state.get('purge_sales_funnel') != day:
@@ -38,7 +42,7 @@ def due_jobs(now,state):
 def run_pending(now,state,runner=subprocess.run):
     for name,stamp in due_jobs(now,state):
         command=[sys.executable,'-B','-m','deploy.backup_bundle'] if name=='backup' else [sys.executable,'-B','manage.py',name]
-        if name == 'process_asaas_events' and os.environ.get('DJANGO_SETTINGS_MODULE') != 'core.settings_asaas_sandbox':
+        if name in {'process_asaas_events', 'send_mentorship_notices'} and os.environ.get('DJANGO_SETTINGS_MODULE') != 'core.settings_asaas_sandbox':
             command.append('--settings=core.settings_public')
         print(f'{datetime.now(timezone.utc).isoformat()} START {name}',flush=True)
         try:

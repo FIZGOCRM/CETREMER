@@ -19,6 +19,7 @@ from users.services import enroll_student, first_access_message, send_first_acce
 from .asaas_connections import checkout_origin, client_for_connection, current_asaas_connection, webhook_config
 from .integrations.asaas.client import checkout_uuid, hosted_url
 from .integrations.asaas.errors import AsaasError
+from .mentorship import OFFER_CODE as MENTORSHIP_OFFER_CODE
 from .models import HostedCheckout, HostedCheckoutItem, Offer, Order, OrderBump, WebhookEvent
 
 
@@ -79,7 +80,7 @@ def connected_checkout(*, require_verified_webhook):
 def checkout_offer(course, *, connection=None):
     offers = list(Offer.objects.filter(
         course=course, kind=Offer.Kind.ONE_OFF, is_active=True, access_days__gt=0, amount__gt=0,
-    ).order_by("pk")[:2])
+    ).exclude(code=MENTORSHIP_OFFER_CODE).order_by("pk")[:2])
     if len(offers) != 1:
         return None
     offer = offers[0]

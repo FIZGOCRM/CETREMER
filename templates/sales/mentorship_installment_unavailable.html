@@ -1,0 +1,11 @@
+{% extends 'base_public.html' %}
+{% block title %}Parcela indisponível · CETREMER{% endblock %}
+{% block content %}
+<main class="container course-body">
+  <section class="card card--pad-lg stack gap-18">
+    <h1 class="section-card__title">Não foi possível abrir a parcela agora</h1>
+    <p>Volte ao pedido e tente novamente em instantes.</p>
+    <a class="btn btn--secondary" href="{% url 'hosted_checkout_status' purchase.pk %}">Voltar às parcelas</a>
+  </section>
+</main>
+{% endblock %}

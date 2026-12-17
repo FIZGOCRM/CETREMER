@@ -219,7 +219,11 @@ def settings_view(request):
         except ValidationError as exc:
             error=' '.join(exc.messages)
             request.user.refresh_from_db()
-    return render(request,'users/settings.html',{'plans':_student_plans(request.user),'error':error,'success':success})
+    from sales.mentorship_views import mentorship_orders
+
+    mentorship_purchase = mentorship_orders().filter(buyer=request.user).order_by("-created_at").first()
+    return render(request,'users/settings.html',{'plans':_student_plans(request.user),'error':error,'success':success,
+                  'mentorship_purchase':mentorship_purchase})
 
 
 def _student_plans(user):
