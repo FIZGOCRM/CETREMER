@@ -60,6 +60,23 @@ class MentorshipCheckoutTests(TestCase):
         self.assertFalse(User.objects.filter(email=purchase.email).exists())
         self.assertEqual(Client().get(response["Location"]).status_code, 404)
 
+    @patch("sales.mentorship_views.open_catalog_checkout")
+    @patch("sales.mentorship_views.connected_checkout")
+    def test_submit_opens_asaas_invoice_and_retry_reuses_order(self, connection, gateway):
+        connection.return_value = self.connection
+        invoice = "https://sandbox.asaas.com/i/mentoria123"
+        def link_invoice(purchase, **kwargs):
+            HostedCheckout.objects.filter(pk=purchase.pk).update(hosted_url=invoice)
+        gateway.side_effect = link_invoice
+        for method, count in (("PIX", 1), ("BOLETO", 12)):
+            details = {"name": "Compradora QA", "email": f"{method}@example.test", "cpf": "11144477735",
+                       "method": method, "installments": count, "total": "7200.00"}
+            for _ in range(2):
+                response = self.client.post(reverse("mentorship_checkout"), details)
+                self.assertRedirects(response, invoice, fetch_redirect_response=False)
+        self.assertEqual(gateway.call_count, 2)
+        self.assertEqual(HostedCheckout.objects.count(), 2)
+
     def test_pix_without_installment_selector_and_boleto_rounding(self):
         from sales.mentorship_views import MentorshipForm
 

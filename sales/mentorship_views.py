@@ -21,6 +21,7 @@ from users.validators import validate_cpf
 from .asaas_connections import client_for_connection
 from .catalog_checkout import open_catalog_checkout
 from .hosted_checkout import BROWSER_SESSION, checkout_route, connected_checkout
+from .integrations.asaas.client import invoice_url
 from .integrations.asaas.errors import AsaasError
 from .mentorship import COURSE_SLUG, GRACE_DAYS, MAX_INSTALLMENTS, METHODS, OFFER_CODE, TERM_MONTHS
 from .models import HostedCheckout, HostedCheckoutItem, Offer
@@ -171,6 +172,16 @@ def mentorship_checkout(request):
     if created:
         try:
             open_catalog_checkout(purchase, document=data["cpf"])
+        except AsaasError:
+            return redirect(checkout_route(purchase))
+        purchase.refresh_from_db()
+    if (
+        purchase.status == HostedCheckout.Status.PENDING and not purchase.confirmed_at and purchase.hosted_url
+        and purchase.billing_types == [data["method"]] and purchase.installment_count == data["installments"]
+        and purchase.amount == data["total"]
+    ):
+        try:
+            return redirect(invoice_url(purchase.hosted_url, purchase.environment))
         except AsaasError:
             pass
     return redirect(checkout_route(purchase))
