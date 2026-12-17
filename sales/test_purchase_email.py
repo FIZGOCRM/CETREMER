@@ -70,13 +70,17 @@ class PurchaseConfirmationTests(TestCase):
         self.assertEqual(receipt.status, "sent")
         self.assertNotIn(activation, receipt.body)
 
-        redirect = self.client.get(activation)
+        self.client = Client(enforce_csrf_checks=True)
+        redirect = self.client.get(activation, secure=True)
         self.assertEqual(redirect.status_code, 302)
         self.assertEqual(redirect.headers["Referrer-Policy"], "no-referrer")
         self.assertNotEqual(activation, redirect.url)
+        form = self.client.get(redirect.url, secure=True)
+        self.assertEqual(form.headers["Referrer-Policy"], "same-origin")
         response = self.client.post(redirect.url, {
+            "csrfmiddlewaretoken": form.context["csrf_token"],
             "new_password1": "A strong password #981", "new_password2": "A strong password #981",
-        })
+        }, secure=True, HTTP_ORIGIN="https://testserver")
         self.assertRedirects(response, reverse("password_reset_complete"), fetch_redirect_response=False)
         self.assertTrue(self.client.login(username=self.user.email, password="A strong password #981"))
         self.assertEqual(self.client.get(reverse("member_course", args=[self.course.slug])).status_code, 200)
@@ -95,12 +99,16 @@ class PurchaseConfirmationTests(TestCase):
         link = next(line for line in message.body.splitlines() if "/mentoria/primeiro-acesso/" in line)
         path = urlsplit(link).path
         self.assertEqual(Client().get(path, follow=True).status_code, 200)
-        response = self.client.get(path, follow=True)
+        self.client = Client(enforce_csrf_checks=True)
+        response = self.client.get(path, secure=True, follow=True)
         self.assertContains(response, self.user.email)
         self.assertContains(response, 'type="password"', count=2)
+        self.assertEqual(response.headers["Referrer-Policy"], "same-origin")
         form_path = response.redirect_chain[-1][0]
         result = self.client.post(form_path, {"new_password1": "Long strong password #981",
-                                              "new_password2": "Long strong password #981"})
+                                              "new_password2": "Long strong password #981",
+                                              "csrfmiddlewaretoken": response.context["csrf_token"]},
+                                  secure=True, HTTP_ORIGIN="https://testserver")
         self.assertRedirects(result, reverse("member_course", args=[self.course.slug]))
         self.assertEqual(int(self.client.session["_auth_user_id"]), self.user.pk)
         self.assertContains(Client().get(path), "Link indisponível")

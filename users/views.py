@@ -133,7 +133,10 @@ class PasswordResetConfirmView(auth_views.PasswordResetConfirmView):
     @login_not_required
     def dispatch(self, request, *args, **kwargs):
         response = super().dispatch(request, *args, **kwargs)
-        response.headers['Referrer-Policy'] = 'no-referrer'
+        # The email URL contains a secret. The cleaned form URL needs a same-origin POST.
+        response.headers['Referrer-Policy'] = (
+            'same-origin' if kwargs['token'] == self.reset_url_token else 'no-referrer'
+        )
         return response
 
     def get_user(self, uidb64):
