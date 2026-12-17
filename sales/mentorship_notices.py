@@ -3,7 +3,7 @@
 from datetime import timedelta
 
 from django.conf import settings
-from django.core.mail import send_mail
+from .transaction_email import send_transaction_email
 from django.urls import reverse
 from django.utils import timezone
 
@@ -38,7 +38,7 @@ def _message(installment, offset, origin):
         f"{notice}\n\nValor da parcela: {brl(installment.amount)}\n\nConsulte e pague sua parcela:\n{link}\n\n"
         "Se você já pagou por boleto, aguarde a confirmação do banco antes de tentar pagar novamente."
     )
-    return subject, body
+    return subject, body, notice, link
 
 
 def send_mentorship_notices(*, today=None):
@@ -70,7 +70,7 @@ def send_mentorship_notices(*, today=None):
             or observed.billing_type not in installment.checkout.billing_types
         ):
             continue
-        subject, body = _message(installment, offset, origin)
+        subject, body, notice, link = _message(installment, offset, origin)
         log, _ = EmailLog.objects.get_or_create(
             kind=MENTORSHIP_NOTICE_KIND, reference=reference,
             defaults={"user": installment.checkout.buyer, "subject": subject, "body": body},
@@ -80,7 +80,10 @@ def send_mentorship_notices(*, today=None):
             continue
         delivered = False
         try:
-            delivered = bool(send_mail(subject, body, None, [installment.checkout.email], fail_silently=True))
+            delivered = bool(send_transaction_email(subject, installment.checkout.email, category="Parcelas da mentoria",
+                headline=subject.split(" · ")[0], name=installment.checkout.name, paragraphs=[notice],
+                facts=[("Valor da parcela", brl(installment.amount))], action="Consultar parcela", url=link,
+                note="Se já pagou por boleto, aguarde a confirmação do banco.", fail_silently=True))
         except (OSError, ValueError):
             pass
         finally:

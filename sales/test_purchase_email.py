@@ -99,6 +99,10 @@ class PurchaseConfirmationTests(TestCase):
         self.assertIn("R$ 1.250,50", approval.body)
         self.assertNotIn("/primeiro-acesso/", approval.body)
         self.assertEqual(message.subject, "Seu acesso ao Plantão Sem GPT")
+        self.assertEqual(message.from_email, approval.from_email)
+        self.assertIn("Emergensimples", approval.alternatives[0].content)
+        self.assertNotIn("Total pago", message.alternatives[0].content)
+        self.assertNotIn("R$ ", message.body)
         self.assertIn("Criar minha senha</a>", message.alternatives[0].content)
         link = next(line for line in message.body.splitlines() if "/mentoria/primeiro-acesso/" in line)
         path = urlsplit(link).path
