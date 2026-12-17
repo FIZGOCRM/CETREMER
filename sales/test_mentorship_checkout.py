@@ -69,7 +69,9 @@ class MentorshipCheckoutTests(TestCase):
         self.assertTrue(form.is_valid(), form.errors)
         self.assertEqual(form.cleaned_data["installments"], 1)
         self.assertFalse(MentorshipForm({**data, "method": "BOLETO"}, amount=Decimal("7200")).is_valid())
-        self.assertEqual(dict(form.fields["installments"].choices)[7], "7 parcelas")
+        choices = dict(form.fields["installments"].choices)
+        self.assertEqual(choices[7], "7x de R$ 1.028,57")
+        self.assertEqual(choices[11], "11x de R$ 654,54")
         self.assertIn("654,60", form.installment_details[11])
 
     def test_first_payment_grants_access_grace_and_late_payment_restores_it(self):

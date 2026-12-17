@@ -46,10 +46,9 @@ class MentorshipForm(forms.Form):
             installment, last = installment_amounts(amount, count)
             if count == 1:
                 label = f"À vista · {brl(amount)}"
-            elif installment == last:
-                label = f"{count}x de {brl(installment)}"
             else:
-                label = f"{count} parcelas"
+                label = f"{count}x de {brl(installment)}"
+            if installment != last:
                 self.installment_details[count] = (
                     f"As primeiras {count - 1} parcelas são de {brl(installment)} cada. "
                     f"A última é de {brl(last)}."
