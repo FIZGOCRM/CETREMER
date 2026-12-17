@@ -1,3 +1,41 @@
+.gp-home-columns > .gp-card {
+  align-self: start;
+}
+
+.gp-finance-preview {
+  display: block;
+  min-width: 0;
+  color: var(--gp-ink);
+  text-decoration: none;
+}
+
+.gp-finance-preview:is(:hover, :focus-visible) .gp-link {
+  text-decoration: underline;
+}
+
+.gp-finance-preview .gp-list {
+  margin-top: 8px;
+}
+
+.gp-finance-preview .gp-list__row {
+  flex-wrap: nowrap;
+  padding: 9px 0;
+  color: var(--gp-ink);
+}
+
+.gp-finance-preview .gp-list__row:last-child {
+  padding-bottom: 0;
+}
+
+.gp-finance-preview .gp-list__body {
+  overflow-wrap: anywhere;
+}
+
+.gp-finance-preview__amount {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
 .gp-commercial {
   min-width: 0;
 }

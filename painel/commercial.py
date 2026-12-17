@@ -112,14 +112,7 @@ def _summary(orders, days):
     )
 
 
-def commercial_overview(days=30):
-    enrollments = Enrollment.objects.all()
-    if days:
-        enrollments = enrollments.filter(enrolled_at__gte=_since(days))
-    return {**_summary(_date_range(_commercial_orders(), days), days), "enrollment_count": enrollments.count()}
-
-
-def recent_sales(limit=6):
+def recent_sales(limit):
     orders = _commercial_orders().filter(status=PAID, confirmed_at__isnull=False)
     return list(orders.select_related("course", "in_person_class").order_by("-confirmed_at", "-pk")[:limit])
 

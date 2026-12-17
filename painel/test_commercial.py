@@ -3,6 +3,7 @@ from decimal import Decimal
 from uuid import uuid4
 
 from django.test import TestCase, override_settings
+from django.urls import reverse
 from django.utils import timezone
 
 from courses.models import Course, Enrollment
@@ -55,7 +56,7 @@ class CommercialDashboardTests(TestCase):
         self.assertEqual(self.client.get(self.url).status_code, 403)
         self.client.force_login(self.producer)
         response = self.client.get(self.url)
-        self.assertContains(response, "Vendas e inscrições")
+        self.assertContains(response, '<h1 class="gp-title">Financeiro</h1>', html=True)
         self.assertIn("no-store", response.headers["Cache-Control"])
         self.assertEqual(self.client.post(self.url).status_code, 405)
 
@@ -92,16 +93,20 @@ class CommercialDashboardTests(TestCase):
             self.assertNotContains(response, excluded)
 
     def test_only_known_confirmation_dates_are_used_for_recent_payments(self):
-        from painel.commercial import commercial_overview, recent_sales
-
         unknown = self.order("sem-data", "PAID", turma=self.acls)
-        newest = self.order("confirmado", "PAID", turma=self.pals, confirmed_at=timezone.now())
-        self.assertEqual(recent_sales(), [newest])
-        overview = commercial_overview(days=7)
-        self.assertEqual(overview["confirmed_count"], 1)
-        self.assertEqual(overview["unknown_confirmation_count"], 1)
+        now = timezone.now()
+        confirmed = [
+            self.order(f"confirmado-{age}", "PAID", turma=self.pals, confirmed_at=now - timedelta(hours=age))
+            for age in range(4)
+        ]
         self.client.force_login(self.producer)
-        response = self.client.get(self.url)
+        home = self.client.get(reverse("painel:dashboard"))
+        self.assertEqual(home.context["recent_buyers"], confirmed[:3])
+        self.assertContains(home, confirmed[0].name)
+        self.assertNotContains(home, confirmed[3].name)
+        response = self.client.get(self.url, {"periodo": "7"})
+        self.assertEqual(response.context["overview"]["confirmed_count"], 4)
+        self.assertEqual(response.context["overview"]["unknown_confirmation_count"], 1)
         self.assertContains(response, unknown.email)
         self.assertContains(response, "Data indisponível")
 

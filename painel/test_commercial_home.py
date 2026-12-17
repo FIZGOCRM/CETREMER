@@ -17,8 +17,12 @@ class CommercialHomeTests(TestCase):
         self.client.force_login(admin)
 
         home = self.client.get(reverse("painel:dashboard"))
-        self.assertContains(home, "Compradores recentes")
+        self.assertContains(home, "Pagamentos recentes")
+        self.assertContains(home, "Ver financeiro")
         self.assertContains(home, reverse("painel:commercial_dashboard"))
+        self.assertNotContains(home, "Valor bruto confirmado")
+        rendered = home.content.decode()
+        self.assertLess(rendered.index('aria-label="Indicadores"'), rendered.index("Pagamentos recentes"))
         self.assertIn("no-store", home["Cache-Control"])
         self.assertNotContains(home, "aguarda envio")
         self.assertNotContains(self.client.get(reverse("painel:expirations")), "aguardando envio")

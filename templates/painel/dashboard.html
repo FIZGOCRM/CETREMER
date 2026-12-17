@@ -1,39 +1,10 @@
 {% extends 'base_painel_gomut.html' %}
-{% load cetremer %}
+{% load static cetremer %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'gomut/painel/commercial.css' %}">{% endblock %}
 {% block topbar_eyebrow %}<span class="gp-home-date">{{ today|date:'l, j \d\e F'|capfirst }}</span>{% endblock %}
 {% block page_title %}{{ greeting }}, {{ site.school_name }}{% endblock %}
 {% block topbar_actions %}<a class="btn" href="{% url 'painel:students' %}?adicionar=1">+ Adicionar aluno</a><a class="btn btn--primary" href="{% url 'painel:course_new' %}">+ Criar curso</a>{% endblock %}
 {% block content %}
-<section class="gp-card gp-card--pad gp-stack" aria-labelledby="home-sales-title">
- <div class="gp-actions">
-  <div><h2 id="home-sales-title">Vendas e inscrições</h2><p class="gp-help">Últimos 30 dias</p></div>
-  <a class="btn btn--sm" href="{% url 'painel:commercial_dashboard' %}">Abrir vendas e inscrições →</a>
- </div>
- <div class="gp-kpis" aria-label="Indicadores de vendas">
-  {% with total=commercial.confirmed_amount|brl %}{% include 'painel/partials/kpi.html' with icon='chart' title='Valor bruto confirmado' value=total hint='vendas com data confirmada' %}{% endwith %}
-  {% include 'painel/partials/kpi.html' with icon='award' title='Pagamentos confirmados' value=commercial.confirmed_count hint='pedidos pagos' %}
-  {% include 'painel/partials/kpi.html' with icon='users' title='Matrículas online' value=commercial.enrollment_count hint='inclui matrículas manuais' %}
-  {% include 'painel/partials/kpi.html' with icon='clock' title='Pedidos em aberto' value=commercial.pending_count hint='aguardando pagamento' %}
- </div>
- <h3>Compradores recentes</h3>
- <div class="gp-table-wrap" tabindex="0" role="region" aria-label="Tabela de compradores recentes">
-  <table class="gp-table">
-   <thead><tr><th scope="col">Comprador</th><th scope="col">Curso</th><th scope="col">Confirmação</th><th scope="col">Total</th></tr></thead>
-   <tbody>
-   {% for sale in recent_buyers %}
-    <tr>
-     <td>{{ sale.name|default:sale.email }}</td>
-     <td>{{ sale.product_title }}{% if sale.in_person_class_id %}<br><small class="gp-help">{{ sale.class_label|default:sale.in_person_class.registration_label }}</small>{% endif %}</td>
-     <td>{{ sale.confirmed_at|date:"d/m/Y H:i" }}</td>
-     <td>{{ sale.amount|brl }}</td>
-    </tr>
-   {% empty %}
-    <tr><td colspan="4">Ainda não há pagamentos confirmados com data registrada.</td></tr>
-   {% endfor %}
-   </tbody>
-  </table>
- </div>
-</section>
 {% if issues %}
 <section class="gp-card gp-card--clip gp-home-alerts">
  <header class="gp-card__head"><h2>Precisa de você agora <span class="gp-badge gp-badge--warn">{{ issues|length }} pendência{{ issues|pluralize }}</span></h2><span class="gp-help">Some daqui quando for resolvido</span></header>
@@ -52,7 +23,29 @@
  {% if tracking_since %}<p class="gp-help">Contagem diária desde {{ tracking_since|date:'d/m/Y' }}.</p>{% endif %}
  <div class="gp-home-bars" id="acessos">{% for bar in report.visits %}<div title="{{ bar.date|date:'d/m' }} · {{ bar.count }}">{% if report.days == 7 %}<span>{{ bar.count }}</span>{% endif %}<i{% if not bar.count %} class="zero"{% endif %} style="height:{{ bar.height }}px"></i>{% if report.days == 7 %}<small>{{ bar.date|date:'d/m' }}</small>{% endif %}</div>{% endfor %}</div>
  <a class="gp-link" href="{% url 'painel:reports' %}">Abrir relatórios →</a>
-</section><div class="gp-rail"><section class="gp-card gp-card--pad"><div class="gp-actions"><h2>Cursos com alunos</h2><a class="gp-link" href="{% url 'painel:courses' %}">Ver todos</a></div>
+</section><div class="gp-rail">
+ <a class="gp-card gp-card--pad gp-finance-preview" href="{% url 'painel:commercial_dashboard' %}" aria-labelledby="home-finance-action home-finance-title">
+  <div class="gp-actions">
+   <h2 id="home-finance-title">Pagamentos recentes</h2>
+   <span class="gp-link" id="home-finance-action">Ver financeiro <span aria-hidden="true">→</span></span>
+  </div>
+  {% if recent_buyers %}
+   <ul class="gp-list">
+    {% for sale in recent_buyers %}
+     <li class="gp-list__row">
+      <div class="gp-list__body">
+       <strong>{{ sale.name|default:sale.email }}</strong>
+       <small>{{ sale.product_title }} · <time datetime="{{ sale.confirmed_at|date:'c' }}">{{ sale.confirmed_at|date:'d/m/Y' }}</time></small>
+      </div>
+      <strong class="gp-finance-preview__amount">{{ sale.amount|brl }}</strong>
+     </li>
+    {% endfor %}
+   </ul>
+  {% else %}
+   <p class="gp-help">Ainda não há pagamentos confirmados com data registrada.</p>
+  {% endif %}
+ </a>
+ <section class="gp-card gp-card--pad"><div class="gp-actions"><h2>Cursos com alunos</h2><a class="gp-link" href="{% url 'painel:courses' %}">Ver todos</a></div>
  {% for row in popular %}<a class="gp-home-course" href="{% url 'painel:course_overview' row.course.pk %}"><span class="gp-home-thumb">{% if row.course.cover_image %}<img src="{{ row.course.cover_image.url }}" alt="">{% else %}{% include 'painel/partials/icon.html' with icon='book' %}{% endif %}</span><strong>{{ row.course.title }}</strong><small>{{ row.students }} aluno{{ row.students|pluralize }} · {{ row.progress_pct|default:0|floatformat:0 }}% de progresso</small><span class="gp-progress"><span style="width:{{ row.progress_pct|default:0|floatformat:'0u' }}%"></span></span></a>{% empty %}<p>Nenhum curso com alunos.</p>{% endfor %}</section>
  <section class="gp-card gp-card--pad"><h2>Próximo encontro ao vivo</h2>{% if next_live %}<div class="gp-live-summary"><time datetime="{{ next_live.starts_at|date:'c' }}"><strong>{{ next_live.starts_at|date:'d' }}</strong>{{ next_live.starts_at|date:'M' }}</time><div><strong>{{ next_live.title }}</strong><small>{{ next_live.course.title|default:'Toda a escola' }} · {{ next_live.starts_at|date:'H:i' }} · {{ next_live.duration_minutes }} min</small></div></div>{% else %}<p>Nenhum encontro agendado.</p>{% endif %}<p><a class="gp-link" href="{% url 'painel:live' %}">{% if next_live %}Agenda{% else %}Agendar encontro{% endif %} →</a></p></section></div></div>
 {% endblock %}
