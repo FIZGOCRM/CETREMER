@@ -218,6 +218,19 @@ def hosted_checkout_status(request, checkout_id):
                 purchase.refresh_from_db()
             except AsaasError:
                 pass
+    if purchase.mentorship_term_months and request.GET.get("retorno") == "asaas" and purchase.confirmed_at and purchase.status in {
+        HostedCheckout.Status.PENDING, HostedCheckout.Status.PAID,
+    }:
+        from users.models import EmailLog, FirstAccessCode
+        from users.notifications import PURCHASE_CONFIRMATION_KIND
+
+        return render(request, "sales/mentorship_return_confirmed.html", {
+            "purchase": purchase,
+            "has_code": FirstAccessCode.objects.filter(user_id=purchase.buyer_id, expires_at__gt=timezone.now(),
+                                                       failed_attempts__lt=5).exists(),
+            "email_sent": EmailLog.objects.filter(reference=str(purchase.pk), kind=PURCHASE_CONFIRMATION_KIND,
+                                                   status="sent").exists(),
+        })
     show_provider_link = purchase.is_catalog or purchase.environment == "sandbox"
     if purchase.course_id and request.user.is_authenticated and request.user.pk == purchase.buyer_id:
         connection = checkout_connection(request, purchase.course)

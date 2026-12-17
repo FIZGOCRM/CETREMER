@@ -1,0 +1,18 @@
+{% extends 'base_auth_member.html' %}
+{% block auth_title %}Pagamento confirmado{% endblock %}
+{% block auth_content %}
+<h1 class="section-title">Pagamento confirmado</h1>
+<p>Sua matrícula no <strong>Plantão Sem GPT</strong> está ativa.</p>
+{% if purchase.buyer.has_usable_password %}
+  <p>Entre com <strong>{{ purchase.email }}</strong> para começar.</p>
+  <a class="btn btn--red" href="{% url 'member_course' purchase.course.slug %}">Acessar minha mentoria</a>
+{% elif has_code %}
+  {% if email_sent %}<p>Enviamos o link de primeiro acesso e seu código de 10 dígitos para <strong>{{ purchase.email }}</strong>. Use o código para criar sua senha.</p>
+  {% else %}<p>Você receberá o link e o código de primeiro acesso em <strong>{{ purchase.email }}</strong>.</p>{% endif %}
+  <a class="btn btn--red" href="{% url 'first_access' %}">Fazer meu primeiro acesso</a>
+  <p class="auth-alternative">Confira também o spam. <a href="{% url 'password_reset' %}">Preciso de outro link</a></p>
+{% else %}
+  <p>As instruções para criar sua senha são enviadas para <strong>{{ purchase.email }}</strong>.</p>
+  <a class="btn btn--red" href="{% url 'password_reset' %}">Solicitar link para criar minha senha</a>
+{% endif %}
+{% endblock %}

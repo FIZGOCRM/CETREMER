@@ -118,7 +118,7 @@ def record_purchase_confirmation(user, checkout, *, billing_type, installments):
         transaction.on_commit(partial(_deliver_purchase_confirmation, receipt.pk), robust=True)
 
 
-@sensitive_variables("body", "token", "activation_url")
+@sensitive_variables("body", "token", "activation_url", "code")
 def _send_receipt(receipt, checkout):
     if checkout.in_person_class_id:
         context = _in_person_context(checkout)
@@ -137,6 +137,16 @@ def _send_receipt(receipt, checkout):
         course_url = origin + reverse("member_course", args=[checkout.course.slug])
         if user.has_usable_password():
             body += f"\n\nAcesse o curso com sua conta CETREMER:\n{course_url}"
+        elif checkout.mentorship_term_months:
+            from users.first_access import issue_code
+
+            code = issue_code(user)
+            first_access_url = origin + reverse("first_access")
+            body += (
+                f"\n\nPrimeiro acesso: {first_access_url}\n"
+                f"Use o e-mail {checkout.email} e o código {code} para criar sua senha. "
+                f"O código vale por sete dias.\n\nDepois, acesse a mentoria: {course_url}"
+            )
         else:
             token = default_token_generator.make_token(user)
             uid = urlsafe_base64_encode(force_bytes(user.pk))
