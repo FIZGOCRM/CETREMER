@@ -162,6 +162,9 @@ GOMUT_DEMO_MODE = os.environ.get('GOMUT_DEMO_MODE', 'False').lower() in ('true',
 
 # O ambiente do Asaas é definido no servidor. Campos históricos não são utilizados.
 # Consultas, webhook e abertura de vendas têm controles independentes.
+OPERATIONS_EMAIL_RECIPIENTS = tuple(dict.fromkeys(
+    address.strip().lower() for address in os.environ.get("GOMUT_OPERATIONS_EMAILS", "").split(",") if address.strip()
+))
 ASAAS_ENVIRONMENT = os.environ.get('ASAAS_ENVIRONMENT', 'sandbox')
 ASAAS_API_ENABLED = os.environ.get('ASAAS_API_ENABLED', 'False').lower() in ('true', '1', 'yes')
 ASAAS_API_KEY = os.environ.get('ASAAS_API_KEY', '')

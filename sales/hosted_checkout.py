@@ -212,7 +212,9 @@ def open_hosted_checkout(checkout, *, client=None):
     except AsaasError as exc:
         # An uncertain response can still have created a session. Let the webhook recover it.
         if exc.code in {"request_rejected", "authentication_failed"}:
-            HostedCheckout.objects.filter(pk=checkout.pk, provider_id="", status=STATUS.PENDING).update(status=STATUS.FAILED)
+            if HostedCheckout.objects.filter(pk=checkout.pk, provider_id="", status=STATUS.PENDING).update(status=STATUS.FAILED):
+                from .operations_email import checkout_status
+                checkout_status(checkout, STATUS.FAILED)
         return
     _link_provider(checkout, result.gateway_id, result.url)
 
@@ -375,7 +377,9 @@ def apply_checkout_event(event, *, client=None):
     if event.event_type == "CHECKOUT_CREATED":
         return
     if event.event_type in CLOSE_EVENTS:
-        HostedCheckout.objects.filter(pk=checkout.pk, status=STATUS.PENDING).update(status=CLOSE_EVENTS[event.event_type])
+        if HostedCheckout.objects.filter(pk=checkout.pk, status=STATUS.PENDING).update(status=CLOSE_EVENTS[event.event_type]):
+            from .operations_email import checkout_status
+            checkout_status(checkout, CLOSE_EVENTS[event.event_type])
         return
     if event.event_type in {"PAYMENT_PARTIALLY_REFUNDED", "PAYMENT_CHARGEBACK_REQUESTED"}:
         raise AsaasError("checkout_payment_review")

@@ -115,7 +115,9 @@ def open_catalog_checkout(checkout, *, document):
         )
     except AsaasError as error:
         if error.code in {"request_rejected", "authentication_failed"}:
-            HostedCheckout.objects.filter(pk=checkout.pk, payment_id="", status=STATUS.PENDING).update(status=STATUS.FAILED)
+            if HostedCheckout.objects.filter(pk=checkout.pk, payment_id="", status=STATUS.PENDING).update(status=STATUS.FAILED):
+                from .operations_email import checkout_status
+                checkout_status(checkout, STATUS.FAILED)
         return
     _link_invoice(checkout, invoice, due_on=due_on)
     if checkout.mentorship_term_months:

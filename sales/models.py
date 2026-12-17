@@ -364,3 +364,15 @@ class HostedCheckoutItem(models.Model):
             models.CheckConstraint(condition=models.Q(amount__gt=0, access_days__gt=0),
                                    name="hosted_checkout_item_positive"),
         ]
+
+
+class OperationsEmail(models.Model):
+    event = models.CharField(max_length=160)
+    recipient = models.EmailField()
+    headline = models.CharField(max_length=120)
+    facts = models.JSONField(default=list)
+    next_attempt_at = models.DateTimeField(default=timezone.now)
+    sent_at = models.DateTimeField(null=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["event", "recipient"], name="operations_email_event_recipient")]

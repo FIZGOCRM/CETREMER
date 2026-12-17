@@ -214,6 +214,9 @@ def _deliver_purchase_confirmation(log_id, *, smtp_configured=False):
         EmailLog.objects.filter(pk=log_id, delivery_token=token).update(
             status=status, delivery_token="", delivery_claimed_at=timezone.now(),
         )
+    if status == "sent" and receipt.kind == PURCHASE_CONFIRMATION_KIND and checkout.mentorship_term_months and checkout.status != HostedCheckout.Status.REFUNDED:
+        from .operations_email import access_notice
+        access_notice(checkout, "email")
     return status == "sent"
 
 

@@ -47,6 +47,8 @@ class MentorshipActivationView(PasswordResetConfirmView):
     def form_valid(self, form):
         FirstAccessCode.objects.filter(user=self.user).delete()
         response = super().form_valid(form)
+        from .operations_email import access_notice
+        access_notice(self.purchase, "activated")
         self.request.session["welcome_course_slug"] = self.purchase.course.slug
         return response
 

@@ -258,6 +258,8 @@ def mentorship_checkout(request, invite=None):
                     status=HostedCheckout.Status.CANCELED, hosted_url="",
                 ):
                     raise IntegrityError("O pedido mudou durante a troca.")
+                from .operations_email import checkout_status
+                checkout_status(purchase, HostedCheckout.Status.CANCELED)
                 purchase, created = _prepare_order(
                     course=course, offer=offer, connection=connection, buyer=buyer, data=data, browser_id=browser_id, test_id=test_id,
                 )
