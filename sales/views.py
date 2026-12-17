@@ -24,6 +24,7 @@ from .hosted_checkout import (
 )
 from .integrations.asaas.errors import AsaasError
 from .models import HostedCheckout
+from .registration_resume import RESUMED_REGISTRATIONS
 
 
 class BuyerForm(forms.Form):
@@ -197,7 +198,10 @@ def hosted_checkout_status(request, checkout_id):
     purchase = get_object_or_404(
         HostedCheckout, pk=checkout_id, environment=settings.ASAAS_ENVIRONMENT,
     )
-    if request.session.get(BROWSER_SESSION) != str(purchase.browser_id):
+    if (
+        request.session.get(BROWSER_SESSION) != str(purchase.browser_id)
+        and str(purchase.pk) not in request.session.get(RESUMED_REGISTRATIONS, [])
+    ):
         raise Http404
     if purchase.is_catalog and purchase.status == HostedCheckout.Status.PENDING and not purchase.hosted_url:
         now = int(timezone.now().timestamp())

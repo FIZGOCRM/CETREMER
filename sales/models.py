@@ -5,6 +5,7 @@ from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.validators import MinValueValidator
 from django.db import models
+from django.utils import timezone
 
 from courses.models import Course
 from users.models import StudentProfile
@@ -287,6 +288,8 @@ class HostedCheckout(models.Model):
     surcharge = models.DecimalField(max_digits=10, decimal_places=2, default=Decimal("0.00"))
     created_at = models.DateTimeField(auto_now_add=True)
     confirmed_at = models.DateTimeField(null=True, blank=True, db_index=True)
+    payment_due_on = models.DateField(null=True, blank=True)
+    resume_requested_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         constraints = [
@@ -320,6 +323,14 @@ class HostedCheckout(models.Model):
     @property
     def product_title(self):
         return self.in_person_class.get_program_display() if self.in_person_class_id else self.course.title
+
+    @property
+    def payment_overdue(self):
+        return (
+            self.status == self.Status.PENDING
+            and self.payment_due_on is not None
+            and self.payment_due_on < timezone.localdate()
+        )
 
 
 class HostedCheckoutItem(models.Model):

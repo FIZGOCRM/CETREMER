@@ -1,0 +1,104 @@
+"""Resume an existing in-person registration after email verification."""
+
+from datetime import timedelta
+from uuid import UUID
+
+from django.conf import settings
+from django.core import signing
+from django.core.mail import send_mail
+from django.db.models import Q
+from django.shortcuts import redirect, render
+from django.urls import reverse
+from django.utils import timezone
+from django.utils.dateparse import parse_datetime
+from django.views.decorators.cache import never_cache
+from django.views.decorators.http import require_http_methods
+
+from users.models import SiteSettings
+
+from .asaas_connections import checkout_origin
+from .hosted_checkout import checkout_route
+from .integrations.asaas.errors import AsaasError
+from .models import HostedCheckout, InPersonClass
+
+
+RESUMED_REGISTRATIONS = "resumed_registrations"
+TOKEN_SALT = "sales.in-person-resume"
+TOKEN_AGE = timedelta(minutes=30)
+RESEND_AFTER = timedelta(minutes=2)
+
+
+def _registrations():
+    return HostedCheckout.objects.filter(
+        is_catalog=True, environment=settings.ASAAS_ENVIRONMENT,
+        in_person_class__program__in=(InPersonClass.Program.ACLS, InPersonClass.Program.PALS),
+    )
+
+
+def send_resume_link(purchase):
+    if not SiteSettings.load().email_host:
+        return False
+    try:
+        origin = checkout_origin()
+    except AsaasError:
+        return False
+
+    now = timezone.now()
+    pending = _registrations().filter(pk=purchase.pk, status=HostedCheckout.Status.PENDING)
+    available = pending.filter(
+        Q(resume_requested_at__isnull=True) | Q(resume_requested_at__lte=now - RESEND_AFTER),
+    )
+    if not available.update(resume_requested_at=now):
+        return pending.exists()
+
+    token = signing.dumps([str(purchase.pk), now.isoformat()], salt=TOKEN_SALT)
+    path = reverse("resume_in_person_registration", args=[token])
+    try:
+        sent = send_mail(
+            "Continue sua inscrição na CETREMER",
+            "Você pode continuar o pagamento da sua inscrição usando este link:\n\n"
+            f"{origin}{path}\n\n"
+            "O link vale por 30 minutos e pode ser usado uma vez. "
+            "O pagamento continua com o valor e a forma selecionados na inscrição original.",
+            None, [purchase.email], fail_silently=True,
+        )
+    except (OSError, ValueError):
+        sent = 0
+    if not sent:
+        pending.filter(resume_requested_at=now).update(resume_requested_at=None)
+    return bool(sent)
+
+
+def _token_orders(token):
+    try:
+        checkout_id, requested_at = signing.loads(token, salt=TOKEN_SALT, max_age=TOKEN_AGE)
+        checkout_id = UUID(checkout_id)
+        requested_at = parse_datetime(requested_at)
+    except (signing.BadSignature, TypeError, ValueError, AttributeError):
+        return HostedCheckout.objects.none()
+    if requested_at is None or timezone.is_naive(requested_at):
+        return HostedCheckout.objects.none()
+
+    return _registrations().filter(
+        pk=checkout_id, resume_requested_at=requested_at,
+        status__in=(HostedCheckout.Status.PENDING, HostedCheckout.Status.PAID),
+    )
+
+
+@never_cache
+@require_http_methods(["GET", "POST"])
+def resume_registration(request, token):
+    valid = _token_orders(token)
+    if request.method == "POST":
+        purchase = valid.first()
+        if purchase and valid.update(resume_requested_at=None):
+            resumed = request.session.get(RESUMED_REGISTRATIONS, [])
+            request.session[RESUMED_REGISTRATIONS] = [*resumed[-19:], str(purchase.pk)]
+            response = redirect(checkout_route(purchase))
+        else:
+            response = render(request, "sales/resume_registration.html", {"invalid": True}, status=404)
+    else:
+        invalid = not valid.exists()
+        response = render(request, "sales/resume_registration.html", {"invalid": invalid}, status=404 if invalid else 200)
+    response["Referrer-Policy"] = "no-referrer"
+    return response

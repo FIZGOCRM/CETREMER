@@ -126,6 +126,23 @@ class CommercialDashboardTests(TestCase):
         self.assertEqual(sales.context["overview"]["confirmed_amount"], Decimal("0"))
         self.assertNotContains(sales, self.student.email)
 
+    def test_finance_distinguishes_an_overdue_charge_from_open_and_paid_orders(self):
+        yesterday = timezone.localdate() - timedelta(days=1)
+        overdue = self.order("vencida", "PENDING", turma=self.pals)
+        fresh = self.order("em-dia", "PENDING", turma=self.pals)
+        paid = self.order("paga", "PAID", turma=self.pals, confirmed_at=timezone.now())
+        HostedCheckout.objects.filter(pk__in=[overdue.pk, paid.pk]).update(payment_due_on=yesterday)
+        HostedCheckout.objects.filter(pk=fresh.pk).update(payment_due_on=timezone.localdate())
+        self.client.force_login(self.producer)
+
+        report = self.client.get(self.url)
+        self.assertEqual(report.context["overview"]["pending_count"], 1)
+        self.assertEqual(report.context["overview"]["overdue_count"], 1)
+        self.assertEqual(report.context["overview"]["confirmed_count"], 1)
+        overdue_only = self.client.get(self.url, {"situacao": "OVERDUE"})
+        self.assertEqual([row["order"] for row in overdue_only.context["order_rows"]], [overdue])
+        self.assertContains(overdue_only, "Vencido")
+
     def test_sales_filters_by_product_turma_status_and_search(self):
         now = timezone.now()
         self.order("busca-um", "PAID", turma=self.pals, confirmed_at=now)

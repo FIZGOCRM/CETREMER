@@ -11,10 +11,12 @@
 {% block content %}
 <main class="container course-body">
   <section class="card card--pad-lg stack gap-18">
-    <h1 class="section-card__title">{{ purchase.get_status_display }}</h1>
+    <h1 class="section-card__title">{% if purchase.payment_overdue %}Pagamento vencido{% else %}{{ purchase.get_status_display }}{% endif %}</h1>
     <p>{{ purchase.product_title }} · {{ purchase.amount|brl }}</p>
     {% if purchase.class_label %}<p>Turma de {{ purchase.class_label }}</p>{% endif %}
     {% if purchase.status == 'PENDING' %}
+      {% if purchase.payment_due_on %}<p>Vencimento em {{ purchase.payment_due_on|date:'d/m/Y' }}.</p>{% endif %}
+      {% if purchase.payment_overdue %}<p>Consulte no Asaas se o pagamento desta cobrança ainda está disponível.</p>{% endif %}
       <p>{% if purchase.in_person_class_id %}A inscrição é confirmada após o pagamento no Asaas.{% else %}O acesso é liberado após a confirmação do Asaas.{% endif %}</p>
       {% if purchase.is_catalog and not purchase.hosted_url %}<p>A cobrança está sendo preparada. Atualize esta página em instantes.</p>{% endif %}
       {% if purchase.hosted_url and show_provider_link %}<a class="btn btn--primary" href="{{ purchase.hosted_url }}"{% if sales_funnel_enabled %} data-funnel-gateway{% endif %} {% if purchase.is_catalog %}target="_blank" rel="noopener noreferrer"{% else %}rel="noreferrer"{% endif %}>{% if purchase.is_catalog %}Abrir pagamento no Asaas{% else %}Voltar ao checkout{% endif %}</a>{% endif %}
