@@ -26,7 +26,8 @@ def notify(user,kind,reference,title,body='',url='',*,email=False,send_before=No
 REMINDER_KINDS = {"live_reminder", "live_reminder_24h"}
 CONTENT_KINDS = {"new_lesson", "new_ebook", "new_recording"}
 PURCHASE_CONFIRMATION_KIND = "purchase_confirmation"
-NON_NOTIFICATION_KINDS = {"first_access", "reset_access", "smtp_test", PURCHASE_CONFIRMATION_KIND, "mentorship_payment_notice"}
+MENTORSHIP_APPROVAL_KIND = "mentorship_payment_approved"
+NON_NOTIFICATION_KINDS = {"first_access", "reset_access", "smtp_test", PURCHASE_CONFIRMATION_KIND, MENTORSHIP_APPROVAL_KIND, "mentorship_payment_notice"}
 
 
 def recording_available(event, now):
@@ -315,7 +316,7 @@ def pending_email_count():
     logs = pending.exclude(kind__in=NON_NOTIFICATION_KINDS).filter(
         Q(send_before__isnull=True) | Q(send_before__gt=timezone.now()),
     ).select_related("user", "user__student_profile")
-    return pending.filter(kind=PURCHASE_CONFIRMATION_KIND).count() + sum(
+    return pending.filter(kind__in=[PURCHASE_CONFIRMATION_KIND, MENTORSHIP_APPROVAL_KIND]).count() + sum(
         email_is_current(log) for log in logs.iterator()
     )
 

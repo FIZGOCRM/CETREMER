@@ -93,7 +93,11 @@ class PurchaseConfirmationTests(TestCase):
         self.checkout.buyer = self.user
         self.checkout.save()
         self.record(billing_type="PIX", installments=1)
-        message, = mail.outbox
+        self.record(billing_type="PIX", installments=1)
+        approval, message = mail.outbox
+        self.assertEqual(approval.subject, "Compra autorizada · Plantão Sem GPT")
+        self.assertIn("R$ 1.250,50", approval.body)
+        self.assertNotIn("/primeiro-acesso/", approval.body)
         self.assertEqual(message.subject, "Seu acesso ao Plantão Sem GPT")
         self.assertIn("Criar minha senha</a>", message.alternatives[0].content)
         link = next(line for line in message.body.splitlines() if "/mentoria/primeiro-acesso/" in line)
@@ -136,12 +140,12 @@ class PurchaseConfirmationTests(TestCase):
         self.assertContains(response, "Pagamento confirmado")
         self.assertNotContains(response, reverse("password_reset"))
         self.client.post(path)
-        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(len(mail.outbox), 2)
         EmailLog.objects.update(delivery_claimed_at=timezone.now() - timedelta(minutes=3))
         Client().post(path)
-        self.assertEqual(len(mail.outbox), 1)
-        self.client.post(path, {"email": "other@example.test"})
         self.assertEqual(len(mail.outbox), 2)
+        self.client.post(path, {"email": "other@example.test"})
+        self.assertEqual(len(mail.outbox), 3)
         self.assertEqual(mail.outbox[-1].to, [self.user.email])
 
     def test_existing_buyer_keeps_password_and_receives_course_link(self):

@@ -15,7 +15,7 @@ from django.views.decorators.debug import sensitive_variables
 
 from courses.templatetags.cetremer import brl
 from users.models import EmailLog, SiteSettings, User
-from users.notifications import PURCHASE_CONFIRMATION_KIND, available_email_deliveries, claim_email_delivery
+from users.notifications import MENTORSHIP_APPROVAL_KIND, PURCHASE_CONFIRMATION_KIND, available_email_deliveries, claim_email_delivery
 
 from .asaas_connections import checkout_origin
 from .mentorship_activation import activation_token
@@ -77,6 +77,7 @@ def _in_person_context(checkout):
     }
 
 
+@transaction.atomic
 def record_purchase_confirmation(user, checkout, *, billing_type, installments):
     """Persist the receipt in the same transaction that confirms the purchase."""
     mentorship = bool(checkout.mentorship_term_months and checkout.confirmed_at)
@@ -102,9 +103,9 @@ def record_purchase_confirmation(user, checkout, *, billing_type, installments):
             "reference": checkout.pk,
             "class_label": checkout.class_label,
         }).strip()
-    if mentorship and installments == 1:
-        details = f"Seu pagamento de {brl(checkout.amount)} foi confirmado. Sua matrícula no Plantão Sem GPT está ativa.\n\n" + details
     if mentorship:
+        approval_details = details
+        details = "Sua matrícula no Plantão Sem GPT está ativa. Abra o link abaixo para acessar a plataforma."
         subject = "Seu acesso ao Plantão Sem GPT"
     receipt, created = EmailLog.objects.get_or_create(
         kind=PURCHASE_CONFIRMATION_KIND, reference=str(checkout.pk),
@@ -116,11 +117,25 @@ def record_purchase_confirmation(user, checkout, *, billing_type, installments):
     if receipt.user_id != getattr(user, "pk", None):
         raise ValueError("O registro da compra pertence a outro aluno.")
     if created:
+        if mentorship:
+            approval = EmailLog.objects.create(
+                kind=MENTORSHIP_APPROVAL_KIND, reference=str(checkout.pk), user=user,
+                subject="Compra autorizada · Plantão Sem GPT", body=approval_details,
+            )
+            transaction.on_commit(partial(_deliver_purchase_confirmation, approval.pk), robust=True)
         transaction.on_commit(partial(_deliver_purchase_confirmation, receipt.pk), robust=True)
 
 
 @sensitive_variables("body", "token", "activation_url", "code")
 def _send_receipt(receipt, checkout):
+    if receipt.kind == MENTORSHIP_APPROVAL_KIND:
+        if checkout.status == HostedCheckout.Status.REFUNDED:
+            return send_mail("Pagamento estornado · Plantão Sem GPT", "Seu pagamento foi estornado.",
+                             None, [checkout.email], fail_silently=False)
+        body = receipt.body + "\n\nAs instruções de acesso seguem em um e-mail separado."
+        if checkout.hosted_url:
+            body += f"\n\nConsultar a fatura no Asaas:\n{checkout.hosted_url}"
+        return send_mail(receipt.subject, body, None, [checkout.email], fail_silently=False)
     if checkout.in_person_class_id:
         context = _in_person_context(checkout)
         subject = "Pagamento estornado na CETREMER" if context["refunded"] else receipt.subject
@@ -189,7 +204,7 @@ def retry_purchase_confirmations(*, limit=20):
     """Retry a bounded batch and return the number delivered by this worker."""
     if not SiteSettings.load().email_host:
         return 0
-    pending = EmailLog.objects.filter(kind=PURCHASE_CONFIRMATION_KIND).exclude(status="sent")
+    pending = EmailLog.objects.filter(kind__in=[MENTORSHIP_APPROVAL_KIND, PURCHASE_CONFIRMATION_KIND]).exclude(status="sent")
     log_ids = list(pending.filter(available_email_deliveries(timezone.now())).order_by(
         F("delivery_claimed_at").asc(nulls_first=True), "pk",
     ).values_list("pk", flat=True)[:limit])

@@ -11,6 +11,7 @@
     {% else %}<p>Você receberá o e-mail <strong>Seu acesso ao Plantão Sem GPT</strong> em <strong>{{ purchase.email }}</strong>.</p>{% endif %}
     {% if purchase.buyer.has_usable_password %}<p>Abra o link do e-mail para acessar a mentoria com sua senha.</p>
     {% else %}<p>Abra o link <strong>Criar minha senha</strong> no e-mail para entrar na mentoria.</p>{% endif %}
+    {% if purchase.hosted_url %}<p><a href="{{ purchase.hosted_url }}" target="_blank" rel="noopener noreferrer">Ver fatura no Asaas em outra aba</a></p>{% endif %}
     {% if resend_notice %}<p role="status">{{ resend_notice }}</p>{% endif %}
     {% if email_sent %}<form method="post">{% csrf_token %}<p class="muted">Não recebeu? Confira também a pasta de spam.</p><button type="submit" class="linkbtn">Reenviar e-mail</button></form>{% endif %}
   {% else %}
