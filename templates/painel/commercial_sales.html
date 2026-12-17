@@ -6,6 +6,7 @@
   {% include 'painel/partials/kpi.html' with icon='clock' title='Aguardando pagamento' value=overview.pending_count hint='Pedidos em aberto' %}
   {% include 'painel/partials/kpi.html' with icon='arrow-r' title='Pedidos estornados' value=overview.refunded_count hint=overview.refunded_amount|brl %}
 </section>
+{% if overview.overdue_count %}<p class="gp-help gp-commercial__note">{{ overview.overdue_count }} pedido{{ overview.overdue_count|pluralize }} com pagamento vencido.</p>{% endif %}
 
 {% if limited_period and overview.unknown_confirmation_count %}
   <p class="gp-help gp-commercial__note">Pedidos confirmados sem data registrada aparecem na lista. Para incluí-los no total, selecione “Todo o histórico”.</p>
@@ -48,7 +49,12 @@
               </td>
               <td>{{ row.method|default:'—' }}{% if order.installment_count > 1 %}<small class="gp-help">{{ order.installment_count }} parcelas</small>{% endif %}</td>
               <td class="gp-commercial__nowrap">{{ order.amount|brl }}</td>
-              <td><span class="gp-badge gp-badge--{{ row.status_level }}">{{ row.status }}</span></td>
+              <td>
+                <span class="gp-badge gp-badge--{{ row.status_level }}">{{ row.status }}</span>
+                {% if order.status == 'PENDING' and order.payment_due_on %}
+                  <small class="gp-help">Vencimento em <time datetime="{{ order.payment_due_on|date:'Y-m-d' }}">{{ order.payment_due_on|date:'d/m/Y' }}</time></small>
+                {% endif %}
+              </td>
             </tr>
           {% endwith %}
         {% empty %}

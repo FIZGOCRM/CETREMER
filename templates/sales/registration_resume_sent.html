@@ -1,0 +1,16 @@
+{% extends 'base_public.html' %}
+{% block title %}Retomar inscrição · CETREMER{% endblock %}
+{% block content %}
+<main class="container course-body">
+  <section class="card card--pad-lg stack gap-18">
+    {% if sent %}
+      <h1 class="section-card__title">Confira seu e-mail</h1>
+      <p>Use o link enviado ao e-mail da inscrição para abrir o pagamento. Confira também a pasta de spam.</p>
+    {% else %}
+      <h1 class="section-card__title">Envio indisponível</h1>
+      <p>O link de retomada não pôde ser enviado agora. Tente novamente em instantes.</p>
+      <a class="btn btn--secondary" href="{{ retry_url }}">Voltar para a inscrição</a>
+    {% endif %}
+  </section>
+</main>
+{% endblock %}

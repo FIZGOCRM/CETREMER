@@ -113,15 +113,16 @@ def open_catalog_checkout(checkout, *, document):
         if error.code in {"request_rejected", "authentication_failed"}:
             HostedCheckout.objects.filter(pk=checkout.pk, payment_id="", status=STATUS.PENDING).update(status=STATUS.FAILED)
         return
-    _link_invoice(checkout, invoice)
+    _link_invoice(checkout, invoice, due_on=due_on)
 
 
-def _link_invoice(checkout, invoice):
+def _link_invoice(checkout, invoice, *, due_on):
     matched = HostedCheckout.objects.filter(
         pk=checkout.pk, payment_id__in=("", invoice.payment_id),
         gateway_installment_id__in=("", invoice.installment_id or ""),
     ).update(
         payment_id=invoice.payment_id, gateway_installment_id=invoice.installment_id or "", hosted_url=invoice.url,
+        payment_due_on=due_on,
     )
     if not matched:
         raise AsaasError("catalog_invoice_mismatch")
@@ -144,7 +145,7 @@ def recover_catalog_invoice(checkout):
     invoice = client.get_catalog_invoice(payment_id)
     if (invoice.installment_id or "") != group:
         raise AsaasError("catalog_invoice_mismatch")
-    _link_invoice(checkout, invoice)
+    _link_invoice(checkout, invoice, due_on=possible[0].due_on)
 
 
 def _matched_payment(checkout, payment):

@@ -11,6 +11,7 @@ from users import views as user_views
 from courses import views as course_views
 from sales import views as sales_views
 from sales.in_person_checkout import in_person_checkout
+from sales.registration_resume import resume_registration
 from sales.funnel import sales_funnel_event
 from sales.webhook_views import asaas_webhook
 from community import views as community_views
@@ -89,6 +90,7 @@ urlpatterns = [
     path('courses/<slug:course_slug>/checkout/process/', sales_views.process_checkout, name='process_checkout'),
     path('checkout/asaas/<uuid:checkout_id>/', sales_views.hosted_checkout_status, name='hosted_checkout_status'),
     path('inscricoes/piloto/', in_person_checkout, {'program': 'demo'}, name='in_person_pilot'),
+    path('inscricoes/retomar/<str:token>/', resume_registration, name='resume_in_person_registration'),
     path('inscricoes/<slug:program>/', in_person_checkout, name='in_person_checkout'),
     
     # Public Course Preview
