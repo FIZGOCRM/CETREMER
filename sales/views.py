@@ -1,11 +1,13 @@
 """HTTP adapters for checkout. Payment processing requires a real gateway."""
 
+from datetime import timedelta
+
 from django import forms
 from django.conf import settings
 from django.contrib.auth.views import redirect_to_login
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, OperationalError
-from django.http import Http404
+from django.http import Http404, HttpResponseNotAllowed
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.cache import never_cache
@@ -195,7 +197,6 @@ def _process_catalog_purchase(request, course, offer, connection, reference, buy
 
 
 @never_cache
-@require_GET
 def hosted_checkout_status(request, checkout_id):
     purchase = get_object_or_404(
         HostedCheckout, pk=checkout_id, environment=settings.ASAAS_ENVIRONMENT,
@@ -206,8 +207,12 @@ def hosted_checkout_status(request, checkout_id):
         and not (purchase.mentorship_term_months and can_open_mentorship_order(request, purchase))
     ):
         if purchase.mentorship_term_months and purchase.buyer_id and not request.user.is_authenticated:
-            return redirect_to_login(request.path)
+            return redirect_to_login(request.get_full_path())
         raise Http404
+    mentorship_return = purchase.mentorship_term_months and request.GET.get("retorno") == "asaas"
+    if request.method != "GET" and not (request.method == "POST" and mentorship_return
+            and purchase.confirmed_at and purchase.status in {HostedCheckout.Status.PAID, HostedCheckout.Status.PENDING}):
+        return HttpResponseNotAllowed(["GET"])
     if purchase.is_catalog and purchase.status == HostedCheckout.Status.PENDING and not purchase.hosted_url:
         now = int(timezone.now().timestamp())
         last = request.session.get("catalog_invoice_lookup", 0)
@@ -218,19 +223,30 @@ def hosted_checkout_status(request, checkout_id):
                 purchase.refresh_from_db()
             except AsaasError:
                 pass
-    if purchase.mentorship_term_months and request.GET.get("retorno") == "asaas" and purchase.confirmed_at and purchase.status in {
-        HostedCheckout.Status.PENDING, HostedCheckout.Status.PAID,
-    }:
-        from users.models import EmailLog, FirstAccessCode
+    if mentorship_return and purchase.status in {HostedCheckout.Status.PENDING, HostedCheckout.Status.PAID}:
+        from users.models import EmailLog
         from users.notifications import PURCHASE_CONFIRMATION_KIND
+        from .purchase_email import _deliver_purchase_confirmation
 
-        return render(request, "sales/mentorship_return_confirmed.html", {
-            "purchase": purchase,
-            "has_code": FirstAccessCode.objects.filter(user_id=purchase.buyer_id, expires_at__gt=timezone.now(),
-                                                       failed_attempts__lt=5).exists(),
-            "email_sent": EmailLog.objects.filter(reference=str(purchase.pk), kind=PURCHASE_CONFIRMATION_KIND,
-                                                   status="sent").exists(),
+        receipts = EmailLog.objects.filter(reference=str(purchase.pk), kind=PURCHASE_CONFIRMATION_KIND)
+        if request.method == "POST":
+            from django.db.models.functions import Coalesce
+            cutoff = timezone.now() - timedelta(minutes=2)
+            ready = receipts.filter(status="sent").annotate(last_delivery=Coalesce("delivery_claimed_at", "created_at"))
+            if ready.filter(last_delivery__lte=cutoff).update(status="not_sent"):
+                delivered = _deliver_purchase_confirmation(receipts.values_list("pk", flat=True).get())
+                notice = "E-mail reenviado." if delivered else "Seu e-mail está na fila de envio."
+            else:
+                notice = "Aguarde dois minutos entre os envios."
+            request.session[f"resend_notice_{purchase.pk}"] = notice
+            return redirect(request.get_full_path())
+        response = render(request, "sales/mentorship_return_confirmed.html", {
+            "resend_notice": request.session.pop(f"resend_notice_{purchase.pk}", ""),
+            "purchase": purchase, "email_sent": receipts.filter(status="sent").exists(),
         })
+        if not purchase.confirmed_at:
+            response["Refresh"] = "10"
+        return response
     show_provider_link = purchase.is_catalog or purchase.environment == "sandbox"
     if purchase.course_id and request.user.is_authenticated and request.user.pk == purchase.buyer_id:
         connection = checkout_connection(request, purchase.course)

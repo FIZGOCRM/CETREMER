@@ -6,7 +6,7 @@ from uuid import uuid4
 
 from django.core import mail
 from django.db import transaction
-from django.test import TestCase, override_settings
+from django.test import Client, TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
@@ -82,6 +82,53 @@ class PurchaseConfirmationTests(TestCase):
         self.assertEqual(self.client.get(reverse("member_course", args=[self.course.slug])).status_code, 200)
         self.client.logout()
         self.assertContains(self.client.get(activation), "Link indisponível")
+
+    def test_mentorship_receipt_opens_first_access_once_and_logs_into_course(self):
+        self.checkout.mentorship_term_months = 12
+        self.checkout.confirmed_at = timezone.now()
+        self.checkout.buyer = self.user
+        self.checkout.save()
+        self.record(billing_type="PIX", installments=1)
+        message, = mail.outbox
+        self.assertEqual(message.subject, "Seu acesso ao Plantão Sem GPT")
+        self.assertIn("Criar minha senha</a>", message.alternatives[0].content)
+        link = next(line for line in message.body.splitlines() if "/mentoria/primeiro-acesso/" in line)
+        path = urlsplit(link).path
+        self.assertEqual(Client().get(path, follow=True).status_code, 200)
+        response = self.client.get(path, follow=True)
+        self.assertContains(response, self.user.email)
+        self.assertContains(response, 'type="password"', count=2)
+        form_path = response.redirect_chain[-1][0]
+        result = self.client.post(form_path, {"new_password1": "Long strong password #981",
+                                              "new_password2": "Long strong password #981"})
+        self.assertRedirects(result, reverse("member_course", args=[self.course.slug]))
+        self.assertEqual(int(self.client.session["_auth_user_id"]), self.user.pk)
+        self.assertContains(Client().get(path), "Link indisponível")
+
+    def test_mentorship_return_can_resend_to_the_buyer_after_cooldown(self):
+        from datetime import timedelta
+        from sales.hosted_checkout import BROWSER_SESSION
+
+        self.checkout.buyer = self.user
+        self.checkout.confirmed_at = timezone.now()
+        self.checkout.mentorship_term_months = 12
+        self.checkout.save()
+        self.record(billing_type="PIX", installments=1)
+        session = self.client.session
+        session[BROWSER_SESSION] = str(self.checkout.browser_id)
+        session.save()
+        path = reverse("hosted_checkout_status", args=[self.checkout.pk]) + "?retorno=asaas"
+        response = self.client.get(path)
+        self.assertContains(response, "Pagamento confirmado")
+        self.assertNotContains(response, reverse("password_reset"))
+        self.client.post(path)
+        self.assertEqual(len(mail.outbox), 1)
+        EmailLog.objects.update(delivery_claimed_at=timezone.now() - timedelta(minutes=3))
+        Client().post(path)
+        self.assertEqual(len(mail.outbox), 1)
+        self.client.post(path, {"email": "other@example.test"})
+        self.assertEqual(len(mail.outbox), 2)
+        self.assertEqual(mail.outbox[-1].to, [self.user.email])
 
     def test_existing_buyer_keeps_password_and_receives_course_link(self):
         self.user.set_password("Existing password !321")

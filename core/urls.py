@@ -2,6 +2,7 @@ from users import notification_views
 from courses import live_views
 from support import views as support_views
 from django.contrib import admin
+from sales.mentorship_activation import MentorshipActivationView
 from django.urls import include, path, re_path
 from django.conf import settings
 from django.conf.urls.static import static
@@ -65,6 +66,7 @@ urlpatterns = [
     path('certificado/verificar/', certificate_views.verify_certificate, name='verify_certificate'),
     path('senha/esqueci/', user_views.PasswordResetView.as_view(), name='password_reset'),
     path('senha/enviado/', user_views.PasswordResetDoneView.as_view(), name='password_reset_done'),
+    path('mentoria/primeiro-acesso/<uuid:checkout_id>/<uidb64>/<token>/', MentorshipActivationView.as_view(), name='mentorship_activation'),
     path('senha/nova/<uidb64>/<token>/', user_views.PasswordResetConfirmView.as_view(), name='password_reset_confirm'),
     path('senha/pronto/', user_views.PasswordResetCompleteView.as_view(), name='password_reset_complete'),
     path('primeiro-acesso/', user_views.first_access_view, name='first_access'),

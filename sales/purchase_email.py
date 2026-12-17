@@ -18,6 +18,7 @@ from users.models import EmailLog, SiteSettings, User
 from users.notifications import PURCHASE_CONFIRMATION_KIND, available_email_deliveries, claim_email_delivery
 
 from .asaas_connections import checkout_origin
+from .mentorship_activation import activation_token
 from .models import HostedCheckout, InPersonClass
 
 
@@ -93,7 +94,6 @@ def record_purchase_confirmation(user, checkout, *, billing_type, installments):
             f"Valor total contratado: {brl(checkout.amount)} em {installments} parcelas\n\n"
             "Para consultar as próximas parcelas, entre na sua conta e abra Parcelas da mentoria."
         )
-        subject = "Primeira parcela confirmada · Plantão Sem GPT"
     else:
         details = render_to_string("sales/purchase_receipt.txt", {
             "titles": checkout.items.order_by("pk").values_list("name", flat=True),
@@ -103,8 +103,9 @@ def record_purchase_confirmation(user, checkout, *, billing_type, installments):
             "class_label": checkout.class_label,
         }).strip()
     if mentorship and installments == 1:
-        subject = "Pagamento confirmado · Seu acesso ao Plantão Sem GPT"
         details = f"Seu pagamento de {brl(checkout.amount)} foi confirmado. Sua matrícula no Plantão Sem GPT está ativa.\n\n" + details
+    if mentorship:
+        subject = "Seu acesso ao Plantão Sem GPT"
     receipt, created = EmailLog.objects.get_or_create(
         kind=PURCHASE_CONFIRMATION_KIND, reference=str(checkout.pk),
         defaults={
@@ -138,15 +139,10 @@ def _send_receipt(receipt, checkout):
         if user.has_usable_password():
             body += f"\n\nAcesse o curso com sua conta CETREMER:\n{course_url}"
         elif checkout.mentorship_term_months:
-            from users.first_access import issue_code
-
-            code = issue_code(user)
-            first_access_url = origin + reverse("first_access")
-            body += (
-                f"\n\nPrimeiro acesso: {first_access_url}\n"
-                f"Use o e-mail {checkout.email} e o código {code} para criar sua senha. "
-                f"O código vale por sete dias.\n\nDepois, acesse a mentoria: {course_url}"
-            )
+            uid = urlsafe_base64_encode(force_bytes(user.pk))
+            token = activation_token(checkout.pk).make_token(user)
+            activation_url = origin + reverse("mentorship_activation", args=[checkout.pk, uid, token])
+            body += f"\n\nCriar minha senha e entrar na mentoria:\n{activation_url}"
         else:
             token = default_token_generator.make_token(user)
             uid = urlsafe_base64_encode(force_bytes(user.pk))
@@ -155,6 +151,15 @@ def _send_receipt(receipt, checkout):
                 f"\n\nCrie sua senha para o primeiro acesso:\n{activation_url}"
                 f"\n\nDepois de criar sua senha, entre com o e-mail da compra e acesse o curso:\n{course_url}"
             )
+    if checkout.mentorship_term_months and checkout.status != HostedCheckout.Status.REFUNDED:
+        message = EmailMultiAlternatives(subject="Seu acesso ao Plantão Sem GPT", body=body, to=[checkout.email])
+        if user and user.is_active and user.role == User.Role.STUDENT and user.email.casefold() == checkout.email.casefold():
+            existing = user.has_usable_password()
+            message.attach_alternative(render_to_string("sales/mentorship_access_email.html", {
+                "details": receipt.body, "url": course_url if existing else activation_url,
+                "action": "Acessar minha mentoria" if existing else "Criar minha senha",
+            }), "text/html")
+        return message.send(fail_silently=False)
     return send_mail(receipt.subject, body, None, [checkout.email], fail_silently=False)
 
 
@@ -175,7 +180,7 @@ def _deliver_purchase_confirmation(log_id, *, smtp_configured=False):
         pass
     finally:
         EmailLog.objects.filter(pk=log_id, delivery_token=token).update(
-            status=status, delivery_token="", delivery_claimed_at=None if status == "sent" else timezone.now(),
+            status=status, delivery_token="", delivery_claimed_at=timezone.now(),
         )
     return status == "sent"
 

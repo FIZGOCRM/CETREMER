@@ -1,18 +1,23 @@
-{% extends 'base_auth_member.html' %}
-{% block auth_title %}Pagamento confirmado{% endblock %}
-{% block auth_content %}
-<h1 class="section-title">Pagamento confirmado</h1>
-<p>Sua matrícula no <strong>Plantão Sem GPT</strong> está ativa.</p>
-{% if purchase.buyer.has_usable_password %}
-  <p>Entre com <strong>{{ purchase.email }}</strong> para começar.</p>
-  <a class="btn btn--red" href="{% url 'member_course' purchase.course.slug %}">Acessar minha mentoria</a>
-{% elif has_code %}
-  {% if email_sent %}<p>Enviamos o link de primeiro acesso e seu código de 10 dígitos para <strong>{{ purchase.email }}</strong>. Use o código para criar sua senha.</p>
-  {% else %}<p>Você receberá o link e o código de primeiro acesso em <strong>{{ purchase.email }}</strong>.</p>{% endif %}
-  <a class="btn btn--red" href="{% url 'first_access' %}">Fazer meu primeiro acesso</a>
-  <p class="auth-alternative">Confira também o spam. <a href="{% url 'password_reset' %}">Preciso de outro link</a></p>
-{% else %}
-  <p>As instruções para criar sua senha são enviadas para <strong>{{ purchase.email }}</strong>.</p>
-  <a class="btn btn--red" href="{% url 'password_reset' %}">Solicitar link para criar minha senha</a>
-{% endif %}
+{% extends 'base_gomut.html' %}
+{% block title %}Sua compra · Emergensimples{% endblock %}
+{% block body %}
+<main class="member-auth">
+  <div class="member-auth__brand">{% include 'partials/gomut/brand.html' %}</div>
+  <section class="panel panel__body member-auth__card">
+  {% if purchase.confirmed_at %}
+    <h1 class="section-title">Pagamento confirmado</h1>
+    <p>Sua matrícula no <strong>Plantão Sem GPT</strong> está ativa.</p>
+    {% if email_sent %}<p>Enviamos o e-mail <strong>Seu acesso ao Plantão Sem GPT</strong> para <strong>{{ purchase.email }}</strong>.</p>
+    {% else %}<p>Você receberá o e-mail <strong>Seu acesso ao Plantão Sem GPT</strong> em <strong>{{ purchase.email }}</strong>.</p>{% endif %}
+    {% if purchase.buyer.has_usable_password %}<p>Abra o link do e-mail para acessar a mentoria com sua senha.</p>
+    {% else %}<p>Abra o link <strong>Criar minha senha</strong> no e-mail para entrar na mentoria.</p>{% endif %}
+    {% if resend_notice %}<p role="status">{{ resend_notice }}</p>{% endif %}
+    {% if email_sent %}<form method="post">{% csrf_token %}<p class="muted">Não recebeu? Confira também a pasta de spam.</p><button type="submit" class="linkbtn">Reenviar e-mail</button></form>{% endif %}
+  {% else %}
+    <h1 class="section-title">Estamos confirmando seu pagamento</h1>
+    <p>Assim que o Asaas confirmar seu pagamento, enviaremos o acesso ao Plantão Sem GPT para <strong>{{ purchase.email }}</strong>.</p>
+    <p>Esta página se atualiza automaticamente. Você pode fechá-la.</p>
+  {% endif %}
+  </section>
+</main>
 {% endblock %}
