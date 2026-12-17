@@ -1,0 +1,144 @@
+.gp-home-columns > .gp-card {
+  align-self: start;
+}
+
+.gp-finance-preview {
+  display: block;
+  min-width: 0;
+  color: var(--gp-ink);
+  text-decoration: none;
+}
+
+.gp-finance-preview:is(:hover, :focus-visible) .gp-link {
+  text-decoration: underline;
+}
+
+.gp-finance-preview .gp-list {
+  margin-top: 8px;
+}
+
+.gp-finance-preview .gp-list__row {
+  flex-wrap: nowrap;
+  padding: 9px 0;
+  color: var(--gp-ink);
+}
+
+.gp-finance-preview .gp-list__row:last-child {
+  padding-bottom: 0;
+}
+
+.gp-finance-preview .gp-list__body {
+  overflow-wrap: anywhere;
+}
+
+.gp-finance-preview__amount {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.gp-commercial {
+  min-width: 0;
+}
+
+.gp-commercial__filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr));
+  align-items: end;
+  gap: 14px;
+}
+
+.gp-commercial .gp-seg {
+  width: fit-content;
+  max-width: 100%;
+}
+
+.gp-commercial .gp-card__head {
+  flex-wrap: wrap;
+}
+
+.gp-commercial .gp-card__head h2 + .gp-help {
+  margin-block: 6px 0;
+}
+
+.gp-commercial .gp-table td small {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.gp-commercial .gp-table td {
+  overflow-wrap: anywhere;
+}
+
+.gp-commercial .gp-commercial__nowrap {
+  white-space: nowrap;
+}
+
+.gp-commercial .gp-commercial__summary-table {
+  min-width: 520px;
+}
+
+.gp-commercial .gp-kpi__value {
+  overflow-wrap: anywhere;
+}
+
+.gp-commercial__history-chart {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 4px;
+  margin: 14px 0 6px;
+}
+
+.gp-commercial__history-column {
+  display: grid;
+  min-width: 0;
+  grid-template-rows: 120px 16px;
+  gap: 4px;
+  justify-items: center;
+}
+
+.gp-commercial__history-track {
+  width: 100%;
+  max-width: 60px;
+  height: 100%;
+  display: grid;
+  align-items: end;
+  border-bottom: 1px solid var(--gp-line);
+}
+
+.gp-commercial__history-bar {
+  display: block;
+  border-radius: 4px 4px 0 0;
+  background: var(--gp-brand);
+}
+
+.gp-commercial__history-tick {
+  white-space: nowrap;
+  color: var(--gp-muted);
+  font-size: 10px;
+}
+
+.gp-commercial__history-detail {
+  margin-block-start: 8px;
+}
+
+@media (max-width: 660px) {
+  .gp-commercial__filters {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 12px;
+  }
+
+  .gp-commercial__filters .gp-actions,
+  .gp-commercial__search {
+    grid-column: 1 / -1;
+  }
+
+  .gp-commercial__history-chart {
+    gap: 2px;
+    padding-inline: 12px;
+  }
+
+  .gp-commercial__history-column {
+    grid-template-rows: 90px 16px;
+  }
+}

@@ -111,6 +111,12 @@ O container `gomut-scheduler` é o único agendador deste release, no fuso `Amer
 
 Não duplique essas tarefas em cron/Coolify. Homologação não tem agendador automático. Sem SMTP, um comando concluído não significa e-mail entregue: conferir `EmailLog`, cujo resultado atual esperado é `not_sent`.
 
+### Avisos por e-mail a partir de uma data
+
+O envio de avisos é uma configuração separada dos e-mails de acesso e de confirmação de compra. Para ativá-lo, defina `GOMUT_NOTIFICATION_EMAIL_ENABLED=True` e `GOMUT_NOTIFICATION_EMAIL_FROM` no `release.env`. Use data e hora ISO 8601 com fuso. O Compose usa o mesmo corte no web e no scheduler.
+
+O corte deve ser o início autorizado para os novos avisos. O agendador confere a data de criação do registro e a data em que a aula, o material ou o lembrete ficou disponível para o aluno. Os avisos anteriores ficam apenas no histórico. Antes de ativar, ensaie com uma publicação anterior ao corte e uma posterior em ambiente isolado.
+
 ## Backup e restauração
 
 Backup manual de produção, quando o agendador estiver ativo:

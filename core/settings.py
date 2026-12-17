@@ -11,6 +11,7 @@ https://docs.djangoproject.com/en/4.2/ref/settings/
 """
 
 import os
+from datetime import datetime
 from pathlib import Path
 from django.core.exceptions import ImproperlyConfigured
 
@@ -207,3 +208,9 @@ DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
 EMAIL_TIMEOUT = 15
 NOTIFICATION_EMAIL_ENABLED = os.environ.get('GOMUT_NOTIFICATION_EMAIL_ENABLED', 'True') == 'True'
+try:
+    NOTIFICATION_EMAIL_FROM = datetime.fromisoformat(os.environ.get("GOMUT_NOTIFICATION_EMAIL_FROM", ""))
+except ValueError:
+    NOTIFICATION_EMAIL_FROM = None
+if NOTIFICATION_EMAIL_FROM is not None and NOTIFICATION_EMAIL_FROM.utcoffset() is None:
+    NOTIFICATION_EMAIL_FROM = None

@@ -1,0 +1,83 @@
+{% load cetremer %}
+
+<section class="gp-card gp-card--clip" aria-labelledby="commercial-participants">
+  <header class="gp-card__head">
+    <div>
+      <h2 class="gp-section-title" id="commercial-participants">Inscrições presenciais confirmadas</h2>
+      <p class="gp-help">Participantes das turmas de ACLS e PALS com pagamento confirmado.</p>
+    </div>
+    <span class="gp-badge gp-badge--neutral">{{ in_person_registrations.paginator.count }} inscriç{{ in_person_registrations.paginator.count|pluralize:'ão,ões' }}</span>
+  </header>
+  <div class="gp-table-wrap" tabindex="0" role="region" aria-label="Tabela de inscrições presenciais confirmadas">
+    <table class="gp-table gp-commercial__registrations">
+      <thead><tr><th scope="col">Participante</th><th scope="col">Turma</th><th scope="col">Confirmada em</th><th scope="col">Meio de pagamento</th><th scope="col">Valor bruto</th></tr></thead>
+      <tbody>
+        {% for row in participant_rows %}
+          {% with order=row.order %}
+            <tr>
+              <td><strong>{{ order.name|default:order.email }}</strong>{% if order.name %}<small class="gp-help">{{ order.email }}</small>{% endif %}</td>
+              <td><strong>{{ order.product_title }}</strong><small class="gp-help">{{ order.class_label|default:order.in_person_class.registration_label }}</small></td>
+              <td class="gp-commercial__nowrap">{% if order.confirmed_at %}<time datetime="{{ order.confirmed_at|date:'c' }}">{{ order.confirmed_at|date:'d/m/Y H:i' }}</time>{% else %}Data indisponível{% endif %}</td>
+              <td>{{ row.method|default:'—' }}{% if order.installment_count > 1 %}<small class="gp-help">{{ order.installment_count }} parcelas</small>{% endif %}</td>
+              <td class="gp-commercial__nowrap">{{ order.amount|brl }}</td>
+            </tr>
+          {% endwith %}
+        {% empty %}
+          <tr><td colspan="5" class="gp-empty">Nenhuma inscrição presencial confirmada com estes filtros.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% if in_person_registrations.paginator.num_pages > 1 %}
+    <nav class="gp-card__foot" aria-label="Páginas de inscrições presenciais">
+      <span>Página {{ in_person_registrations.number }} de {{ in_person_registrations.paginator.num_pages }}</span>
+      <div class="gp-actions">
+        {% if in_person_registrations.has_previous %}<a class="btn btn--outline btn--sm" href="{% querystring page_query pagina_turmas=in_person_registrations.previous_page_number %}">Anterior</a>{% endif %}
+        {% if in_person_registrations.has_next %}<a class="btn btn--outline btn--sm" href="{% querystring page_query pagina_turmas=in_person_registrations.next_page_number %}">Próxima</a>{% endif %}
+      </div>
+    </nav>
+  {% endif %}
+</section>
+
+<section class="gp-card gp-card--clip" aria-labelledby="commercial-enrollments">
+  <header class="gp-card__head">
+    <div>
+      <h2 class="gp-section-title" id="commercial-enrollments">Matrículas online</h2>
+      <p class="gp-help">Lista do Emergensimples pela data da matrícula, incluindo liberações administrativas e importações.</p>
+    </div>
+    <span class="gp-badge gp-badge--neutral">{{ online_enrollments.paginator.count }} matrícula{{ online_enrollments.paginator.count|pluralize }}</span>
+  </header>
+  <div class="gp-table-wrap" tabindex="0" role="region" aria-label="Tabela de matrículas online">
+    <table class="gp-table gp-commercial__registrations">
+      <thead><tr><th scope="col">Aluno</th><th scope="col">Curso</th><th scope="col">Matrícula em</th><th scope="col">Origem</th><th scope="col">Última venda confirmada</th><th scope="col">Acesso atual</th></tr></thead>
+      <tbody>
+        {% for row in enrollment_rows %}
+          {% with enrollment=row.enrollment student=row.enrollment.student %}
+            <tr>
+              <td>
+                <a class="gp-link" href="{% url 'painel:students' %}?aluno={{ student.user_id }}">{{ student.full_name|default:student.user.username }}</a>
+                <small class="gp-help">{{ student.user.email }}</small>
+              </td>
+              <td>{{ enrollment.course.title }}</td>
+              <td class="gp-commercial__nowrap"><time datetime="{{ enrollment.enrolled_at|date:'c' }}">{{ enrollment.enrolled_at|date:'d/m/Y H:i' }}</time></td>
+              <td>{{ enrollment.get_source_display }}</td>
+              <td class="gp-commercial__nowrap">{% if row.confirmed_at %}<time datetime="{{ row.confirmed_at|date:'c' }}">{{ row.confirmed_at|date:'d/m/Y H:i' }}</time>{% else %}—{% endif %}</td>
+              <td><span class="gp-badge gp-badge--{{ row.tone }}">{{ row.status }}</span>{% if row.access_until %}<small class="gp-help">Até {{ row.access_until|date:'d/m/Y' }}</small>{% endif %}</td>
+            </tr>
+          {% endwith %}
+        {% empty %}
+          <tr><td colspan="6" class="gp-empty">Nenhuma matrícula online encontrada com estes filtros.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% if online_enrollments.paginator.num_pages > 1 %}
+    <nav class="gp-card__foot" aria-label="Páginas de matrículas online">
+      <span>Página {{ online_enrollments.number }} de {{ online_enrollments.paginator.num_pages }}</span>
+      <div class="gp-actions">
+        {% if online_enrollments.has_previous %}<a class="btn btn--outline btn--sm" href="{% querystring page_query pagina_matriculas=online_enrollments.previous_page_number %}">Anterior</a>{% endif %}
+        {% if online_enrollments.has_next %}<a class="btn btn--outline btn--sm" href="{% querystring page_query pagina_matriculas=online_enrollments.next_page_number %}">Próxima</a>{% endif %}
+      </div>
+    </nav>
+  {% endif %}
+</section>

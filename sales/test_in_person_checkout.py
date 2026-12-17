@@ -136,6 +136,8 @@ class InPersonCheckoutTests(TestCase):
             apply_catalog_event(event)
         purchase.refresh_from_db()
         self.assertEqual(purchase.status, HostedCheckout.Status.PAID)
+        self.assertIsNotNone(purchase.confirmed_at)
+        confirmed_at = purchase.confirmed_at
         self.assertFalse(Enrollment.objects.exists())
         self.assertFalse(User.objects.filter(email=purchase.email).exists())
         self.assertEqual(EmailLog.objects.filter(reference=str(purchase.pk)).count(), 1)
@@ -155,6 +157,7 @@ class InPersonCheckoutTests(TestCase):
         apply_catalog_event(event)
         purchase.refresh_from_db()
         self.assertEqual(purchase.status, HostedCheckout.Status.REFUNDED)
+        self.assertEqual(purchase.confirmed_at, confirmed_at)
 
     def test_only_active_future_dates_for_the_requested_program_can_be_purchased(self):
         good = self.add_class()

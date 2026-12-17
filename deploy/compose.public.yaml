@@ -4,7 +4,8 @@ services:
     environment:
       DJANGO_SETTINGS_MODULE: core.settings_public
       GUNICORN_CMD_ARGS: "--no-control-socket"
-      GOMUT_NOTIFICATION_EMAIL_ENABLED: "False"
+      GOMUT_NOTIFICATION_EMAIL_ENABLED: "${GOMUT_NOTIFICATION_EMAIL_ENABLED:-False}"
+      GOMUT_NOTIFICATION_EMAIL_FROM: "${GOMUT_NOTIFICATION_EMAIL_FROM:-}"
       SALES_FUNNEL_ENABLED: "${SALES_FUNNEL_ENABLED:-0}"
       GOMUT_STUDENT_HOST: emergensimples.gomut.com.br
       GOMUT_PRODUCER_HOST: painel.emergensimples.gomut.com.br
@@ -31,7 +32,8 @@ services:
   scheduler:
     environment:
       GOMUT_ENVIRONMENT: production
-      GOMUT_NOTIFICATION_EMAIL_ENABLED: "False"
+      GOMUT_NOTIFICATION_EMAIL_ENABLED: "${GOMUT_NOTIFICATION_EMAIL_ENABLED:-False}"
+      GOMUT_NOTIFICATION_EMAIL_FROM: "${GOMUT_NOTIFICATION_EMAIL_FROM:-}"
       GOMUT_STUDENT_HOST: emergensimples.gomut.com.br
       GOMUT_PRODUCER_HOST: painel.emergensimples.gomut.com.br
 networks:

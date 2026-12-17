@@ -1,0 +1,33 @@
+{% load cetremer l10n %}
+
+<section class="gp-card gp-card--pad" aria-labelledby="commercial-history">
+  <h2 class="gp-section-title" id="commercial-history">Evolução das vendas confirmadas</h2>
+  <p class="gp-help">Valor bruto por {% if history.daily %}dia{% else %}mês{% endif %} da confirmação{% if history.all_time %} nos últimos 12 meses{% endif %}.</p>
+  {% if history.has_sales %}
+    <div class="gp-commercial__history-chart" aria-hidden="true">
+      {% for row in history.rows %}
+        <div class="gp-commercial__history-column" title="{{ row.period|date:'d/m/Y' }} · {{ row.amount|brl }}">
+          <span class="gp-commercial__history-track">
+            <span class="gp-commercial__history-bar" style="height:{{ row.height|unlocalize }}%"></span>
+          </span>
+          <span class="gp-commercial__history-tick">{% if row.show_tick %}{% if history.daily %}{{ row.period|date:'d/m' }}{% else %}{{ row.period|date:'m/y' }}{% endif %}{% endif %}</span>
+        </div>
+      {% endfor %}
+    </div>
+    <details class="gp-details gp-commercial__history-detail">
+      <summary>Ver valores por {% if history.daily %}dia{% else %}mês{% endif %}</summary>
+      <div class="gp-table-wrap" tabindex="0" role="region" aria-label="Tabela da evolução de vendas">
+        <table class="gp-table gp-commercial__summary-table">
+          <thead><tr><th scope="col">Data</th><th scope="col">Vendas</th><th scope="col">Valor bruto</th></tr></thead>
+          <tbody>
+            {% for row in history.rows %}
+              <tr><td>{% if history.daily %}{{ row.period|date:'d/m/Y' }}{% else %}{{ row.period|date:'m/Y' }}{% endif %}</td><td>{{ row.sales }}</td><td>{{ row.amount|brl }}</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </details>
+  {% else %}
+    <p class="gp-empty">Nenhuma venda com data de confirmação neste recorte.</p>
+  {% endif %}
+</section>

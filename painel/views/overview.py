@@ -2,19 +2,21 @@ from datetime import timedelta
 
 from django.urls import reverse
 from django.utils import timezone
+from django.views.decorators.cache import never_cache
 
 from community.models import CommunityPost
 from core.decorators import painel_required
 from courses.access import access_decision
 from courses.models import Certificate, Enrollment, LiveEvent, StudyDay
 from django.db.models import Sum
+from painel.commercial import recent_sales
 from painel.reporting import report_data
 from support.models import Ticket
 from users.models import StudentVisit
-from users.notifications import pending_email_count
 from .common import page
 
 
+@never_cache
 @painel_required
 def dashboard(request):
     now = timezone.localtime()
@@ -44,11 +46,10 @@ def dashboard(request):
     issue(sum(row["course"].is_published and not row["lessons"] for row in report["courses"]),
           "curso publicado ainda não tem aulas", "cursos publicados ainda não têm aulas",
           "O aluno vê um curso vazio na vitrine.", "book", "danger", "Revisar cursos", "courses", "?visao=atencao")
-    issue(pending_email_count(), "aviso por e-mail aguarda envio",
-          "avisos por e-mail aguardam envio", "Consulte a configuração de envio da escola.", "mail", "danger", "Conferir envio", "settings", "?aba=email")
     events = LiveEvent.objects.filter(is_active=True,starts_at__gte=now).select_related("course").order_by("starts_at")
     courses = sorted((row for row in report["courses"] if row["students"]), key=lambda row: -row["students"])
     return page(request, "dashboard", report=report, issues=issues, popular=courses[:3], next_live=events.first(),
+                recent_buyers=recent_sales(limit=3),
                 tracking_since=StudentVisit.objects.order_by("date").values_list("date", flat=True).first(),
                 greeting="Bom dia" if now.hour < 12 else "Boa tarde" if now.hour < 18 else "Boa noite",
                 today=today, periods=(7, 30, 90), active_enrollments=len(active), active_course_count=len(set(active)),

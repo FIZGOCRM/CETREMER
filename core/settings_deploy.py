@@ -35,6 +35,11 @@ SESSION_COOKIE_HTTPONLY = True
 _environment = os.environ.get('GOMUT_ENVIRONMENT','production')
 if _environment not in {'production','homolog'}:
     raise ImproperlyConfigured('Unknown GOMUT_ENVIRONMENT')
+if _environment == "production":
+    NOTIFICATION_EMAIL_ENABLED = (
+        os.environ.get("GOMUT_NOTIFICATION_EMAIL_ENABLED") == "True"
+        and NOTIFICATION_EMAIL_FROM is not None
+    )
 SESSION_COOKIE_NAME = f'gomut_{_environment}_session'
 CSRF_COOKIE_NAME = f'gomut_{_environment}_csrf'
 SECURE_CONTENT_TYPE_NOSNIFF = True

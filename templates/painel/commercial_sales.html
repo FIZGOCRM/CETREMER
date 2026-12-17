@@ -1,0 +1,93 @@
+{% load cetremer %}
+
+<section class="gp-kpis" aria-label="Indicadores de venda">
+  {% include 'painel/partials/kpi.html' with icon='chart' title='Valor bruto confirmado' value=overview.confirmed_amount|brl hint='Valor cobrado antes de taxas' %}
+  {% include 'painel/partials/kpi.html' with icon='check-circle' title='Vendas confirmadas' value=overview.confirmed_count hint='Uma venda por pedido' %}
+  {% include 'painel/partials/kpi.html' with icon='clock' title='Aguardando pagamento' value=overview.pending_count hint='Pedidos em aberto' %}
+  {% include 'painel/partials/kpi.html' with icon='arrow-r' title='Pedidos estornados' value=overview.refunded_count hint=overview.refunded_amount|brl %}
+</section>
+
+{% if limited_period and overview.unknown_confirmation_count %}
+  <p class="gp-help gp-commercial__note">Pedidos confirmados sem data registrada aparecem na lista. Para incluí-los no total, selecione “Todo o histórico”.</p>
+{% endif %}
+
+{% include 'painel/commercial_history.html' %}
+
+<section class="gp-card gp-card--clip" aria-labelledby="commercial-orders">
+  <header class="gp-card__head">
+    <div>
+      <h2 class="gp-section-title" id="commercial-orders">Pedidos</h2>
+      <p class="gp-help">O período usa a data de confirmação quando disponível e a data do pedido nos demais casos.</p>
+    </div>
+    <span class="gp-badge gp-badge--neutral">{{ orders.paginator.count }} pedido{{ orders.paginator.count|pluralize }}</span>
+  </header>
+  <div class="gp-table-wrap" tabindex="0" role="region" aria-label="Tabela de pedidos">
+    <table class="gp-table gp-commercial__orders">
+      <thead>
+        <tr><th scope="col">Comprador</th><th scope="col">Curso ou turma</th><th scope="col">Pedido em</th><th scope="col">Confirmação</th><th scope="col">Pagamento</th><th scope="col">Valor bruto</th><th scope="col">Situação</th></tr>
+      </thead>
+      <tbody>
+        {% for row in order_rows %}
+          {% with order=row.order %}
+            <tr>
+              <td><strong>{{ order.name|default:order.email }}</strong>{% if order.name %}<small class="gp-help">{{ order.email }}</small>{% endif %}</td>
+              <td>
+                <strong>{{ order.product_title }}</strong>
+                {% if order.in_person_class %}<small class="gp-help">{{ order.class_label|default:order.in_person_class.registration_label }}</small>
+                {% elif order.class_label %}<small class="gp-help">{{ order.class_label }}</small>
+                {% endif %}
+                {% if row.extra_titles %}<small class="gp-help">Inclui {{ row.extra_titles|join:', ' }}</small>{% endif %}
+              </td>
+              <td class="gp-commercial__nowrap"><time datetime="{{ order.created_at|date:'c' }}">{{ order.created_at|date:'d/m/Y H:i' }}</time></td>
+              <td class="gp-commercial__nowrap">
+                {% if order.confirmed_at %}
+                  <time datetime="{{ order.confirmed_at|date:'c' }}">{{ order.confirmed_at|date:'d/m/Y H:i' }}</time>
+                {% elif order.status == 'PAID' or order.status == 'REFUNDED' %}Data indisponível
+                {% else %}—
+                {% endif %}
+              </td>
+              <td>{{ row.method|default:'—' }}{% if order.installment_count > 1 %}<small class="gp-help">{{ order.installment_count }} parcelas</small>{% endif %}</td>
+              <td class="gp-commercial__nowrap">{{ order.amount|brl }}</td>
+              <td><span class="gp-badge gp-badge--{{ row.status_level }}">{{ row.status }}</span></td>
+            </tr>
+          {% endwith %}
+        {% empty %}
+          <tr><td colspan="7" class="gp-empty">Nenhum pedido encontrado com estes filtros.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% if orders.paginator.num_pages > 1 %}
+    <nav class="gp-card__foot" aria-label="Páginas de pedidos">
+      <span>Página {{ orders.number }} de {{ orders.paginator.num_pages }}</span>
+      <div class="gp-actions">
+        {% if orders.has_previous %}<a class="btn btn--outline btn--sm" href="{% querystring page_query pagina=orders.previous_page_number %}">Anterior</a>{% endif %}
+        {% if orders.has_next %}<a class="btn btn--outline btn--sm" href="{% querystring page_query pagina=orders.next_page_number %}">Próxima</a>{% endif %}
+      </div>
+    </nav>
+  {% endif %}
+</section>
+
+<section class="gp-card gp-card--clip" aria-labelledby="commercial-products">
+  <header class="gp-card__head">
+    <div>
+      <h2 class="gp-section-title" id="commercial-products">Resultado por curso e turma</h2>
+      <p class="gp-help">O valor integral de cada pedido online fica no curso principal da compra.</p>
+    </div>
+  </header>
+  <div class="gp-table-wrap" tabindex="0" role="region" aria-label="Tabela de vendas por curso e turma">
+    <table class="gp-table gp-commercial__summary-table">
+      <thead><tr><th scope="col">Produto</th><th scope="col">Confirmados</th><th scope="col">Em aberto</th><th scope="col">Valor bruto confirmado</th></tr></thead>
+      <tbody>
+        {% for row in product_totals %}
+          <tr>
+            <td><strong>{{ row.title }}</strong>{% if row.detail %}<small class="gp-help">{{ row.detail }}</small>{% endif %}</td>
+            <td>{{ row.paid }}</td><td>{{ row.pending }}</td><td class="gp-commercial__nowrap">{{ row.total|brl }}</td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="4" class="gp-empty">Nenhum produto com pedidos no período.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>

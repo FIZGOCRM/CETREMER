@@ -270,12 +270,13 @@ def _apply_payment(checkout_id, payment):
 
 def fulfill_checkout(checkout, *, billing_type, payment_id):
     """Grant one access period per item inside the caller's payment transaction."""
+    checkout.confirmed_at = checkout.confirmed_at or timezone.now()
     if checkout.in_person_class_id:
         from .purchase_email import record_purchase_confirmation
 
         checkout.payment_id = payment_id
         checkout.status = STATUS.PAID
-        checkout.save(update_fields=["payment_id", "status"])
+        checkout.save(update_fields=["payment_id", "status", "confirmed_at"])
         record_purchase_confirmation(None, checkout, billing_type=billing_type, installments=checkout.installment_count)
         return
 
@@ -309,7 +310,7 @@ def fulfill_checkout(checkout, *, billing_type, payment_id):
         item.save(update_fields=["order"])
     checkout.payment_id = payment_id
     checkout.status = STATUS.PAID
-    checkout.save(update_fields=["payment_id", "status"])
+    checkout.save(update_fields=["payment_id", "status", "confirmed_at"])
     if checkout.is_catalog:
         from .purchase_email import record_purchase_confirmation
 

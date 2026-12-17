@@ -25,6 +25,10 @@ for name in ('DJANGO_DATABASE_PATH', 'DJANGO_MEDIA_ROOT'):
     if not os.environ.get(name) or not Path(os.environ[name]).is_absolute():
         raise ImproperlyConfigured(f'{name} must be an absolute persistent path.')
 DEBUG = False
+NOTIFICATION_EMAIL_ENABLED = (
+    os.environ.get("GOMUT_NOTIFICATION_EMAIL_ENABLED") == "True"
+    and NOTIFICATION_EMAIL_FROM is not None
+)
 GOMUT_DEMO_MODE = False
 ALLOWED_HOSTS = [*PUBLIC_PORTALS.values(), '127.0.0.1', 'localhost', '[::1]']
 CSRF_TRUSTED_ORIGINS = ['https://' + host for name, host in PUBLIC_PORTALS.items() if name != 'landing']
