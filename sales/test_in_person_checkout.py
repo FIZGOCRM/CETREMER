@@ -51,8 +51,8 @@ class InPersonCheckoutTests(TestCase):
         self.client.logout()
         return response["Location"].rstrip("/").rsplit("/", 1)[-1]
 
-    def payment_data(self, class_id, method="PIX"):
-        response = self.client.get(f"/inscricoes/acls/?turma={class_id}")
+    def payment_data(self, class_id, method="PIX", program="acls"):
+        response = self.client.get(f"/inscricoes/{program}/?turma={class_id}")
         self.assertEqual(response.status_code, 200)
         self.assertEqual(str(response.context["form"].initial["class_id"]), str(class_id))
         choice = next(key for key, _ in response.context["form"].fields["payment"].choices if key.startswith(method))
@@ -152,7 +152,7 @@ class InPersonCheckoutTests(TestCase):
         class_id = self.add_class(program="pals")
         path = "/inscricoes/pals/"
         self.assertContains(self.client.get(path), "gomut-tracking.js")
-        data = self.payment_data(class_id)
+        data = self.payment_data(class_id, program="pals")
         self.assertEqual(self.client.post(path, {**data, "cpf": "", "partner_opt_in": "yes"}).status_code, 400)
         self.assertFalse(HostedCheckout.objects.exists())
         status_url = self.client.post(path, data)["Location"]
