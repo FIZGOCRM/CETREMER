@@ -1,24 +1,5 @@
-<!doctype html>
-<html lang="pt-BR">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{% if refunded %}Pagamento estornado{% else %}Inscrição confirmada{% endif %} · CETREMER</title>
-</head>
-<body style="margin:0;padding:0;background-color:#F6F4F2;color:#1E1F22;font-family:Arial,Helvetica,sans-serif;-webkit-text-size-adjust:100%;">
-  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color:#F6F4F2;">
-    <tr>
-      <td align="center" style="padding:24px 12px;">
-        <!--[if mso]><table role="presentation" width="600" cellspacing="0" cellpadding="0"><tr><td><![endif]-->
-        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:600px;background-color:#FFFFFF;">
-          <tr>
-            <td style="padding:30px 24px;background-color:#141517;color:#FFFFFF;border-top:4px solid #C8372F;">
-              <p style="margin:0 0 18px;font-size:14px;line-height:20px;font-weight:bold;letter-spacing:2px;color:#FF8A80;">CETREMER</p>
-              <h1 style="margin:0;font-size:30px;line-height:36px;color:#FFFFFF;">{% if refunded %}Pagamento estornado{% else %}Inscrição confirmada{% endif %}</h1>
-              <p style="margin:10px 0 0;font-size:19px;line-height:25px;font-weight:bold;color:#FFFFFF;">{{ title }}</p>
-              {% if program %}<p style="margin:4px 0 0;font-size:15px;line-height:22px;color:#D6D6DA;">{{ program.name }}</p>{% endif %}
-            </td>
-          </tr>
+{% extends 'sales/transaction_email.html' %}
+{% block message %}
           <tr>
             <td style="padding:24px 24px 0;font-size:16px;line-height:24px;color:#34312F;">
               <p style="margin:0 0 8px;">Olá, {{ attendee }}.</p>
@@ -71,10 +52,4 @@
               {% endif %}
             </td>
           </tr>
-        </table>
-        <!--[if mso]></td></tr></table><![endif]-->
-      </td>
-    </tr>
-  </table>
-</body>
-</html>
+{% endblock %}

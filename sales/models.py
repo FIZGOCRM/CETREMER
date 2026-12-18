@@ -290,6 +290,7 @@ class HostedCheckout(models.Model):
     confirmed_at = models.DateTimeField(null=True, blank=True, db_index=True)
     payment_due_on = models.DateField(null=True, blank=True)
     resume_requested_at = models.DateTimeField(null=True, blank=True)
+    mentorship_term_months = models.PositiveSmallIntegerField(null=True, blank=True)
 
     class Meta:
         constraints = [
@@ -333,6 +334,22 @@ class HostedCheckout(models.Model):
         )
 
 
+class MentorshipInstallment(models.Model):
+    checkout = models.ForeignKey(HostedCheckout, on_delete=models.PROTECT, related_name="mentorship_installments")
+    number = models.PositiveSmallIntegerField()
+    gateway_id = models.CharField(max_length=100, unique=True)
+    due_on = models.DateField()
+    amount = models.DecimalField(max_digits=10, decimal_places=2)
+    status = models.CharField(max_length=60)
+    confirmed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ("number",)
+        constraints = [
+            models.UniqueConstraint(fields=("checkout", "number"), name="one_mentorship_installment_per_number"),
+        ]
+
+
 class HostedCheckoutItem(models.Model):
     checkout = models.ForeignKey(HostedCheckout, on_delete=models.CASCADE, related_name="items")
     course = models.ForeignKey(Course, on_delete=models.PROTECT)
@@ -347,3 +364,15 @@ class HostedCheckoutItem(models.Model):
             models.CheckConstraint(condition=models.Q(amount__gt=0, access_days__gt=0),
                                    name="hosted_checkout_item_positive"),
         ]
+
+
+class OperationsEmail(models.Model):
+    event = models.CharField(max_length=160)
+    recipient = models.EmailField()
+    headline = models.CharField(max_length=120)
+    facts = models.JSONField(default=list)
+    next_attempt_at = models.DateTimeField(default=timezone.now)
+    sent_at = models.DateTimeField(null=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["event", "recipient"], name="operations_email_event_recipient")]

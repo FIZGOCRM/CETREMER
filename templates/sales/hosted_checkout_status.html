@@ -11,10 +11,18 @@
 {% block content %}
 <main class="container course-body">
   <section class="card card--pad-lg stack gap-18">
-    <h1 class="section-card__title">{% if purchase.payment_overdue %}Pagamento vencido{% else %}{{ purchase.get_status_display }}{% endif %}</h1>
+    <h1 class="section-card__title">{% if purchase.mentorship_term_months and purchase.confirmed_at and purchase.status != "REFUNDED" and purchase.status != "CANCELED" %}Pagamento confirmado{% elif purchase.mentorship_term_months and request.GET.retorno == "asaas" and purchase.status == "PENDING" %}Estamos confirmando seu pagamento{% elif purchase.mentorship_term_months %}Parcelas da mentoria{% elif purchase.payment_overdue %}Pagamento vencido{% else %}{{ purchase.get_status_display }}{% endif %}</h1>
     <p>{{ purchase.product_title }} · {{ purchase.amount|brl }}</p>
     {% if purchase.class_label %}<p>Turma de {{ purchase.class_label }}</p>{% endif %}
-    {% if purchase.status == 'PENDING' %}
+    {% if purchase.mentorship_term_months %}
+      {% if request.GET.retorno == "asaas" and purchase.status == "PENDING" and not purchase.confirmed_at %}
+        <p>A confirmação do Asaas pode levar alguns instantes. Assim que ela chegar, sua matrícula será liberada e enviaremos as instruções para {{ purchase.email }}.</p>
+        <a href="{{ request.get_full_path }}" class="btn btn--secondary">Atualizar confirmação</a>
+        <script src="{% static 'js/mentorship-return.js' %}" defer></script>
+      {% else %}
+        {% include 'sales/mentorship_installments.html' %}
+      {% endif %}
+    {% elif purchase.status == 'PENDING' %}
       {% if purchase.payment_due_on %}<p>Vencimento em {{ purchase.payment_due_on|date:'d/m/Y' }}.</p>{% endif %}
       {% if purchase.payment_overdue %}<p>Consulte no Asaas se o pagamento desta cobrança ainda está disponível.</p>{% endif %}
       <p>{% if purchase.in_person_class_id %}A inscrição é confirmada após o pagamento no Asaas.{% else %}O acesso é liberado após a confirmação do Asaas.{% endif %}</p>

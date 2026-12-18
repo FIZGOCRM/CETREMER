@@ -14,6 +14,7 @@ from core.decorators import painel_required
 from courses.models import Course
 from painel.forms import CourseSaleForm
 from sales.models import AsaasSalesFees, Offer
+from sales.mentorship import OFFER_CODE as MENTORSHIP_OFFER_CODE
 from sales.sale_pricing import sale_estimates
 from users.models import User
 
@@ -28,7 +29,7 @@ def course_sale(request, course_id):
     saving = request.method == "POST"
     courses = Course.objects.select_for_update() if saving else Course.objects.all()
     course = get_object_or_404(courses, pk=course_id)
-    offers = course.offers.filter(kind=Offer.Kind.ONE_OFF).order_by("-pk")
+    offers = course.offers.filter(kind=Offer.Kind.ONE_OFF).exclude(code=MENTORSHIP_OFFER_CODE).order_by("-pk")
     active = list(offers.filter(is_active=True)[:2])
     if active:
         offer = active[0]

@@ -5,7 +5,8 @@ from uuid import UUID
 
 from django.conf import settings
 from django.core import signing
-from django.core.mail import send_mail
+from courses.templatetags.cetremer import brl
+from .transaction_email import send_transaction_email
 from django.db.models import Q
 from django.shortcuts import redirect, render
 from django.urls import reverse
@@ -31,11 +32,13 @@ RESEND_AFTER = timedelta(minutes=2)
 def _registrations():
     return HostedCheckout.objects.filter(
         is_catalog=True, environment=settings.ASAAS_ENVIRONMENT,
-        in_person_class__program__in=(InPersonClass.Program.ACLS, InPersonClass.Program.PALS),
+    ).filter(
+        Q(in_person_class__program__in=(InPersonClass.Program.ACLS, InPersonClass.Program.PALS))
+        | Q(mentorship_term_months__isnull=False),
     )
 
 
-def send_resume_link(purchase):
+def send_resume_link(purchase, *, initial=False):
     if not SiteSettings.load().email_host:
         return False
     try:
@@ -53,15 +56,18 @@ def send_resume_link(purchase):
 
     token = signing.dumps([str(purchase.pk), now.isoformat()], salt=TOKEN_SALT)
     path = reverse("resume_in_person_registration", args=[token])
+    subject = "Compra iniciada · Plantão Sem GPT" if purchase.mentorship_term_months else "Continue sua inscrição na CETREMER"
+    if initial and purchase.in_person_class_id:
+        subject = f"Compra iniciada · {purchase.product_title}"
+    note = ("Se já pagou por boleto, aguarde a compensação bancária. " if purchase.billing_types == ["BOLETO"]
+            else "Se já pagou, aguarde a confirmação do Asaas. ")
     try:
-        sent = send_mail(
-            "Continue sua inscrição na CETREMER",
-            "Você pode continuar o pagamento da sua inscrição usando este link:\n\n"
-            f"{origin}{path}\n\n"
-            "O link vale por 30 minutos e pode ser usado uma vez. "
-            "O pagamento continua com o valor e a forma selecionados na inscrição original.",
-            None, [purchase.email], fail_silently=True,
-        )
+        sent = send_transaction_email(subject, purchase.email, category="Sua compra",
+            headline="Aguardando pagamento", name=purchase.name,
+            paragraphs=["Se você está pagando no Asaas, basta concluir por lá. Se fechou a página ou teve dificuldade para pagar, use o botão abaixo."],
+            facts=[("Curso", purchase.product_title), ("Valor da compra", brl(purchase.amount))],
+            action="Continuar pagamento", url=origin + path,
+            note=note + "Este link de continuação vale por 30 minutos e pode ser usado uma vez.", fail_silently=True)
     except (OSError, ValueError):
         sent = 0
     if not sent:

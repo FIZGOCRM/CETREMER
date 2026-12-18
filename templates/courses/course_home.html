@@ -1,7 +1,22 @@
 {% extends 'base_membros.html' %}
-{% load cetremer %}
+{% load cetremer static %}
+{% block extra_css %}{{ block.super }}{% if welcome %}<link rel="stylesheet" href="{% static 'css/gomut/welcome.css' %}">{% endif %}{% endblock %}
+{% block extra_js %}{{ block.super }}{% if welcome %}<script src="{% static 'js/gomut/welcome.js' %}" defer></script>{% endif %}{% endblock %}
 {% block title %}{{ course.title }} · Início{% endblock %}
 {% block content %}
+{% if welcome %}
+<dialog class="welcome" id="course-welcome" aria-labelledby="welcome-title">
+  <form method="dialog"><button type="submit" class="welcome__close" aria-label="Fechar boas-vindas" autofocus>×</button></form>
+  <div class="welcome__mark" aria-hidden="true">✓</div>
+  <h2 id="welcome-title">Boas-vindas à {{ site.school_name }}!</h2>
+  <p>Sua mentoria já está disponível.</p>
+  <a class="welcome__course" href="{% url 'member_course' welcome.course.slug %}">
+    {% if welcome.course.cover_image %}<img src="{{ welcome.course.cover_image.url }}" alt="">{% endif %}
+    <span><strong>{{ welcome.course.title }}</strong><small>{{ welcome.total }} aula{{ welcome.total|pluralize }} · Ver mentoria →</small></span>
+  </a>
+  <form method="dialog"><button class="btn btn--light welcome__explore">Explorar a plataforma</button></form>
+</dialog>
+{% endif %}
 <div class="xp">
   <header class="xp-hero">
     <div class="xp-hero__art" aria-hidden="true">{% include 'partials/gomut/hero_art.html' %}</div>
