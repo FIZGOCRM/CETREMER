@@ -19,23 +19,19 @@ from .services import set_lesson_progress, plan_status
 def dashboard(request):
     if request.user.role != "STUDENT":
         return redirect("painel:dashboard")
-    student = request.user.student_profile
-    summary = member_summary(student)
-    items = summary['items']
-    hero_courses = sorted(
-        items,
-        key=lambda item: item["enrollment"].last_accessed_at or item["enrollment"].enrolled_at,
-        reverse=True,
+    from .area_aluno import enrollments_for, home_context
+    enrollments = sorted(
+        enrollments_for(request.user.student_profile),
+        key=lambda e: e.last_accessed_at or e.enrolled_at, reverse=True,
     )
-    active = [item["enrollment"] for item in hero_courses if item["access"].allowed]
+    active = [e for e in enrollments if access_decision(e).allowed]
     if not active:
         request.session.pop("active_course_slug", None)
-        return render(request, "courses/my_courses.html", {"my_courses": items})
-    from .experience_views import render_home
-    selected_slug = request.session.get("active_course_slug")
-    enrollment = next((item for item in active if item.course.slug == selected_slug), active[0])
+        return redirect("my_courses")
+    selected = request.session.get("active_course_slug")
+    enrollment = next((e for e in active if e.course.slug == selected), active[0])
     request.session["active_course_slug"] = enrollment.course.slug
-    return render_home(request, enrollment, hero_courses=hero_courses, summary=summary)
+    return render(request, "area_aluno/inicio.html", home_context(request, active, enrollment))
 
 
 
@@ -103,7 +99,8 @@ def lesson_detail(request, course_slug, lesson_id):
         return render(request, 'courses/lesson_locked.html', {'course': course, 'availability': availability}, status=403)
     if not getattr(request,"member_preview",False):
         enrollment.last_accessed_at = timezone.now()
-        enrollment.save(update_fields=["last_accessed_at"])
+        enrollment.last_lesson = lesson
+        enrollment.save(update_fields=["last_accessed_at", "last_lesson"])
     lessons = ordered_lessons(course)
     info = progress_info(student, course, lessons)
     completed_ids = set(

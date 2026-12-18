@@ -6,7 +6,7 @@
 <div class="es-rail__track">
 {% for c in rail.items %}
 {% if rail.kind == 'rank' %}
-<a class="es-rank es-card" href="{{ c.url }}" aria-label="Passo {{ forloop.counter }}: {{ c.aria }}"><span class="es-rank__num es-disp" aria-hidden="true">{{ forloop.counter }}</span><span class="es-art" style="--h:{{ c.hue }}">{% if c.cover_url %}<img src="{{ c.cover_url }}" alt="" width="240" height="360" loading="lazy">{% endif %}<span class="es-card__title es-disp">{{ c.title }}</span></span></a>
+<{% if c.is_locked %}div{% else %}a{% endif %} class="es-rank es-card{% if c.is_locked %} es-card--locked{% endif %}" {% if not c.is_locked %}href="{{ c.url }}"{% endif %} aria-label="Passo {{ forloop.counter }}: {{ c.aria }}"><span class="es-rank__num es-disp" aria-hidden="true">{{ forloop.counter }}</span><span class="es-art" style="--h:{{ c.hue }}">{% if c.cover_url %}<img src="{{ c.cover_url }}" alt="" width="240" height="360" loading="lazy">{% endif %}{% if c.is_locked %}<span class="es-card__kicker">{{ c.lock_label }}</span>{% endif %}<span class="es-card__title es-disp">{{ c.title }}</span></span></{% if c.is_locked %}div{% else %}a{% endif %}>
 {% else %}{% include "partials/area_aluno/card.html" %}{% endif %}
 {% endfor %}
 </div>

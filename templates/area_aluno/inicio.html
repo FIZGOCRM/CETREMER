@@ -1,0 +1,37 @@
+{% extends "base_area_aluno.html" %}
+{# Contexto: hero (Hero), switcher [Course resumido], rails [Rail], live (LiveEvent|None, reminded), sheets [Sheet] — MAPEAMENTO.md §3 #}
+{% block title %}Início{% endblock %}
+{% block es_class %}es--home{% endblock %}
+{% block content %}
+<main>
+<section class="es-hero" aria-labelledby="hero-t">
+<div class="es-hero__bg es-art" style="--h:{{ hero.hue }}">{% if hero.cover_url %}<img src="{{ hero.cover_url }}" alt="" width="1920" height="1080" fetchpriority="high">{% endif %}<svg class="es-ecg" aria-hidden="true"><use href="#ecg"></use></svg></div>
+<div class="es-hero__shade" aria-hidden="true"></div>
+<div class="es-hero__body">
+<p class="es-eyebrow">{{ hero.eyebrow }}</p>
+<h1 class="es-hero__title es-disp" id="hero-t">{{ hero.course.title }}</h1>
+{% if hero.subtitle %}<p class="es-hero__subtitle">{{ hero.subtitle }}</p>{% endif %}
+<p class="es-hero__meta">{% if hero.badge %}<span class="es-badge">{{ hero.badge }}</span>{% endif %}{{ hero.meta }}</p>
+{% if hero.synopsis %}<p class="es-hero__syn">{{ hero.synopsis|truncatechars:220 }}</p>{% endif %}
+{% if hero.resume %}<div class="es-resume"><div class="es-resume__row"><span>Módulo {{ hero.resume.module_n }} · {{ hero.resume.title }}</span><span>{{ hero.resume.left_label }}</span></div><div class="es-progress"><i style="width:{{ hero.resume.pct }}%"></i></div></div>{% endif %}
+<div class="es-actions">
+{% if hero.resume_url %}<a class="es-btn es-btn--light es-btn--lg" href="{{ hero.resume_url }}"><svg class="es-ico" aria-hidden="true"><use href="#i-play"></use></svg>{{ hero.resume_label }}</a>{% endif %}
+<a class="es-btn es-btn--dim es-btn--lg" href="?detalhe={{ hero.course.slug }}" data-es-sheet="{{ hero.course.slug }}"><svg class="es-ico" aria-hidden="true"><use href="#i-info"></use></svg>Mais informações</a>
+{% if hero.save_url and not request.member_preview %}<button class="es-rb es-rb--lg es-save" data-es-save="{{ hero.save_url }}" aria-pressed="{% if hero.saved %}true{% else %}false{% endif %}" aria-label="{% if hero.saved %}Tirar da minha lista{% else %}Adicionar à minha lista{% endif %}"><svg class="es-ico es-ico--off" aria-hidden="true"><use href="#i-plus"></use></svg><svg class="es-ico es-ico--on" aria-hidden="true"><use href="#i-check"></use></svg></button>{% endif %}
+</div></div>
+{% if switcher|length > 1 %}
+<nav class="es-switch" aria-label="Curso em destaque">{% for s in switcher %}<a href="{% url 'course_home' s.slug %}" aria-current="{% if s.slug == hero.course.slug %}true{% else %}false{% endif %}"><span class="es-art" style="--h:{{ s.hue }};display:block">{% if s.cover_url %}<img src="{{ s.cover_url }}" alt="" width="336" height="189" loading="lazy">{% endif %}</span><span>{{ s.title }}</span></a>{% endfor %}</nav>
+{% endif %}
+</section>
+<div class="es-rails">
+{% for rail in rails %}{% include "partials/area_aluno/rail.html" %}{% endfor %}
+{% if live %}
+<section class="es-live" aria-labelledby="live-t">
+<div style="flex:1 1 380px"><p class="es-live__tag">Ao vivo · {{ live.starts_at|date:"l, H\h" }}</p><h2 class="es-disp" id="live-t">{{ live.title }}</h2>{% if live.description %}<p style="margin:12px 0 0;max-width:560px;color:var(--c-text-2,#e5e5e5)">{{ live.description|truncatechars:180 }}</p>{% endif %}</div>
+{% if not request.member_preview %}<form data-es-live-reminder method="post" action="{% url 'live_remind' live.id %}">{% csrf_token %}<button class="es-btn es-btn--red"><svg class="es-ico" aria-hidden="true"><use href="#i-bell"></use></svg><span>{% if live_reminded %}Lembrete ativo{% else %}Me lembrar{% endif %}</span></button></form>{% endif %}
+</section>
+{% endif %}
+</div>
+</main>
+{% endblock %}
+{% block sheets %}{% for s in sheets %}{% include "partials/area_aluno/sheet.html" %}{% endfor %}{% endblock %}

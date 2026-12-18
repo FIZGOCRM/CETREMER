@@ -386,6 +386,7 @@ class ActivityEvent(models.Model):
 
 
 class Enrollment(models.Model):
+    last_lesson = models.ForeignKey(Lesson, null=True, blank=True, on_delete=models.SET_NULL, related_name='+')
     certificate_qualified_at = models.DateTimeField(null=True, blank=True)
     plan_started_on = models.DateField(null=True, blank=True)
     admin_note = models.TextField(blank=True)

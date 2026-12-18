@@ -79,7 +79,7 @@ def render_home(request, enrollment, **extra):
 
 @enrolled_page
 def home(request, enrollment):
-    return render_home(request, enrollment)
+    return redirect('dashboard')
 
 
 @enrolled_page
