@@ -1,8 +1,24 @@
 {% extends "base_area_aluno.html" %}
 {# Contexto: hero (Hero), switcher [Course resumido], rails [Rail], live (LiveEvent|None, reminded), sheets [Sheet] — MAPEAMENTO.md §3 #}
+{% load static %}
+{% block extra_css %}{{ block.super }}{% if welcome %}<link rel="stylesheet" href="{% static 'css/gomut/welcome.css' %}">{% endif %}{% endblock %}
+{% block extra_js %}{{ block.super }}{% if welcome %}<script src="{% static 'js/gomut/welcome.js' %}" defer></script>{% endif %}{% endblock %}
 {% block title %}Início{% endblock %}
 {% block es_class %}es--home{% endblock %}
 {% block content %}
+{% if welcome %}
+<dialog class="welcome" id="course-welcome" aria-labelledby="welcome-title">
+  <form method="dialog"><button type="submit" class="welcome__close" aria-label="Fechar boas-vindas" autofocus>×</button></form>
+  <div class="welcome__mark" aria-hidden="true">✓</div>
+  <h2 id="welcome-title">Boas-vindas à {{ site.school_name }}!</h2>
+  <p>Sua mentoria já está disponível.</p>
+  <a class="welcome__course" href="{% url 'member_course' welcome.course.slug %}">
+    {% if welcome.course.cover_image %}<img src="{{ welcome.course.cover_image.url }}" width="120" height="68" alt="">{% endif %}
+    <span><strong>{{ welcome.course.title }}</strong><small>{{ welcome.total }} aula{{ welcome.total|pluralize }} · Ver mentoria →</small></span>
+  </a>
+  <form method="dialog"><button class="es-btn es-btn--light welcome__explore">Explorar a plataforma</button></form>
+</dialog>
+{% endif %}
 <main>
 <section class="es-hero" aria-labelledby="hero-t">
 <div class="es-hero__bg es-art" style="--h:{{ hero.hue }}">{% if hero.cover_url %}<img src="{{ hero.cover_url }}" alt="" width="1920" height="1080" fetchpriority="high">{% endif %}<svg class="es-ecg" aria-hidden="true"><use href="#ecg"></use></svg></div>

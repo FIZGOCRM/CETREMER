@@ -68,6 +68,73 @@ class SalesFunnelTests(TestCase):
             ["lp_view", "enroll_click", "checkout_view"],
         )
 
+    @override_settings(ASAAS_ENVIRONMENT="production")
+    def test_mentorship_journey_and_payment_outcomes(self):
+        from decimal import Decimal
+        from uuid import uuid4
+        from courses.models import Course
+        from users.models import User
+        from painel.mentorship_reporting import mentorship_metrics
+        from sales.funnel import attribute_order
+        from sales.models import AsaasConnection, MentorshipInstallment
+
+        token = self.send(action="start", program="psgt", campaign="plantao").json()["token"]
+        for stage in ("video_play", "offer_view", "offer_view", "enroll_click", "checkout_view"):
+            response = self.send(origin=self.checkout if stage == "checkout_view" else self.landing,
+                                 action="event", token=token, program="psgt", stage=stage,
+                                 detail="vsl" if stage == "enroll_click" else "")
+            self.assertEqual(response.status_code, 204)
+        creator = User.objects.create_user(username="teacher", role=User.Role.CREATOR)
+        course = Course.objects.create(creator=creator.creator_profile, title="Plantão", slug="plantao-sem-gpt")
+        checkout = HostedCheckout.objects.create(course=course, browser_id=uuid4(), environment="production",
+            connection=AsaasConnection.objects.create(environment="production", verified_at=timezone.now()), billing_types=["BOLETO"],
+            amount=7200, installment_count=12, mentorship_term_months=12, confirmed_at=timezone.now())
+        attribute_order(checkout.pk, "psgt", token)
+        MentorshipInstallment.objects.create(checkout=checkout, number=1, amount=600, gateway_id="one",
+            due_on=timezone.localdate(), confirmed_at=timezone.now(), status="RECEIVED")
+        result = mentorship_metrics(1)
+        self.assertEqual(len(result["paths"]), 1)
+        for stage, detail in (("checkout_exit", ""), ("payment_selected", "PIX"), ("payment_selected", "BOLETO")):
+            self.assertEqual(self.send(origin=self.checkout, action="event", token=token, program="psgt",
+                                       stage=stage, detail=detail).status_code, 204)
+        revisit = mentorship_metrics(1)
+        self.assertEqual(revisit["exits"], 1)
+        self.assertEqual(revisit["methods"][0], ("Pix", 1, 0, 0, 0))
+        self.assertEqual(revisit["methods"][1], ("Boleto", 1, 1, 1, 0))
+        self.assertEqual(result["methods"][1], ("Boleto", 0, 1, 1, 0))
+        self.assertEqual((result["without_order"], result["conversion"]), (0, 100))
+        self.assertEqual([value for _, value, _ in result["steps"]], [1, 1, 1, 1, 1, 0, 0, 1])
+        self.assertIn(("Pagos", 1), result["outcomes"])
+        self.assertIn(("Pagos", 0), mentorship_metrics(1, "acls")["outcomes"])
+
+    def test_acls_and_pals_keep_separate_activity_and_payments(self):
+        from uuid import uuid4
+        from painel.mentorship_reporting import mentorship_metrics
+        from sales.models import AsaasConnection, SalesJourney
+
+        token = self.start()
+        for program, detail in (("acls", "curso"), ("pals", "final")):
+            self.assertEqual(self.send(action="event", token=token, program=program, stage="enroll_click",
+                                       detail=detail).status_code, 204)
+            self.assertEqual(self.send(origin=self.checkout, action="event", token=token, program=program,
+                                       stage="checkout_view").status_code, 204)
+        pals_class = InPersonClass.objects.create(program="pals", starts_on=self.turma.starts_on,
+            ends_on=self.turma.ends_on, location="Teste", amount=600)
+        connection = AsaasConnection.objects.create(environment="sandbox", verified_at=timezone.now())
+        for turma, method, paid in ((self.turma, "PIX", True), (pals_class, "BOLETO", False)):
+            HostedCheckout.objects.create(environment="sandbox", is_catalog=True, browser_id=uuid4(),
+                connection=connection, in_person_class=turma, amount=600, billing_types=[method],
+                confirmed_at=timezone.now() if paid else None, status="PAID" if paid else "PENDING",
+                funnel_journey=SalesJourney.objects.get())
+        acls, pals = (mentorship_metrics(1, program) for program in ("acls", "pals"))
+        self.assertEqual((acls["conversion"], pals["conversion"]), (100, 0))
+        self.assertEqual(dict(acls["buttons"])["Final da página"], 0)
+        self.assertEqual(dict(pals["buttons"])["Card do curso"], 0)
+        self.assertEqual((dict(acls["outcomes"])["Pagos"], dict(pals["outcomes"])["Pagos"]), (1, 0))
+        self.assertEqual((acls["methods"][0][2], pals["methods"][0][2]), (1, 0))
+        self.assertEqual(pals["methods"][1][2], 1)
+        self.assertNotIn("Primeiro pagamento confirmado", [label for _, label in pals["paths"][0]["timeline"]])
+
     def test_rejects_unapproved_origin_and_client_payment_events(self):
         from sales.models import SalesFunnelEvent, SalesJourney
 

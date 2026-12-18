@@ -1,6 +1,7 @@
 from django.core.management.base import BaseCommand, CommandError
 
 from sales.asaas_events import process_asaas_events
+from sales.operations_email import deliver_operations_emails
 from sales.purchase_email import retry_purchase_confirmations
 
 
@@ -18,3 +19,5 @@ class Command(BaseCommand):
         delivered = retry_purchase_confirmations(limit=min(limit, 5))
         if delivered:
             self.stdout.write(f"Purchase confirmations delivered: {delivered}")
+
+        deliver_operations_emails()

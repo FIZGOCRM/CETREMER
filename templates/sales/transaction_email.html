@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="pt-BR">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>{{ headline }} · Emergensimples</title></head>
+<body style="margin:0;background:#f2f2f3;color:#202125;font-family:Arial,Helvetica,sans-serif">
+<div style="display:none;max-height:0;overflow:hidden;mso-hide:all">{{ preview }}</div>
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0"><tr><td align="center" style="padding:24px 12px">
+<!--[if mso]><table role="presentation" width="580"><tr><td><![endif]-->
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:580px;background:#ffffff;border:1px solid #dfdfe2;border-radius:12px;overflow:hidden">
+<tr><td bgcolor="#151517" style="padding:22px 26px;border-top:4px solid #ed1b32;color:white;font-size:23px;letter-spacing:-1px"><strong>Emergen<span style="color:#ffffff">simples</span></strong></td></tr>
+<tr><td style="padding:26px 26px 0"><p style="margin:0 0 8px;color:#635d61;font-size:12px;font-weight:bold;letter-spacing:1.2px;text-transform:uppercase">{{ category }}</p><h1 style="margin:0;color:#17171a;font-size:29px;line-height:1.18">{{ headline }}</h1></td></tr>
+{% block message %}<tr><td style="padding:18px 26px 26px;font-size:16px;line-height:1.5">
+{% if name %}<p style="margin:0 0 12px">Olá, {{ name }}.</p>{% endif %}
+{% for paragraph in paragraphs %}<p style="margin:0 0 14px">{{ paragraph|linebreaksbr }}</p>{% endfor %}
+{% if facts %}<table width="100%" cellspacing="0" cellpadding="0" style="margin:18px 0;background:#f6f6f7;border-left:3px solid #ed1b32">{% for label,value in facts %}<tr><th scope="row" align="left" valign="top" style="padding:8px 12px;font-size:14px;color:#54545a">{{ label }}</th><td style="padding:8px 12px;font-size:14px;overflow-wrap:anywhere">{{ value }}</td></tr>{% endfor %}</table>{% endif %}
+{% if url %}<table role="presentation" cellspacing="0" cellpadding="0"><tr><td bgcolor="#bd1328" style="border-radius:6px;mso-padding-alt:13px 18px"><a href="{{ url }}" style="display:inline-block;padding:13px 18px;color:#fff;text-decoration:none;font-weight:bold">{{ action }}</a></td></tr></table>{% endif %}
+{% if note %}<p style="margin:16px 0 0;font-size:14px;color:#57575e">{{ note }}</p>{% endif %}
+</td></tr>{% endblock %}
+<tr><td style="border-top:1px solid #e5e5e7;padding:16px 26px;color:#64646c;font-size:12px;line-height:1.5">Mensagem automática da Emergensimples<br>CETREMER · Centro de Treinamento em Emergência</td></tr>
+</table><!--[if mso]></td></tr></table><![endif]--></td></tr></table></body></html>

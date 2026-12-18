@@ -5,6 +5,7 @@ from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.validators import MinValueValidator
 from django.db import models
+from django.utils import timezone
 
 from courses.models import Course
 from users.models import StudentProfile
@@ -226,6 +227,10 @@ class SalesJourney(models.Model):
 class SalesFunnelEvent(models.Model):
     class Stage(models.TextChoices):
         LP_VIEW = "lp_view", "Visita à landing page"
+        VIDEO_PLAY = "video_play", "Reprodução com som"
+        VIDEO_PROGRESS = "video_progress", "Progresso do vídeo"
+        CHECKOUT_EXIT = "checkout_exit", "Saída do formulário sem envio"
+        OFFER_VIEW = "offer_view", "Oferta liberada"
         ENROLL_CLICK = "enroll_click", "Clique em inscrição"
         CHECKOUT_VIEW = "checkout_view", "Entrada no checkout"
         CLASS_SELECTED = "class_selected", "Turma escolhida"
@@ -287,6 +292,9 @@ class HostedCheckout(models.Model):
     surcharge = models.DecimalField(max_digits=10, decimal_places=2, default=Decimal("0.00"))
     created_at = models.DateTimeField(auto_now_add=True)
     confirmed_at = models.DateTimeField(null=True, blank=True, db_index=True)
+    payment_due_on = models.DateField(null=True, blank=True)
+    resume_requested_at = models.DateTimeField(null=True, blank=True)
+    mentorship_term_months = models.PositiveSmallIntegerField(null=True, blank=True)
 
     class Meta:
         constraints = [
@@ -321,6 +329,30 @@ class HostedCheckout(models.Model):
     def product_title(self):
         return self.in_person_class.get_program_display() if self.in_person_class_id else self.course.title
 
+    @property
+    def payment_overdue(self):
+        return (
+            self.status == self.Status.PENDING
+            and self.payment_due_on is not None
+            and self.payment_due_on < timezone.localdate()
+        )
+
+
+class MentorshipInstallment(models.Model):
+    checkout = models.ForeignKey(HostedCheckout, on_delete=models.PROTECT, related_name="mentorship_installments")
+    number = models.PositiveSmallIntegerField()
+    gateway_id = models.CharField(max_length=100, unique=True)
+    due_on = models.DateField()
+    amount = models.DecimalField(max_digits=10, decimal_places=2)
+    status = models.CharField(max_length=60)
+    confirmed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ("number",)
+        constraints = [
+            models.UniqueConstraint(fields=("checkout", "number"), name="one_mentorship_installment_per_number"),
+        ]
+
 
 class HostedCheckoutItem(models.Model):
     checkout = models.ForeignKey(HostedCheckout, on_delete=models.CASCADE, related_name="items")
@@ -336,3 +368,15 @@ class HostedCheckoutItem(models.Model):
             models.CheckConstraint(condition=models.Q(amount__gt=0, access_days__gt=0),
                                    name="hosted_checkout_item_positive"),
         ]
+
+
+class OperationsEmail(models.Model):
+    event = models.CharField(max_length=160)
+    recipient = models.EmailField()
+    headline = models.CharField(max_length=120)
+    facts = models.JSONField(default=list)
+    next_attempt_at = models.DateTimeField(default=timezone.now)
+    sent_at = models.DateTimeField(null=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["event", "recipient"], name="operations_email_event_recipient")]

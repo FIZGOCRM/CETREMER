@@ -30,6 +30,8 @@ STATUS_LEVELS = {
     HostedCheckout.Status.FAILED: "danger",
     HostedCheckout.Status.REFUNDED: "info",
 }
+OVERDUE_STATUS = "OVERDUE"
+ORDER_STATUS_CHOICES = (*HostedCheckout.Status.choices, (OVERDUE_STATUS, "Vencido"))
 CLICK_POSITIONS = (("curso", "Card do curso"), ("turmas", "Seção de turmas"), ("final", "Fim da página"))
 CLICK_POSITION_CODES = tuple(code for code, _ in CLICK_POSITIONS)
 
@@ -55,7 +57,7 @@ class SalesReportFilters(forms.Form):
         widget=forms.TextInput(attrs={"class": "gp-input", "placeholder": "Ex. turma-marco"}),
     )
     situacao = forms.ChoiceField(
-        label="Situação", choices=(("", "Todas as situações"), *HostedCheckout.Status.choices),
+        label="Situação", choices=(("", "Todas as situações"), *ORDER_STATUS_CHOICES),
         required=False, widget=forms.Select(attrs={"class": "gp-select"}),
     )
 
@@ -101,11 +103,23 @@ def _filter_marketing(queryset, filters, prefix=""):
     return queryset
 
 
+def overdue_orders():
+    return Q(status=HostedCheckout.Status.PENDING, payment_due_on__lt=timezone.localdate())
+
+
+def filter_order_status(orders, status):
+    if status == OVERDUE_STATUS:
+        return orders.filter(overdue_orders())
+    if status == HostedCheckout.Status.PENDING:
+        return orders.filter(status=status).exclude(overdue_orders())
+    return orders.filter(status=status) if status else orders
+
+
 def _order_totals(orders):
     return orders.aggregate(
         count=Count("pk"),
         paid=Count("pk", filter=Q(status=HostedCheckout.Status.PAID)),
-        pending=Count("pk", filter=Q(status=HostedCheckout.Status.PENDING)),
+        pending=Count("pk", filter=Q(status=HostedCheckout.Status.PENDING) & ~overdue_orders()),
         refunded=Count("pk", filter=Q(status=HostedCheckout.Status.REFUNDED)),
         paid_amount=Sum("amount", filter=Q(status=HostedCheckout.Status.PAID), default=Decimal("0.00")),
         refunded_amount=Sum("amount", filter=Q(status=HostedCheckout.Status.REFUNDED), default=Decimal("0.00")),
@@ -123,7 +137,7 @@ def _payment_rows(orders):
         for row in orders.values("billing_types").annotate(
             count=Count("pk"),
             paid=Count("pk", filter=Q(status=HostedCheckout.Status.PAID)),
-            pending=Count("pk", filter=Q(status=HostedCheckout.Status.PENDING)),
+            pending=Count("pk", filter=Q(status=HostedCheckout.Status.PENDING) & ~overdue_orders()),
         ).order_by("-count", "billing_types")
     ]
 
@@ -131,8 +145,7 @@ def _payment_rows(orders):
 def filtered_sales_orders(filters):
     orders = _orders(filters).filter(created_at__gte=_period_start(filters["periodo"]))
     orders = _filter_marketing(orders, filters, "funnel_journey__")
-    if filters.get("situacao"):
-        orders = orders.filter(status=filters["situacao"])
+    orders = filter_order_status(orders, filters.get("situacao"))
     return orders.select_related("in_person_class", "funnel_journey").order_by("-created_at", "-id")
 
 
@@ -141,8 +154,8 @@ def order_rows(orders):
         {
             "order": order,
             "method": ", ".join(PAYMENT_LABELS.get(method, method) for method in order.billing_types),
-            "status_level": STATUS_LEVELS.get(order.status, "neutral"),
-            "status": order.get_status_display(),
+            "status_level": "warn" if order.payment_overdue else STATUS_LEVELS.get(order.status, "neutral"),
+            "status": "Vencido" if order.payment_overdue else order.get_status_display(),
         }
         for order in orders
     ]
@@ -201,6 +214,7 @@ def sales_funnel(filters):
     orders = _orders(filters)
     started = _period_start(filters["periodo"])
     journeys = _filter_marketing(SalesJourney.objects.filter(started_at__gte=started), filters)
+    journeys = journeys.exclude(events__program="psgt")
     by_course = SalesFunnelEvent.objects.all()
     program = filters["curso"] or (filters["turma"].program if filters["turma"] else "")
     if program:

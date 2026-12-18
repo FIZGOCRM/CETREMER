@@ -1,0 +1,19 @@
+{% extends 'base_public.html' %}
+{% block title %}Retomar inscrição na mentoria · CETREMER{% endblock %}
+{% block content %}
+<main class="container course-body">
+  <section class="card card--pad-lg stack gap-18">
+    <h1 class="section-card__title">Retome sua inscrição no Plantão Sem GPT</h1>
+    <p>Já existe uma inscrição com pagamento em aberto para <strong>{{ email }}</strong>.
+      Esta tentativa não gerou outra cobrança.</p>
+    <p>Como este navegador não foi reconhecido, usamos um link por e-mail para confirmar que a inscrição é sua.</p>
+    {% if sent %}
+      <p>Abra a mensagem <strong>“Compra iniciada · Plantão Sem GPT”</strong> e clique no link para continuar com a forma de pagamento escolhida na inscrição original.</p>
+      <p>O link vale por 30 minutos. Se não encontrar a mensagem na caixa de entrada, confira o spam ou o lixo eletrônico.</p>
+    {% else %}
+      <p><strong>Não conseguimos enviar o link agora.</strong> Sua inscrição continua em aberto. Volte ao formulário e tente novamente em alguns minutos.</p>
+      <a class="btn btn--secondary" href="{{ retry_url }}">Voltar para a inscrição</a>
+    {% endif %}
+  </section>
+</main>
+{% endblock %}

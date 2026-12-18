@@ -1,0 +1,24 @@
+{% extends 'base_public.html' %}
+{% block title %}Retomar inscrição · CETREMER{% endblock %}
+{% block content %}
+<main class="container course-body">
+  <section class="card card--pad-lg stack gap-18">
+    {% if invalid %}
+      <h1 class="section-card__title">Link indisponível</h1>
+      <p>Este link pode ter vencido ou já ter sido usado. Escolha sua turma e use o mesmo e-mail para solicitar outro.</p>
+      <div>
+        <a class="btn btn--secondary" href="{% url 'in_person_checkout' 'acls' %}">Turmas de ACLS</a>
+        <a class="btn btn--secondary" href="{% url 'in_person_checkout' 'pals' %}">Turmas de PALS</a>
+        <a class="btn btn--secondary" href="{% url 'mentorship_checkout' %}">Plantão Sem GPT</a>
+      </div>
+    {% else %}
+      <h1 class="section-card__title">Retomar inscrição</h1>
+      <p>Continue para abrir o pagamento da sua inscrição na CETREMER.</p>
+      <form method="post">
+        {% csrf_token %}
+        <button class="btn btn--primary" type="submit">Continuar pagamento</button>
+      </form>
+    {% endif %}
+  </section>
+</main>
+{% endblock %}

@@ -26,10 +26,15 @@ def dashboard(request):
     if not active:
         request.session.pop("active_course_slug", None)
         return redirect("my_courses")
+    welcome_slug = request.session.pop("welcome_course_slug", None) or request.GET.get("boas-vindas")
+    welcome = next((entry for entry in active if entry.course.slug == welcome_slug), None)
     selected = request.session.get("active_course_slug")
-    enrollment = next((e for e in active if e.course.slug == selected), active[0])
+    enrollment = welcome or next((entry for entry in active if entry.course.slug == selected), active[0])
     request.session["active_course_slug"] = enrollment.course.slug
-    return render(request, "area_aluno/inicio.html", home_context(request, active, enrollment))
+    context = home_context(request, active, enrollment)
+    if welcome:
+        context["welcome"] = context["hero"]
+    return render(request, "area_aluno/inicio.html", context)
 
 
 @login_required

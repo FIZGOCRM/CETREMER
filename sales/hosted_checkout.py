@@ -14,11 +14,13 @@ from django.utils import timezone
 from courses.models import AccessPeriod, Enrollment
 from users.first_access import issue_code
 from users.models import User
-from users.services import enroll_student, first_access_message, send_first_access_code
+from users.services import first_access_message, send_first_access_code
 
 from .asaas_connections import checkout_origin, client_for_connection, current_asaas_connection, webhook_config
 from .integrations.asaas.client import checkout_uuid, hosted_url
+from .operations_email import enroll_checkout_student
 from .integrations.asaas.errors import AsaasError
+from .mentorship import OFFER_CODE as MENTORSHIP_OFFER_CODE
 from .models import HostedCheckout, HostedCheckoutItem, Offer, Order, OrderBump, WebhookEvent
 
 
@@ -79,7 +81,7 @@ def connected_checkout(*, require_verified_webhook):
 def checkout_offer(course, *, connection=None):
     offers = list(Offer.objects.filter(
         course=course, kind=Offer.Kind.ONE_OFF, is_active=True, access_days__gt=0, amount__gt=0,
-    ).order_by("pk")[:2])
+    ).exclude(code=MENTORSHIP_OFFER_CODE).order_by("pk")[:2])
     if len(offers) != 1:
         return None
     offer = offers[0]
@@ -211,7 +213,9 @@ def open_hosted_checkout(checkout, *, client=None):
     except AsaasError as exc:
         # An uncertain response can still have created a session. Let the webhook recover it.
         if exc.code in {"request_rejected", "authentication_failed"}:
-            HostedCheckout.objects.filter(pk=checkout.pk, provider_id="", status=STATUS.PENDING).update(status=STATUS.FAILED)
+            if HostedCheckout.objects.filter(pk=checkout.pk, provider_id="", status=STATUS.PENDING).update(status=STATUS.FAILED):
+                from .operations_email import checkout_status
+                checkout_status(checkout, STATUS.FAILED)
         return
     _link_provider(checkout, result.gateway_id, result.url)
 
@@ -288,9 +292,9 @@ def fulfill_checkout(checkout, *, billing_type, payment_id):
         raise AsaasError("checkout_buyer_missing")
     for item in items:
         try:
-            user = enroll_student(
+            user = enroll_checkout_student(
                 course=item.course, student_id=checkout.buyer_id, email=checkout.email,
-                full_name=checkout.name, source="purchase",
+                full_name=checkout.name,
             )
         except ValidationError:
             raise AsaasError("checkout_student_unavailable") from None
@@ -374,7 +378,9 @@ def apply_checkout_event(event, *, client=None):
     if event.event_type == "CHECKOUT_CREATED":
         return
     if event.event_type in CLOSE_EVENTS:
-        HostedCheckout.objects.filter(pk=checkout.pk, status=STATUS.PENDING).update(status=CLOSE_EVENTS[event.event_type])
+        if HostedCheckout.objects.filter(pk=checkout.pk, status=STATUS.PENDING).update(status=CLOSE_EVENTS[event.event_type]):
+            from .operations_email import checkout_status
+            checkout_status(checkout, CLOSE_EVENTS[event.event_type])
         return
     if event.event_type in {"PAYMENT_PARTIALLY_REFUNDED", "PAYMENT_CHARGEBACK_REQUESTED"}:
         raise AsaasError("checkout_payment_review")

@@ -2,10 +2,11 @@ from datetime import timedelta
 from decimal import Decimal
 from types import SimpleNamespace
 from unittest.mock import patch
+from urllib.parse import urlparse
 
 from cryptography.fernet import Fernet
 from django.core import mail
-from django.test import TestCase, override_settings
+from django.test import Client, TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
@@ -67,6 +68,33 @@ class InPersonCheckoutTests(TestCase):
         self.assertContains(response, "2 de R$ 733,33 e última de R$ 733,34")
         self.assertContains(response, "data-registration-payment")
         self.assertContains(response, "in-person-checkout.js")
+
+    @patch("sales.in_person_checkout.open_catalog_checkout")
+    def test_another_browser_resumes_the_original_order_through_its_email(self, gateway):
+        class_id = self.add_class()
+        data = self.payment_data(class_id)
+        site = SiteSettings.load()
+        site.email_host = "smtp.example.test"
+        site.save(update_fields=["email_host"])
+        first = self.client.post("/inscricoes/acls/", data)
+        self.assertEqual(first.status_code, 302)
+        original = HostedCheckout.objects.get()
+        second_browser = Client()
+        self.assertEqual(second_browser.get(first["Location"]).status_code, 404)
+
+        self.assertContains(second_browser.post("/inscricoes/acls/", data), "Confira seu e-mail")
+        self.assertContains(second_browser.post("/inscricoes/acls/", data), "Confira seu e-mail")
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(mail.outbox[0].to, [original.email])
+        link = urlparse(next(line for line in mail.outbox[0].body.splitlines() if line.startswith("https://")))
+        self.assertEqual(link.netloc, "aluno.example.test")
+        self.assertContains(second_browser.get(link.path), "Continuar pagamento")
+        self.assertEqual(second_browser.get(first["Location"]).status_code, 404)
+        self.assertRedirects(second_browser.post(link.path), first["Location"])
+        self.assertEqual(self.client.get(first["Location"]).status_code, 200)
+        self.assertEqual(Client().post(link.path).status_code, 404)
+        self.assertEqual(HostedCheckout.objects.count(), 1)
+        gateway.assert_called_once()
 
     @override_settings(SALES_FUNNEL_ENABLED=True, SALES_FUNNEL_LANDING_ORIGINS=("https://cetremer.com.br",))
     @patch("sales.in_person_checkout.open_catalog_checkout")
@@ -141,10 +169,12 @@ class InPersonCheckoutTests(TestCase):
         self.assertFalse(Enrollment.objects.exists())
         self.assertFalse(User.objects.filter(email=purchase.email).exists())
         self.assertEqual(EmailLog.objects.filter(reference=str(purchase.pk)).count(), 1)
-        self.assertEqual(len(mail.outbox), 1)
-        self.assertEqual(mail.outbox[0].to, ["inscricao@example.test"])
-        self.assertIn("Três Lagoas", mail.outbox[0].body)
-        self.assertNotIn("/senha/", mail.outbox[0].body)
+        initiated, confirmed = mail.outbox
+        self.assertIn("Compra iniciada", initiated.subject)
+        self.assertIn("Emergensimples", initiated.alternatives[0].content)
+        self.assertEqual(confirmed.to, ["inscricao@example.test"])
+        self.assertIn("Três Lagoas", confirmed.body)
+        self.assertNotIn("/senha/", confirmed.body)
         self.assertNotContains(self.client.get(response["Location"]), "Acessar meu curso")
         self.assertEqual(self.client.post("/inscricoes/acls/", self.payment_data(class_id)).status_code, 400)
         self.assertEqual(HostedCheckout.objects.count(), 1)

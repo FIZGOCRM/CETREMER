@@ -1,0 +1,28 @@
+{% extends 'base_painel_gomut.html' %}
+{% load static %}
+{% block page_title_text %}Métricas de jornada{% endblock %}
+{% block page_title %}Métricas de jornada{% endblock %}
+{% block subtitle %}<p class="gp-subtitle">Navegação nas páginas dos cursos</p>{% endblock %}
+{% block page_class %}gp-sales-report{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'gomut/painel/sales-report.css' %}">{% endblock %}
+{% block content %}
+<form method="get" class="gp-card gp-card--pad gp-sales-report__filters">
+<label class="gp-field">Período<select class="gp-select" name="periodo">{% for key,label in periods.items %}<option value="{{ key }}" {% if key == period %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+<label class="gp-field">Curso<select class="gp-select" name="lp">{% for key,label in landings.items %}<option value="{{ key }}" {% if key == landing %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+<button class="btn btn--primary" type="submit">Aplicar filtros</button></form>
+<div class="gp-sales-report__grid">
+<section class="gp-card gp-card--pad"><h2 class="gp-section-title">Da visita ao pagamento</h2><p class="gp-help">Cada jornada com consentimento conta uma vez por etapa. {% if plantao %}Algumas começam diretamente no checkout.{% else %}Na página compartilhada, o primeiro clique identificado com o curso inicia a medição específica. Entradas diretas no checkout também contam.{% endif %}</p>
+<ol class="gp-sales-report__steps">{% for label,count,width in steps %}<li><span>{{ label }}</span><strong>{{ count }}</strong><span class="gp-sales-report__bar" aria-hidden="true"><span style="width:{{ width }}%"></span></span></li>{% endfor %}</ol>
+<p>Conversão do checkout <strong>{% if conversion is not None %}{{ conversion|floatformat:1 }}%{% else %}—{% endif %}</strong></p></section>
+<section class="gp-card gp-card--pad"><h2 class="gp-section-title">Interações na página</h2><dl class="gp-sales-report__totals">
+{% if plantao %}{% for mark,count in video %}<div><dt>Chegaram a {{ mark }}% do vídeo com som</dt><dd>{{ count }}</dd></div>{% endfor %}
+{% endif %}{% for label,count in buttons %}<div><dt>{{ label }}</dt><dd>{{ count }}</dd></div>{% endfor %}</dl>
+<h2 class="gp-section-title">Saída do checkout</h2><dl class="gp-sales-report__totals"><div><dt>Saíram do formulário sem enviar</dt><dd>{{ exits }}</dd></div><div><dt>Abriram o checkout e seguem sem pedido vinculado</dt><dd>{{ without_order }}</dd></div></dl>
+<p class="gp-help">A saída é registrada quando o navegador avisa que deixou a página. Atualizar a página também pode gerar esse evento. A pessoa pode voltar e pagar depois.</p></section></div>
+<section class="gp-card gp-card--pad"><h2 class="gp-section-title">Forma de pagamento</h2><p class="gp-help">Seleções contam jornadas. As demais colunas contam pedidos iniciados no período, inclusive quando não há jornada vinculada.</p>
+<div class="gp-table-wrap"><table class="gp-table"><thead><tr><th>Método</th><th>Selecionaram</th><th>Pedidos</th><th>Pagos</th><th>Aguardando pagamento</th></tr></thead><tbody>{% for label,selected,total,paid,pending in methods %}<tr><th>{{ label }}</th><td>{{ selected }}</td><td>{{ total }}</td><td>{{ paid }}</td><td>{{ pending }}</td></tr>{% endfor %}</tbody></table></div>
+<dl class="gp-sales-report__totals">{% for label,count in outcomes %}<div><dt>{{ label }}</dt><dd>{{ count }}</dd></div>{% endfor %}</dl></section>
+<section class="gp-card gp-card--pad"><h2 class="gp-section-title">Jornadas recentes</h2><p class="gp-help">Abra uma das últimas 20 jornadas para ver o horário da primeira ocorrência de cada ação.</p>
+{% for path in paths %}<details><summary>{{ path.start|date:'d/m H:i:s' }} · {{ path.status }}</summary>
+<ol class="gp-sales-report__steps">{% for when,label in path.timeline %}<li><span>{{ label }}</span><time>{{ when|date:'d/m H:i:s' }}</time></li>{% endfor %}</ol></details>{% empty %}<p>Nenhuma jornada medida no período.</p>{% endfor %}</section>
+{% endblock %}

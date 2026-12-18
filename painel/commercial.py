@@ -15,7 +15,9 @@ from courses.models import AccessPeriod, Course, Enrollment
 from sales.hosted_checkout import PAYMENT_LABELS
 from sales.models import HostedCheckout, InPersonClass
 
-from .sales_reporting import PERIODS, PROGRAMS, PROGRAM_CODES, order_rows
+from .sales_reporting import (
+    ORDER_STATUS_CHOICES, PERIODS, PROGRAMS, PROGRAM_CODES, filter_order_status, order_rows, overdue_orders,
+)
 
 
 PAID = HostedCheckout.Status.PAID
@@ -49,7 +51,7 @@ class CommercialFilters(forms.Form):
         queryset=InPersonClass.objects.none(), widget=forms.Select(attrs={"class": "gp-select"}),
     )
     situacao = forms.ChoiceField(
-        label="Situação", required=False, choices=(("", "Todas"), *HostedCheckout.Status.choices),
+        label="Situação", required=False, choices=(("", "Todas"), *ORDER_STATUS_CHOICES),
         widget=forms.Select(attrs={"class": "gp-select"}),
     )
     meio = forms.ChoiceField(
@@ -105,7 +107,8 @@ def _summary(orders, days):
     return orders.aggregate(
         confirmed_count=Count("pk", filter=confirmed),
         confirmed_amount=Sum("amount", filter=confirmed, default=Decimal("0.00")),
-        pending_count=Count("pk", filter=Q(status=PENDING)),
+        pending_count=Count("pk", filter=Q(status=PENDING) & ~overdue_orders()),
+        overdue_count=Count("pk", filter=overdue_orders()),
         refunded_count=Count("pk", filter=Q(status=REFUNDED)),
         refunded_amount=Sum("amount", filter=Q(status=REFUNDED), default=Decimal("0.00")),
         unknown_confirmation_count=Count("pk", filter=Q(status=PAID, confirmed_at__isnull=True)),
@@ -128,8 +131,7 @@ def filtered_orders(filters):
         orders = orders.filter(in_person_class=filters["turma"])
     if filters["curso"]:
         orders = orders.filter(course=filters["curso"])
-    if filters.get("situacao"):
-        orders = orders.filter(status=filters["situacao"])
+    orders = filter_order_status(orders, filters.get("situacao"))
     if filters.get("meio"):
         orders = orders.filter(billing_types__0=filters["meio"])
     if filters["busca"]:
@@ -143,7 +145,7 @@ def sales_summary(orders, days):
 
 
 def commercial_order_listing(orders):
-    return orders.select_related("course", "in_person_class").prefetch_related("items").order_by(
+    return orders.select_related("course", "in_person_class").prefetch_related("items", "mentorship_installments").order_by(
         Coalesce("confirmed_at", "created_at").desc(), "-pk",
     )
 
@@ -153,6 +155,10 @@ def commercial_order_rows(orders):
     for row in rows:
         order = row["order"]
         row["extra_titles"] = [item.name for item in order.items.all() if item.course_id != order.course_id]
+        if order.mentorship_term_months:
+            paid = [item.amount for item in order.mentorship_installments.all() if item.confirmed_at]
+            row["mentorship_received"] = sum(paid, Decimal("0.00"))
+            row["mentorship_paid_count"] = len(paid)
     return rows
 
 
@@ -162,7 +168,7 @@ def product_totals(orders, days):
         paid &= Q(confirmed_at__isnull=False)
     groups = orders.values("course_id", "course__title", "in_person_class_id").annotate(
         paid=Count("pk", filter=paid),
-        pending=Count("pk", filter=Q(status=PENDING)),
+        pending=Count("pk", filter=Q(status=PENDING) & ~overdue_orders()),
         total=Sum("amount", filter=paid, default=Decimal("0.00")),
     ).order_by("-total", "-paid", "course__title", "in_person_class_id")
     groups = list(groups)

@@ -24,6 +24,7 @@ from .funnel import attribute_order
 from .hosted_checkout import BROWSER_SESSION, PAYMENT_LABELS, checkout_route, connected_checkout
 from .integrations.asaas.errors import AsaasError
 from .models import AsaasSalesFees, HostedCheckout, InPersonClass
+from .registration_resume import RESUMED_REGISTRATIONS, send_resume_link
 from .sale_pricing import installment_amounts
 from .views import BuyerForm
 
@@ -114,7 +115,9 @@ def _prepare_registration(*, connection, selected, browser_id, name, email, paym
     if existing:
         if existing.status != HostedCheckout.Status.PENDING:
             raise ValidationError("Já existe uma inscrição concluída para este e-mail nesta turma.")
-        if existing.browser_id != browser_id or existing.connection_id != connection.pk:
+        if existing.connection_id != connection.pk or (
+            current.program == InPersonClass.Program.PILOT and existing.browser_id != browser_id
+        ):
             raise ValidationError("Há uma inscrição aguardando pagamento. Retome na sessão original ou fale com a equipe.")
         return existing, False
 
@@ -197,12 +200,23 @@ def in_person_checkout(request, program):
                     form.add_error(None, "A inscrição está sendo processada. Aguarde e tente novamente.")
                     status = 503
                 else:
+                    if (
+                        not created and purchase.browser_id != UUID(request.session[BROWSER_SESSION])
+                        and str(purchase.pk) not in request.session.get(RESUMED_REGISTRATIONS, [])
+                    ):
+                        sent = send_resume_link(purchase)
+                        return render(request, "sales/registration_resume_sent.html", {
+                            "sent": sent, "retry_url": f"{request.path}?turma={selected.pk}",
+                        }, status=200 if sent else 503)
                     if created:
                         try:
                             open_catalog_checkout(purchase, document=data["cpf"])
                         except AsaasError:
                             pass
                         if not pilot:
+                            purchase.refresh_from_db()
+                            if purchase.hosted_url:
+                                send_resume_link(purchase, initial=True)
                             attribute_order(purchase.pk, program, request.POST.get("funnel_token"))
                     return redirect(checkout_route(purchase))
             form.data["cpf"] = ""

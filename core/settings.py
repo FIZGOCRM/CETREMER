@@ -162,6 +162,9 @@ GOMUT_DEMO_MODE = os.environ.get('GOMUT_DEMO_MODE', 'False').lower() in ('true',
 
 # O ambiente do Asaas é definido no servidor. Campos históricos não são utilizados.
 # Consultas, webhook e abertura de vendas têm controles independentes.
+OPERATIONS_EMAIL_RECIPIENTS = tuple(dict.fromkeys(
+    address.strip().lower() for address in os.environ.get("GOMUT_OPERATIONS_EMAILS", "").split(",") if address.strip()
+))
 ASAAS_ENVIRONMENT = os.environ.get('ASAAS_ENVIRONMENT', 'sandbox')
 ASAAS_API_ENABLED = os.environ.get('ASAAS_API_ENABLED', 'False').lower() in ('true', '1', 'yes')
 ASAAS_API_KEY = os.environ.get('ASAAS_API_KEY', '')
@@ -172,6 +175,8 @@ ASAAS_WEBHOOK_EMAIL = os.environ.get('ASAAS_WEBHOOK_EMAIL', '')
 ASAAS_CHECKOUT_ORIGIN = os.environ.get('ASAAS_CHECKOUT_ORIGIN', '')
 ASAAS_CHECKOUT_MODE = os.environ.get('ASAAS_CHECKOUT_MODE', 'off')
 ASAAS_CATALOG_CHECKOUT_ENABLED = os.environ.get('ASAAS_CATALOG_CHECKOUT_ENABLED', '').lower() in ('true', '1', 'yes')
+ASAAS_MENTORSHIP_CHECKOUT_ENABLED = os.environ.get('ASAAS_MENTORSHIP_CHECKOUT_ENABLED', '') == '1'
+ASAAS_MENTORSHIP_NOTICES_ENABLED = os.environ.get('ASAAS_MENTORSHIP_NOTICES_ENABLED', '') == '1'
 ASAAS_IN_PERSON_CHECKOUT_ENABLED = os.environ.get('ASAAS_IN_PERSON_CHECKOUT_ENABLED', '').lower() in ('true', '1', 'yes')
 ASAAS_IN_PERSON_PILOT_EMAIL = os.environ.get('ASAAS_IN_PERSON_PILOT_EMAIL', '').strip()
 SALES_FUNNEL_ENABLED = os.environ.get("SALES_FUNNEL_ENABLED", "0") == "1"

@@ -7,13 +7,14 @@ from uuid import UUID
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import transaction
+from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.debug import sensitive_variables
 
 from courses.templatetags.cetremer import brl
 from users.models import User
 
-from .asaas_connections import client_for_connection
+from .asaas_connections import checkout_origin, client_for_connection
 from .hosted_checkout import CONFIRMED_STATES, _apply_refund, fulfill_checkout
 from .integrations.asaas.errors import AsaasError
 from .models import AsaasSalesFees, HostedCheckout, HostedCheckoutItem
@@ -104,24 +105,36 @@ def open_catalog_checkout(checkout, *, document):
         due_on = timezone.localdate() + timedelta(days=3)
         if checkout.in_person_class_id:
             due_on = min(due_on, checkout.in_person_class.starts_on)
+        options = {}
+        if checkout.mentorship_term_months:
+            options["return_url"] = checkout_origin() + reverse("hosted_checkout_status", args=[checkout.pk]) + "?retorno=asaas"
         invoice = client.create_catalog_payment(
             checkout.pk, customer=customer, billing_type=checkout.billing_types[0],
-            count=checkout.installment_count, amount=checkout.amount,
+            count=checkout.installment_count, amount=checkout.amount, **options,
             due_on=due_on, title=checkout.product_title if checkout.in_person_class_id else checkout.items.get().name,
         )
     except AsaasError as error:
         if error.code in {"request_rejected", "authentication_failed"}:
-            HostedCheckout.objects.filter(pk=checkout.pk, payment_id="", status=STATUS.PENDING).update(status=STATUS.FAILED)
+            if HostedCheckout.objects.filter(pk=checkout.pk, payment_id="", status=STATUS.PENDING).update(status=STATUS.FAILED):
+                from .operations_email import checkout_status
+                checkout_status(checkout, STATUS.FAILED)
         return
-    _link_invoice(checkout, invoice)
+    _link_invoice(checkout, invoice, due_on=due_on)
+    if checkout.mentorship_term_months:
+        from .mentorship import sync_mentorship_payment
+
+        checkout.refresh_from_db()
+        payment_id, group, payments = _read_invoice(checkout, client.get_payment(invoice.payment_id), client)
+        sync_mentorship_payment(checkout.pk, payments, payment_id=payment_id, group=group)
 
 
-def _link_invoice(checkout, invoice):
+def _link_invoice(checkout, invoice, *, due_on):
     matched = HostedCheckout.objects.filter(
         pk=checkout.pk, payment_id__in=("", invoice.payment_id),
         gateway_installment_id__in=("", invoice.installment_id or ""),
     ).update(
         payment_id=invoice.payment_id, gateway_installment_id=invoice.installment_id or "", hosted_url=invoice.url,
+        payment_due_on=due_on,
     )
     if not matched:
         raise AsaasError("catalog_invoice_mismatch")
@@ -140,11 +153,15 @@ def recover_catalog_invoice(checkout):
     possible = [record for record in candidates.payments if record.installment_number in (None, 1)]
     if len(possible) != 1 or len(candidates.payments) != checkout.installment_count:
         raise AsaasError("catalog_invoice_mismatch")
-    payment_id, group, _ = _read_invoice(checkout, possible[0], client)
+    payment_id, group, payments = _read_invoice(checkout, possible[0], client)
     invoice = client.get_catalog_invoice(payment_id)
     if (invoice.installment_id or "") != group:
         raise AsaasError("catalog_invoice_mismatch")
-    _link_invoice(checkout, invoice)
+    _link_invoice(checkout, invoice, due_on=possible[0].due_on)
+    if checkout.mentorship_term_months:
+        from .mentorship import sync_mentorship_payment
+
+        sync_mentorship_payment(checkout.pk, payments, payment_id=payment_id, group=group)
 
 
 def _matched_payment(checkout, payment):
@@ -236,6 +253,8 @@ def apply_catalog_event(event, *, client=None):
         raise AsaasError("checkout_payment_review")
     if checkout.status == STATUS.REFUNDED:
         return True
+    if checkout.mentorship_term_months and checkout.status == STATUS.CANCELED and event.event_type == "PAYMENT_DELETED":
+        return True
     api = client or client_for_connection(event.connection)
     if api.config.environment != checkout.environment:
         raise AsaasError("environment_mismatch")
@@ -246,5 +265,10 @@ def apply_catalog_event(event, *, client=None):
         raise AsaasError("checkout_payment_review")
     source = api.get_payment(event.resource_id)
     payment_id, group, payments = _read_invoice(checkout, source, api)
+    if checkout.mentorship_term_months:
+        from .mentorship import sync_mentorship_payment
+
+        sync_mentorship_payment(checkout.pk, payments, payment_id=payment_id, group=group)
+        return True
     _apply_invoice(checkout.pk, payment_id=payment_id, group=group, payments=payments, event_type=event.event_type)
     return True

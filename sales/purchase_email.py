@@ -15,9 +15,11 @@ from django.views.decorators.debug import sensitive_variables
 
 from courses.templatetags.cetremer import brl
 from users.models import EmailLog, SiteSettings, User
-from users.notifications import PURCHASE_CONFIRMATION_KIND, available_email_deliveries, claim_email_delivery
+from users.notifications import MENTORSHIP_APPROVAL_KIND, PURCHASE_CONFIRMATION_KIND, available_email_deliveries, claim_email_delivery
 
 from .asaas_connections import checkout_origin
+from .transaction_email import send_transaction_email
+from .mentorship_activation import activation_token
 from .models import HostedCheckout, InPersonClass
 
 
@@ -76,12 +78,24 @@ def _in_person_context(checkout):
     }
 
 
+@transaction.atomic
 def record_purchase_confirmation(user, checkout, *, billing_type, installments):
     """Persist the receipt in the same transaction that confirms the purchase."""
-    if checkout.status != HostedCheckout.Status.PAID:
+    mentorship = bool(checkout.mentorship_term_months and checkout.confirmed_at)
+    if checkout.status != HostedCheckout.Status.PAID and not mentorship:
         raise ValueError("O e-mail de compra exige um pagamento confirmado.")
+    subject = "Pagamento confirmado na CETREMER"
     if checkout.in_person_class_id:
         details = render_to_string("sales/in_person_confirmation.txt", _in_person_context(checkout)).strip()
+        subject = "Inscrição confirmada na CETREMER"
+    elif mentorship and installments > 1:
+        first = checkout.mentorship_installments.get(number=1)
+        details = (
+            f"A primeira parcela da {checkout.product_title} foi confirmada. Seu acesso está liberado.\n\n"
+            f"Primeira parcela paga: {brl(first.amount)}\n"
+            f"Valor total contratado: {brl(checkout.amount)} em {installments} parcelas\n\n"
+            "Para consultar as próximas parcelas, entre na sua conta e abra Parcelas da mentoria."
+        )
     else:
         details = render_to_string("sales/purchase_receipt.txt", {
             "titles": checkout.items.order_by("pk").values_list("name", flat=True),
@@ -90,30 +104,78 @@ def record_purchase_confirmation(user, checkout, *, billing_type, installments):
             "reference": checkout.pk,
             "class_label": checkout.class_label,
         }).strip()
+    if mentorship:
+        approval_details = details
+        details = "Sua matrícula no Plantão Sem GPT está ativa. Abra o link abaixo para acessar a plataforma."
+        subject = "Seu acesso ao Plantão Sem GPT"
     receipt, created = EmailLog.objects.get_or_create(
         kind=PURCHASE_CONFIRMATION_KIND, reference=str(checkout.pk),
         defaults={
             "user": user, "body": details,
-            "subject": "Inscrição confirmada na CETREMER" if checkout.in_person_class_id else "Pagamento confirmado na CETREMER",
+            "subject": subject,
         },
     )
     if receipt.user_id != getattr(user, "pk", None):
         raise ValueError("O registro da compra pertence a outro aluno.")
     if created:
+        if mentorship:
+            approval = EmailLog.objects.create(
+                kind=MENTORSHIP_APPROVAL_KIND, reference=str(checkout.pk), user=user,
+                subject="Compra autorizada · Plantão Sem GPT", body=approval_details,
+            )
+            transaction.on_commit(partial(_deliver_purchase_confirmation, approval.pk), robust=True)
         transaction.on_commit(partial(_deliver_purchase_confirmation, receipt.pk), robust=True)
 
 
-@sensitive_variables("body", "token", "activation_url")
+@sensitive_variables("body", "token", "activation_url", "code")
 def _send_receipt(receipt, checkout):
+    if receipt.kind == MENTORSHIP_APPROVAL_KIND:
+        if checkout.status == HostedCheckout.Status.REFUNDED:
+            return send_transaction_email("Pagamento estornado · Plantão Sem GPT", checkout.email,
+                category="Sua compra", headline="Pagamento estornado", paragraphs=["Seu pagamento foi estornado."],
+                facts=[("Curso", checkout.product_title)])
+        count = checkout.installment_count
+        facts = [("Curso", checkout.product_title), ("Forma de pagamento", _payment_method(checkout.billing_types[0], count))]
+        if count > 1:
+            first = checkout.mentorship_installments.get(number=1)
+            facts.extend([("Primeira parcela paga", brl(first.amount)), ("Parcelamento", f"{count} parcelas"),
+                          ("Total contratado", brl(checkout.amount))])
+        else:
+            facts.append(("Total pago", brl(checkout.amount)))
+        return send_transaction_email(receipt.subject, checkout.email, category="Sua compra",
+            headline="Pagamento confirmado", name=checkout.name,
+            paragraphs=["O Asaas confirmou o pagamento da primeira parcela." if count > 1 else "O Asaas confirmou seu pagamento."],
+            facts=facts, action="Ver fatura no Asaas", url=checkout.hosted_url,
+            note="Você receberá as instruções para entrar na mentoria em um e-mail separado.")
     if checkout.in_person_class_id:
         context = _in_person_context(checkout)
         subject = "Pagamento estornado na CETREMER" if context["refunded"] else receipt.subject
+        context.update(category="Sua inscrição presencial", headline=subject, preview=checkout.product_title)
         body = render_to_string("sales/in_person_confirmation.txt", context).strip()
         message = EmailMultiAlternatives(subject=subject, body=body, to=[checkout.email])
         message.attach_alternative(render_to_string("sales/in_person_confirmation.html", context), "text/html")
         return message.send(fail_silently=False)
 
     user = receipt.user
+    if checkout.mentorship_term_months and checkout.status != HostedCheckout.Status.REFUNDED:
+        if not (user and user.is_active and user.role == User.Role.STUDENT and user.email.casefold() == checkout.email.casefold()):
+            return False
+        origin = checkout_origin()
+        existing = user.has_usable_password()
+        if existing:
+            url = origin + reverse("member_course", args=[checkout.course.slug])
+        else:
+            uid = urlsafe_base64_encode(force_bytes(user.pk))
+            token = activation_token(checkout.pk).make_token(user)
+            url = origin + reverse("mentorship_activation", args=[checkout.pk, uid, token])
+        return send_transaction_email("Seu acesso ao Plantão Sem GPT", checkout.email,
+            category="Área do aluno", headline="Sua mentoria está disponível", name=checkout.name,
+            paragraphs=["Entre com sua senha para acessar suas aulas." if existing else
+                        "Crie sua senha para entrar na Emergensimples e começar o Plantão Sem GPT."],
+            facts=[("Mentoria", checkout.product_title), ("E-mail de acesso", user.email)],
+            action="Acessar minha mentoria" if existing else "Criar minha senha",
+            url=url,
+            note="" if existing else "O link é pessoal e pode ser usado uma vez para criar sua senha.")
     body = receipt.body
     if checkout.status == HostedCheckout.Status.REFUNDED:
         body += "\n\nEste pagamento foi estornado."
@@ -150,7 +212,7 @@ def _deliver_purchase_confirmation(log_id, *, smtp_configured=False):
         pass
     finally:
         EmailLog.objects.filter(pk=log_id, delivery_token=token).update(
-            status=status, delivery_token="", delivery_claimed_at=None if status == "sent" else timezone.now(),
+            status=status, delivery_token="", delivery_claimed_at=timezone.now(),
         )
     return status == "sent"
 
@@ -159,7 +221,7 @@ def retry_purchase_confirmations(*, limit=20):
     """Retry a bounded batch and return the number delivered by this worker."""
     if not SiteSettings.load().email_host:
         return 0
-    pending = EmailLog.objects.filter(kind=PURCHASE_CONFIRMATION_KIND).exclude(status="sent")
+    pending = EmailLog.objects.filter(kind__in=[MENTORSHIP_APPROVAL_KIND, PURCHASE_CONFIRMATION_KIND]).exclude(status="sent")
     log_ids = list(pending.filter(available_email_deliveries(timezone.now())).order_by(
         F("delivery_claimed_at").asc(nulls_first=True), "pk",
     ).values_list("pk", flat=True)[:limit])

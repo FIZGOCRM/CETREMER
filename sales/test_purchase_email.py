@@ -6,7 +6,7 @@ from uuid import uuid4
 
 from django.core import mail
 from django.db import transaction
-from django.test import TestCase, override_settings
+from django.test import Client, TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
@@ -70,13 +70,17 @@ class PurchaseConfirmationTests(TestCase):
         self.assertEqual(receipt.status, "sent")
         self.assertNotIn(activation, receipt.body)
 
-        redirect = self.client.get(activation)
+        self.client = Client(enforce_csrf_checks=True)
+        redirect = self.client.get(activation, secure=True)
         self.assertEqual(redirect.status_code, 302)
         self.assertEqual(redirect.headers["Referrer-Policy"], "no-referrer")
         self.assertNotEqual(activation, redirect.url)
+        form = self.client.get(redirect.url, secure=True)
+        self.assertEqual(form.headers["Referrer-Policy"], "same-origin")
         response = self.client.post(redirect.url, {
+            "csrfmiddlewaretoken": form.context["csrf_token"],
             "new_password1": "A strong password #981", "new_password2": "A strong password #981",
-        })
+        }, secure=True, HTTP_ORIGIN="https://testserver")
         self.assertRedirects(response, reverse("password_reset_complete"), fetch_redirect_response=False)
         self.assertTrue(self.client.login(username=self.user.email, password="A strong password #981"))
         page = self.client.get(reverse("member_course", args=[self.course.slug]), follow=True)
@@ -84,6 +88,71 @@ class PurchaseConfirmationTests(TestCase):
         self.assertContains(page, f'id="detalhe-{self.course.slug}" open')
         self.client.logout()
         self.assertContains(self.client.get(activation), "Link indisponível")
+
+    def test_mentorship_receipt_opens_first_access_once_and_logs_into_course(self):
+        self.checkout.mentorship_term_months = 12
+        self.checkout.confirmed_at = timezone.now()
+        self.checkout.buyer = self.user
+        self.checkout.save()
+        self.record(billing_type="PIX", installments=1)
+        self.record(billing_type="PIX", installments=1)
+        approval, message = mail.outbox
+        self.assertEqual(approval.subject, "Compra autorizada · Plantão Sem GPT")
+        self.assertIn("R$ 1.250,50", approval.body)
+        self.assertNotIn("/primeiro-acesso/", approval.body)
+        self.assertEqual(message.subject, "Seu acesso ao Plantão Sem GPT")
+        self.assertEqual(message.from_email, approval.from_email)
+        self.assertIn("Emergensimples", approval.alternatives[0].content)
+        self.assertNotIn("Total pago", message.alternatives[0].content)
+        self.assertNotIn("R$ ", message.body)
+        self.assertIn("Criar minha senha</a>", message.alternatives[0].content)
+        link = next(line for line in message.body.splitlines() if "/mentoria/primeiro-acesso/" in line)
+        path = urlsplit(link).path
+        self.assertEqual(Client().get(path, follow=True).status_code, 200)
+        self.client = Client(enforce_csrf_checks=True)
+        response = self.client.get(path, secure=True, follow=True)
+        self.assertContains(response, self.user.email)
+        self.assertContains(response, 'type="password"', count=2)
+        self.assertEqual(response.headers["Referrer-Policy"], "same-origin")
+        form_path = response.redirect_chain[-1][0]
+        result = self.client.post(form_path, {"new_password1": "Long strong password #981",
+                                              "new_password2": "Long strong password #981",
+                                              "csrfmiddlewaretoken": response.context["csrf_token"]},
+                                  secure=True, HTTP_ORIGIN="https://testserver")
+        self.assertRedirects(result, reverse("dashboard"), fetch_redirect_response=False)
+        home = self.client.get(result.url)
+        self.assertContains(home, 'id="course-welcome"')
+        self.assertContains(home, self.course.title)
+        self.assertNotContains(self.client.get(result.url), 'id="course-welcome"')
+        self.assertContains(self.client.get(result.url, {"boas-vindas": self.course.slug}), 'id="course-welcome"')
+        self.assertNotContains(self.client.get(result.url, {"boas-vindas": "other"}), 'id="course-welcome"')
+        self.assertEqual(int(self.client.session["_auth_user_id"]), self.user.pk)
+        self.assertContains(Client().get(path), "Link indisponível")
+
+    def test_mentorship_return_can_resend_to_the_buyer_after_cooldown(self):
+        from datetime import timedelta
+        from sales.hosted_checkout import BROWSER_SESSION
+
+        self.checkout.buyer = self.user
+        self.checkout.confirmed_at = timezone.now()
+        self.checkout.mentorship_term_months = 12
+        self.checkout.save()
+        self.record(billing_type="PIX", installments=1)
+        session = self.client.session
+        session[BROWSER_SESSION] = str(self.checkout.browser_id)
+        session.save()
+        path = reverse("hosted_checkout_status", args=[self.checkout.pk]) + "?retorno=asaas"
+        response = self.client.get(path)
+        self.assertContains(response, "Pagamento confirmado")
+        self.assertNotContains(response, reverse("password_reset"))
+        self.client.post(path)
+        self.assertEqual(len(mail.outbox), 2)
+        EmailLog.objects.update(delivery_claimed_at=timezone.now() - timedelta(minutes=3))
+        Client().post(path)
+        self.assertEqual(len(mail.outbox), 2)
+        self.client.post(path, {"email": "other@example.test"})
+        self.assertEqual(len(mail.outbox), 3)
+        self.assertEqual(mail.outbox[-1].to, [self.user.email])
 
     def test_existing_buyer_keeps_password_and_receives_course_link(self):
         self.user.set_password("Existing password !321")

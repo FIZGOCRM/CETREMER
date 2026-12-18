@@ -2,6 +2,7 @@ from users import notification_views
 from courses import live_views
 from support import views as support_views
 from django.contrib import admin
+from sales.mentorship_activation import MentorshipActivationView
 from django.urls import include, path, re_path
 from django.conf import settings
 from django.conf.urls.static import static
@@ -11,6 +12,8 @@ from users import views as user_views
 from courses import views as course_views
 from sales import views as sales_views
 from sales.in_person_checkout import in_person_checkout
+from sales.mentorship_views import mentorship_checkout, mentorship_installment
+from sales.registration_resume import resume_registration
 from sales.funnel import sales_funnel_event
 from sales.webhook_views import asaas_webhook
 from community import views as community_views
@@ -65,6 +68,7 @@ urlpatterns = [
     path('certificado/verificar/', certificate_views.verify_certificate, name='verify_certificate'),
     path('senha/esqueci/', user_views.PasswordResetView.as_view(), name='password_reset'),
     path('senha/enviado/', user_views.PasswordResetDoneView.as_view(), name='password_reset_done'),
+    path('mentoria/primeiro-acesso/<uuid:checkout_id>/<uidb64>/<token>/', MentorshipActivationView.as_view(), name='mentorship_activation'),
     path('senha/nova/<uidb64>/<token>/', user_views.PasswordResetConfirmView.as_view(), name='password_reset_confirm'),
     path('senha/pronto/', user_views.PasswordResetCompleteView.as_view(), name='password_reset_complete'),
     path('primeiro-acesso/', user_views.first_access_view, name='first_access'),
@@ -90,7 +94,11 @@ urlpatterns = [
     path('courses/<slug:course_slug>/checkout/', sales_views.checkout, name='checkout'),
     path('courses/<slug:course_slug>/checkout/process/', sales_views.process_checkout, name='process_checkout'),
     path('checkout/asaas/<uuid:checkout_id>/', sales_views.hosted_checkout_status, name='hosted_checkout_status'),
+    path('mentoria/plantao-sem-gpt/teste/<str:invite>/', mentorship_checkout, name='mentorship_test_checkout'),
+    path('mentoria/plantao-sem-gpt/', mentorship_checkout, name='mentorship_checkout'),
+    path('mentoria/pedido/<uuid:checkout_id>/parcela/<int:number>/', mentorship_installment, name='mentorship_installment'),
     path('inscricoes/piloto/', in_person_checkout, {'program': 'demo'}, name='in_person_pilot'),
+    path('inscricoes/retomar/<str:token>/', resume_registration, name='resume_in_person_registration'),
     path('inscricoes/<slug:program>/', in_person_checkout, name='in_person_checkout'),
     
     # Public Course Preview
