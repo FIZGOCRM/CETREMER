@@ -2,10 +2,14 @@
 {% load static cetremer %}
 {% block title %}Status da compra · {{ site.school_name }}{% endblock %}
 {% block extra_js %}
-{% if sales_funnel_enabled and purchase.in_person_class_id %}
+{% if tracking_result or sales_funnel_enabled and purchase.in_person_class_id %}
   <script src="{% static 'js/sales-funnel.js' %}" defer
           data-funnel-site="status" data-funnel-endpoint="{% url 'sales_funnel_event' %}"
           data-funnel-program="{{ purchase.in_person_class.program }}" data-funnel-class="{{ purchase.in_person_class_id }}"></script>
+{% endif %}
+{% if tracking_result %}
+  {{ tracking_result|json_script:"gomut-tracking-result" }}
+  <script defer src="{% static 'js/gomut-tracking.js' %}?v=1"></script>
 {% endif %}
 {% endblock %}
 {% block content %}

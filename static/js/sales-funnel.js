@@ -299,7 +299,7 @@
     const expiresAt = token === cached ? journey.expiresAt : Date.now() + journeyAge;
     setJourney({ token, expiresAt, inherited: !preference });
     syncVideo();
-    if (!preference && !preferenceOpened) showChoices(false);
+    if (!preference && !preferenceOpened && !choices.dataset.partnerConsentPending) showChoices(false);
     if (site === "checkout" && classNumber > 0) track("class_selected");
   }
 

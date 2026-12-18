@@ -209,6 +209,8 @@ def in_person_checkout(request, program):
                             "sent": sent, "retry_url": f"{request.path}?turma={selected.pk}",
                         }, status=200 if sent else 503)
                     if created:
+                        if not pilot and settings.SALES_FUNNEL_ENABLED and request.POST.get("partner_opt_in") == "yes":
+                            request.session[f"partner_checkout:{purchase.pk}"] = "created"
                         try:
                             open_catalog_checkout(purchase, document=data["cpf"])
                         except AsaasError:

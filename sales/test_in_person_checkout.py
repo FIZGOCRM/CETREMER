@@ -51,8 +51,8 @@ class InPersonCheckoutTests(TestCase):
         self.client.logout()
         return response["Location"].rstrip("/").rsplit("/", 1)[-1]
 
-    def payment_data(self, class_id, method="PIX"):
-        response = self.client.get(f"/inscricoes/acls/?turma={class_id}")
+    def payment_data(self, class_id, method="PIX", program="acls"):
+        response = self.client.get(f"/inscricoes/{program}/?turma={class_id}")
         self.assertEqual(response.status_code, 200)
         self.assertEqual(str(response.context["form"].initial["class_id"]), str(class_id))
         choice = next(key for key, _ in response.context["form"].fields["payment"].choices if key.startswith(method))
@@ -124,6 +124,39 @@ class InPersonCheckoutTests(TestCase):
         purchase.refresh_from_db()
         self.assertEqual(purchase.funnel_journey.source, "instagram")
         self.assertEqual(gateway.call_count, 1)
+
+    @override_settings(SALES_FUNNEL_ENABLED=True)
+    @patch("sales.in_person_checkout.open_catalog_checkout")
+    def test_partner_events_follow_saved_registration_then_confirmed_invoice(self, gateway):
+        class_id = self.add_class()
+        data = {**self.payment_data(class_id), "partner_opt_in": "yes"}
+        response = self.client.post("/inscricoes/acls/", data)
+        url = response["Location"]
+        order = HostedCheckout.objects.get()
+        first = self.client.get(url)
+        self.assertEqual(first.context["tracking_result"], {
+            "order_id": str(order.pk), "value": float(order.amount), "payment_type": order.billing_types[0],
+            "details_saved": True, "payment_created": False,
+        })
+        self.assertIsNone(self.client.get(url).context["tracking_result"])
+        HostedCheckout.objects.filter(pk=order.pk).update(payment_id="pay_mock", hosted_url="https://sandbox.asaas.com/i/mock")
+        later = self.client.get(url).context["tracking_result"]
+        self.assertFalse(later["details_saved"])
+        self.assertTrue(later["payment_created"])
+        self.assertIsNone(self.client.get(url).context["tracking_result"])
+        self.assertEqual(Client().get(url).status_code, 404)
+
+    @override_settings(SALES_FUNNEL_ENABLED=True)
+    @patch("sales.in_person_checkout.open_catalog_checkout")
+    def test_partner_events_require_opt_in_and_valid_form(self, gateway):
+        class_id = self.add_class(program="pals")
+        path = "/inscricoes/pals/"
+        self.assertContains(self.client.get(path), "gomut-tracking.js")
+        data = self.payment_data(class_id, program="pals")
+        self.assertEqual(self.client.post(path, {**data, "cpf": "", "partner_opt_in": "yes"}).status_code, 400)
+        self.assertFalse(HostedCheckout.objects.exists())
+        status_url = self.client.post(path, data)["Location"]
+        self.assertNotContains(self.client.get(status_url), "gomut-tracking-result")
 
     @patch("sales.catalog_checkout.client_for_connection")
     def test_payment_confirms_one_registration_without_creating_an_online_account(self, gateway):

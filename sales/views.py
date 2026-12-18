@@ -253,7 +253,23 @@ def hosted_checkout_status(request, checkout_id):
         if connection and purchase.connection_id == connection.pk:
             offer = checkout_offer(purchase.course, connection=connection)
             show_provider_link = show_provider_link or matches_pilot_snapshot(purchase, offer)
+    tracking_result = None
+    marker = f"partner_checkout:{purchase.pk}"
+    stage = request.session.get(marker)
+    if stage and settings.SALES_FUNNEL_ENABLED and purchase.in_person_class_id and purchase.in_person_class.program in ("acls", "pals"):
+        invoice_created = bool(purchase.payment_id and purchase.hosted_url)
+        if stage == "created" or invoice_created:
+            tracking_result = {
+                "order_id": str(purchase.pk), "value": float(purchase.amount),
+                "payment_type": purchase.billing_types[0], "details_saved": stage == "created",
+                "payment_created": invoice_created,
+            }
+            if invoice_created:
+                del request.session[marker]
+            else:
+                request.session[marker] = "awaiting_invoice"
     return render(request, "sales/hosted_checkout_status.html", {
+        "tracking_result": tracking_result,
         "purchase": purchase, "show_provider_link": show_provider_link,
         "sales_funnel_enabled": settings.SALES_FUNNEL_ENABLED and purchase.funnel_journey_id is not None,
     })
