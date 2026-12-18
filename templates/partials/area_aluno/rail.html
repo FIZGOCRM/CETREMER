@@ -1,0 +1,17 @@
+{# Fileira paginada. Contexto: rail = {title, note, kind ('wide'|'rank'), items: [Card]} #}
+{% if rail.items %}
+<section class="es-rail{% if rail.kind == 'rank' %} es-rail--rank{% endif %}" data-es-rail aria-label="{{ rail.title }}">
+<div class="es-rail__head"><h2 class="es-h2">{{ rail.title }}</h2>{% if rail.note %}<span class="es-rail__note">{{ rail.note }}</span>{% endif %}</div>
+<div class="es-rail__view">
+<div class="es-rail__track">
+{% for c in rail.items %}
+{% if rail.kind == 'rank' %}
+<a class="es-rank es-card" href="{{ c.url }}" aria-label="Passo {{ forloop.counter }}: {{ c.aria }}"><span class="es-rank__num es-disp" aria-hidden="true">{{ forloop.counter }}</span><span class="es-art" style="--h:{{ c.hue }}">{% if c.cover_url %}<img src="{{ c.cover_url }}" alt="" width="240" height="360" loading="lazy">{% endif %}<span class="es-card__title es-disp">{{ c.title }}</span></span></a>
+{% else %}{% include "partials/area_aluno/card.html" %}{% endif %}
+{% endfor %}
+</div>
+<button class="es-rail__btn es-rail__btn--prev" aria-label="Anteriores em {{ rail.title }}"><svg class="es-ico" aria-hidden="true"><use href="#i-left"></use></svg></button>
+<button class="es-rail__btn es-rail__btn--next" aria-label="Próximos em {{ rail.title }}"><svg class="es-ico" aria-hidden="true"><use href="#i-right"></use></svg></button>
+</div>
+</section>
+{% endif %}

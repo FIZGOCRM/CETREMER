@@ -1,0 +1,6 @@
+{# Linha de aula no padrão de episódios. Contexto: e = Card + n, desc, dur_label, is_current #}
+<li><a class="es-ep{% if e.is_locked %} es-ep--locked{% endif %}" href="{{ e.url }}"{% if e.is_current %} aria-current="true"{% endif %} aria-label="Aula {{ e.n }}, {{ e.title }}, {{ e.dur_label }}">
+<span class="es-ep__n">{{ e.n }}</span>
+<span class="es-ep__thumb es-art" style="--h:{{ e.hue }}">{% if e.cover_url %}<img src="{{ e.cover_url }}" alt="" width="300" height="169" loading="lazy">{% endif %}<span class="es-ep__play"><svg class="es-ico" aria-hidden="true" style="width:28px;height:28px"><use href="#{% if e.is_locked %}i-lock{% else %}i-play{% endif %}"></use></svg></span>{% if e.pct and not e.is_done %}<span class="es-progress"><i style="width:{{ e.pct }}%"></i></span>{% endif %}</span>
+<span style="min-width:0"><span class="es-ep__head"><strong class="es-ep__title">{{ e.title }}</strong><span class="es-ep__dur">{% if e.is_done %}<svg class="es-ico" aria-label="Concluída" role="img"><use href="#i-check"></use></svg>{% endif %}{% if e.is_locked %}{{ e.lock_label }}{% else %}{{ e.dur_label }}{% endif %}</span></span>{% if e.desc %}<span class="es-ep__desc" style="display:block">{{ e.desc|truncatechars:160 }}</span>{% endif %}</span>
+</a></li>

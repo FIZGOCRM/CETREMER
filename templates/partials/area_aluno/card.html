@@ -1,0 +1,15 @@
+{# Cartão 16:9 de aula ou módulo. Contexto: c = Card (ver MAPEAMENTO.md §3) #}
+<article class="es-card{% if c.is_locked %} es-card--locked{% endif %}"{% if remove_on_unsave %} data-es-remove-on-unsave{% endif %}>
+<a class="es-card__media es-art" style="--h:{{ c.hue }}" href="{{ c.url }}"{% if c.sheet_slug %} data-es-sheet="{{ c.sheet_slug }}"{% if c.sheet_module is not None %} data-es-module="{{ c.sheet_module }}"{% endif %}{% endif %} aria-label="{{ c.aria }}">
+{% if c.cover_url %}<img src="{{ c.cover_url }}" alt="" width="480" height="270" loading="lazy">{% endif %}
+<span class="es-card__kicker">{{ c.kicker }}</span>
+<span class="es-card__title es-disp">{{ c.title }}</span>
+{% if c.is_new %}<span class="es-card__new">Novo</span>{% elif c.is_done %}<span class="es-card__done" title="Concluída"><svg class="es-ico" aria-hidden="true"><use href="#i-check"></use></svg></span>{% endif %}
+{% if c.pct and not c.is_done %}<span class="es-progress" role="progressbar" aria-label="Progresso" aria-valuenow="{{ c.pct }}" aria-valuemin="0" aria-valuemax="100"><i style="width:{{ c.pct }}%"></i></span>{% endif %}
+</a>
+<div class="es-card__bar">
+<a class="es-rb es-rb--sm es-rb--solid" href="{{ c.play_url|default:c.url }}" aria-label="Assistir {{ c.title }}"><svg class="es-ico" aria-hidden="true" style="width:16px;height:16px"><use href="#i-play"></use></svg></a>
+{% if c.save_url %}<button class="es-rb es-rb--sm es-save" data-es-save="{{ c.save_url }}" aria-pressed="{% if c.saved %}true{% else %}false{% endif %}" aria-label="{% if c.saved %}Tirar da minha lista{% else %}Adicionar à minha lista{% endif %}"><svg class="es-ico es-ico--off" aria-hidden="true" style="width:16px;height:16px"><use href="#i-plus"></use></svg><svg class="es-ico es-ico--on" aria-hidden="true" style="width:16px;height:16px"><use href="#i-check"></use></svg></button>{% endif %}
+<span class="es-card__meta">{% if c.is_locked %}{{ c.lock_label }}{% else %}{{ c.meta }}{% endif %}</span>
+</div>
+</article>

@@ -31,6 +31,7 @@ urlpatterns = [
     re_path(r'^media/landing(?:/|$)', landing_views.private_media),
     path('', include('courses.experience_urls')),
     path('courses/lesson/<int:lesson_id>/reaction/<slug:kind>/', player_views.lesson_reaction, name='lesson_reaction'),
+    path('dashboard/minha-lista/', RedirectView.as_view(url='/dashboard/escolher/minha-lista/'), name='minha_lista'),
     path('dashboard/meus-cursos/',student_views.my_courses,name='my_courses'),
     path('buscar/',student_views.search,name='member_search'),
     path('notificacoes/',notification_views.notifications,name='notifications'),

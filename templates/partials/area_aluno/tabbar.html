@@ -1,0 +1,7 @@
+<nav class="es-tabbar" aria-label="Principal">
+<a href="{% url 'dashboard' %}" {% if nav_current == 'inicio' %}aria-current="page"{% endif %}><svg class="es-ico" aria-hidden="true"><use href="#i-home"></use></svg>Início</a>
+<a href="{% url 'my_courses' %}" {% if nav_current == 'cursos' %}aria-current="page"{% endif %}><svg class="es-ico" aria-hidden="true"><use href="#i-courses"></use></svg>Cursos</a>
+<a href="{% url 'member_search' %}" {% if nav_current == 'busca' %}aria-current="page"{% endif %}><svg class="es-ico" aria-hidden="true"><use href="#i-search"></use></svg>Buscar</a>
+<a href="{% url 'minha_lista' %}" {% if nav_current == 'lista' %}aria-current="page"{% endif %}><svg class="es-ico" aria-hidden="true"><use href="#i-plus"></use></svg>Minha lista</a>
+<a href="{% url 'member_section' 'progresso' %}" {% if nav_current == 'progresso' %}aria-current="page"{% endif %}><svg class="es-ico" aria-hidden="true"><use href="#i-progress"></use></svg>Progresso</a>
+</nav>

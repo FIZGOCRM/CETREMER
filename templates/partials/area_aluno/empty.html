@@ -1,0 +1,2 @@
+{# Estado vazio. Contexto: icon, title, text, cta_url, cta_label #}
+<div class="es-empty"><svg class="es-ico" aria-hidden="true"><use href="#{{ icon|default:'i-plus' }}"></use></svg><h2>{{ title }}</h2><p>{{ text }}</p>{% if cta_url %}<a class="es-btn es-btn--outline" href="{{ cta_url }}" style="margin-top:8px">{{ cta_label }}</a>{% endif %}</div>

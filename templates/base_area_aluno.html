@@ -1,0 +1,29 @@
+{% load static %}<!doctype html>
+<html lang="pt-BR" data-area="membros">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#141414">
+<title>{% block title %}Área do aluno{% endblock %} · {{ site.school_name|default:"Emergensimples" }}</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="{% static 'css/gomut/tokens.css' %}">
+<link rel="stylesheet" href="{% static 'css/gomut/area-aluno.css' %}">
+{% block extra_css %}{% endblock %}
+<script src="{% static 'js/gomut/area-aluno.js' %}" defer></script>
+{% block extra_js %}{% endblock %}
+</head>
+<body {% if request.member_preview %}data-member-preview="true"{% endif %}>
+<div class="es {% block es_class %}{% endblock %}">
+{% csrf_token %}
+{% include "partials/area_aluno/sprite.html" %}
+<a class="es-skip" href="#conteudo">Pular para o conteúdo</a>
+{% include "partials/area_aluno/header.html" %}
+{% if request.member_preview %}<aside class="es-preview" aria-label="Modo visualização">Vendo como <strong>{{ user.student_profile.full_name|default:user.username }}</strong> · somente leitura <a href="{% url 'painel:preview_choose' %}">Trocar aluno</a><a href="{% url 'painel:preview_end' %}">Voltar ao painel</a></aside><script defer src="{% static 'js/gomut/member-preview.js' %}"></script>{% endif %}
+<div id="conteudo" tabindex="-1">{% block content %}{% endblock %}</div>
+{% include "partials/area_aluno/tabbar.html" %}
+{% block sheets %}{% endblock %}
+{% if messages %}{% for m in messages %}<div class="es-toast" role="status"><svg class="es-ico" aria-hidden="true"><use href="#i-check"></use></svg><span>{{ m }}</span></div>{% endfor %}{% endif %}
+</div>
+</body>
+</html>

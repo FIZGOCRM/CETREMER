@@ -1,0 +1,43 @@
+{# Contexto: nav_current ('inicio'|'cursos'|'lista'|'progresso'|'busca'|''), header_notifications (até 6), unread_count, request.user #}
+<header class="es-hdr">
+<a class="es-brand" href="{% url 'dashboard' %}" aria-label="Emergensimples, início">
+<svg width="30" height="30" viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" rx="11" fill="#e50914"/><path d="M7 26h9l4-9 6 17 5-12 3 4h7" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+<span>Emergen<b>simples</b></span></a>
+<nav class="es-nav" aria-label="Principal">
+<a href="{% url 'dashboard' %}" {% if nav_current == 'inicio' %}aria-current="page"{% endif %}>Início</a>
+<a href="{% url 'my_courses' %}" {% if nav_current == 'cursos' %}aria-current="page"{% endif %}>Cursos</a>
+<a href="{% url 'minha_lista' %}" {% if nav_current == 'lista' %}aria-current="page"{% endif %}>Minha lista</a>
+<a href="{% url 'member_section' 'progresso' %}" {% if nav_current == 'progresso' %}aria-current="page"{% endif %}>Progresso</a>
+</nav>
+<div class="es-tools">
+<a class="es-ib" href="{% url 'member_search' %}" aria-label="Buscar aulas" {% if nav_current == 'busca' %}aria-current="page"{% endif %}><svg class="es-ico" aria-hidden="true"><use href="#i-search"></use></svg></a>
+<div class="es-pop">
+<button class="es-ib" data-es-pop="notif" aria-controls="es-notif" aria-expanded="false" aria-label="Notificações{% if unread_count %}: {{ unread_count }} não lidas{% endif %}">
+<svg class="es-ico" aria-hidden="true"><use href="#i-bell"></use></svg>{% if unread_count %}<span class="es-count">{{ unread_count }}</span>{% endif %}</button>
+<div id="es-notif" class="es-panel es-panel--wide" role="dialog" aria-label="Notificações" hidden>
+<div class="es-panel__head"><strong>Notificações</strong>{% if unread_count %}<button class="es-muted" style="font-size:13px;font-weight:600" data-es-read-all="{% url 'notifications_read_all' %}">Marcar todas como lidas</button>{% endif %}</div>
+{% for n in header_notifications %}
+<a class="es-notif {% if not n.read_at %}is-new{% endif %}" href="{{ n.url|default:'#' }}">
+<span class="es-notif__art es-art" style="--h:{{ n.hue|default:356 }}">{% if n.image_url %}<img src="{{ n.image_url }}" alt="" width="96" height="54" loading="lazy">{% endif %}</span>
+<span><strong>{{ n.title }}</strong>{% if n.body %}<p>{{ n.body|truncatechars:90 }}</p>{% endif %}<time datetime="{{ n.created_at|date:'c' }}">{{ n.created_at|timesince }} atrás</time></span></a>
+{% empty %}<p class="es-muted" style="margin:8px 12px 14px;font-size:14px">Nada novo por aqui.</p>{% endfor %}
+<div class="es-sep"></div><a class="es-mi" href="{% url 'notifications' %}" style="justify-content:center;font-weight:600">Ver todas</a>
+</div></div>
+<div class="es-pop">
+<button class="es-profile" data-es-pop="menu" aria-controls="es-menu" aria-expanded="false" aria-label="Menu do perfil">
+<span class="es-avatar">{% if request.user.student_profile.photo %}<img src="{{ request.user.student_profile.photo.url }}" alt="" width="32" height="32">{% else %}{{ request.user.first_name|slice:":1"|upper }}{{ request.user.last_name|slice:":1"|upper }}{% endif %}</span>
+<svg class="es-ico es-caret" aria-hidden="true" style="width:12px;height:12px"><use href="#i-down"></use></svg></button>
+<div id="es-menu" class="es-panel" role="menu" hidden>
+<div style="display:flex;align-items:center;gap:12px;padding:10px 12px 12px"><span class="es-avatar es-avatar--lg">{{ request.user.first_name|slice:":1"|upper }}{{ request.user.last_name|slice:":1"|upper }}</span><span style="min-width:0"><strong style="display:block;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ request.user.get_full_name|default:request.user.username }}</strong><span class="es-muted" style="font-size:12px">Área do aluno</span></span></div>
+<div class="es-sep"></div>
+<a role="menuitem" class="es-mi" href="{% url 'member_section' 'progresso' %}"><svg class="es-ico" aria-hidden="true"><use href="#i-progress"></use></svg>Progresso e certificados</a>
+<a role="menuitem" class="es-mi" href="{% url 'ebooks' %}"><svg class="es-ico" aria-hidden="true"><use href="#i-book"></use></svg>E-books e materiais</a>
+<a role="menuitem" class="es-mi" href="{% url 'live_classes' %}"><svg class="es-ico" aria-hidden="true"><use href="#i-live"></use></svg>Ao vivo</a>
+<a role="menuitem" class="es-mi" href="{% url 'community_hub' %}"><svg class="es-ico" aria-hidden="true"><use href="#i-courses"></use></svg>Comunidade</a>
+<a role="menuitem" class="es-mi" href="{% url 'settings' %}"><svg class="es-ico" aria-hidden="true"><use href="#i-user"></use></svg>Minha conta</a>
+<a role="menuitem" class="es-mi" href="{% url 'support' %}"><svg class="es-ico" aria-hidden="true"><use href="#i-help"></use></svg>Suporte</a>
+<div class="es-sep"></div>
+<form method="post" action="{% url 'logout' %}">{% csrf_token %}<button role="menuitem" class="es-mi es-mi--danger"><svg class="es-ico" aria-hidden="true"><use href="#i-logout"></use></svg>Sair</button></form>
+</div></div>
+</div>
+</header>
