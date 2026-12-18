@@ -197,7 +197,7 @@
      role=tablist > role=tab[aria-controls]; painéis inativos com inert (não hidden: base.css força display:none !important) */
   $$('[role=tablist][data-es-tabs]').forEach((list) => {
     const tabs = $$('[role=tab]', list);
-    function select(tab, focus) {
+    function select(tab, focus, updateHash = true) {
       tabs.forEach((t) => {
         const on = t === tab;
         t.setAttribute('aria-selected', on); t.tabIndex = on ? 0 : -1;
@@ -205,7 +205,7 @@
         if (panel) panel.inert = !on;
       });
       if (focus) tab.focus();
-      history.replaceState(history.state, '', '#' + tab.getAttribute('aria-controls'));
+      if (updateHash) history.replaceState(history.state, '', '#' + tab.getAttribute('aria-controls'));
     }
     tabs.forEach((t, i) => {
       t.addEventListener('click', () => select(t));
@@ -215,7 +215,7 @@
       });
     });
     const fromHash = tabs.find((t) => '#' + t.getAttribute('aria-controls') === location.hash);
-    select(fromHash || tabs.find((t) => t.getAttribute('aria-selected') === 'true') || tabs[0]);
+    select(fromHash || tabs.find((t) => t.getAttribute('aria-selected') === 'true') || tabs[0], false, false);
   });
 
   /* -------------------------------------------------------- minha lista
@@ -237,44 +237,6 @@
       if (!r.active && btn.closest('[data-es-remove-on-unsave]')) btn.closest('[data-es-remove-on-unsave]').remove();
     } catch { btn.setAttribute('aria-pressed', !want); toast('Não foi possível salvar agora'); }
   });
-
-  /* ------------------------------------------------- concluir aula
-     <button data-es-complete="{% url 'toggle_progress' lesson.id %}" aria-pressed="true|false"> */
-  $$('[data-es-complete]').forEach((btn) => btn.addEventListener('click', async () => {
-    btn.disabled = true;
-    try {
-      const r = await post(btn.dataset.esComplete);
-      const done = !!(r.is_completed ?? r.completed);
-      btn.setAttribute('aria-pressed', done);
-      btn.classList.toggle('es-btn--red', !done); btn.classList.toggle('es-btn--outline', done);
-      const label = btn.querySelector('[data-es-complete-label]'); if (label) label.textContent = done ? 'Concluída' : 'Marcar como concluída';
-      const dot = $('.es-side__item[aria-current="true"] .es-dot'); if (dot) dot.classList.toggle('is-done', done);
-      toast(done ? 'Aula concluída' : 'Aula marcada como não concluída');
-    } catch (err) { toast(err.message || 'Não foi possível atualizar'); }
-    btn.disabled = false;
-  }));
-
-  /* ---------------------------------------------------------- anotações
-     <form data-es-notes action="{% url 'lesson_notes' lesson.id %}"> com textarea name=text e input name=position_seconds */
-  $$('form[data-es-notes]').forEach((form) => form.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const fd = new FormData(form);
-    if (!String(fd.get('text') || '').trim()) { toast('Escreva algo antes de salvar'); return; }
-    const player = window.esPlayerTime ? Math.floor(window.esPlayerTime()) : 0;
-    fd.set('position_seconds', player);
-    try {
-      const n = await post(form.action, fd);
-      const list = $('[data-es-notes-list]');
-      const tpl = $('#es-note-tpl');
-      if (list && tpl) {
-        const node = tpl.content.firstElementChild.cloneNode(true);
-        const sec = n.position_seconds || 0; $('.es-note__at', node).textContent = Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0');
-        $('.es-note__text', node).textContent = n.text;
-        list.prepend(node);
-      }
-      form.reset(); toast('Anotação salva');
-    } catch { toast('Não foi possível salvar a anotação'); }
-  }));
 
   /* ------------------------------------------------ busca com resultados ao digitar
      <form data-es-search> GET; o servidor devolve a página toda; trocamos só [data-es-results] */

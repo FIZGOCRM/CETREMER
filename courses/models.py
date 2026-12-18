@@ -359,6 +359,12 @@ class LessonNote(models.Model):
     position_seconds = models.PositiveIntegerField(default=0)
     text = models.TextField()
     created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True, null=True)
+
+    @property
+    def position_label(self):
+        minutes, seconds = divmod(self.position_seconds, 60)
+        return f"{minutes}:{seconds:02d}"
 
     class Meta:
         ordering = ['position_seconds', 'created_at', 'id']

@@ -1,0 +1,10 @@
+<article class="es-note"{% if n %} data-edit-url="{% url 'edit_lesson_note' lesson.pk n.pk %}" data-delete-url="{% url 'delete_lesson_note' lesson.pk n.pk %}"{% endif %}>
+  <span class="es-note__at">{{ n.position_label }}</span>
+  <span class="es-note__text">{{ n.text }}</span>
+  {% if not request.member_preview %}
+  <div class="es-note__actions">
+    <button type="button" class="es-btn es-btn--outline es-btn--sm" data-note-edit>Editar</button>
+    <button type="button" class="es-btn es-btn--outline es-btn--sm" data-note-delete>Excluir</button>
+  </div>
+  {% endif %}
+</article>

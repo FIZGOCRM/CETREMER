@@ -2,6 +2,7 @@ from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect
+from django.urls import reverse
 from django.views.decorators.http import require_http_methods, require_POST
 
 from core.http import json_error
@@ -18,7 +19,12 @@ def _student(request):
 
 
 def _note_data(note):
-    return {'id': note.pk, 'position_seconds': note.position_seconds, 'text': note.text, 'created_at': note.created_at.isoformat()}
+    return {
+        'id': note.pk, 'position_seconds': note.position_seconds, 'text': note.text,
+        'created_at': note.created_at.isoformat(),
+        'edit_url': reverse('edit_lesson_note', args=[note.lesson_id, note.pk]),
+        'delete_url': reverse('delete_lesson_note', args=[note.lesson_id, note.pk]),
+    }
 
 
 @login_required
@@ -60,3 +66,26 @@ def delete_note(request, lesson_id, note_id):
     if 'application/json' in request.headers.get('Accept', ''):
         return JsonResponse({'deleted': True})
     return redirect('lesson_detail', course_slug=lesson.module.course.slug, lesson_id=lesson.pk)
+
+
+@login_required
+@require_POST
+def edit_note(request, lesson_id, note_id):
+    try:
+        student = _student(request)
+    except PermissionDenied as exc:
+        return json_error(str(exc), status=403, code='student_required')
+    note = get_object_or_404(
+        LessonNote.objects.select_related('lesson__module__course'),
+        pk=note_id, lesson_id=lesson_id, student=student,
+    )
+    try:
+        require_lesson_access(student, note.lesson)
+    except PermissionDenied as exc:
+        return json_error(str(exc), status=403, code='content_unavailable')
+    text = request.POST.get('text', '').strip()
+    if not text:
+        return json_error('Escreva uma anotação.', status=400, code='invalid_input')
+    note.text = text
+    note.save(update_fields=['text', 'updated_at'])
+    return JsonResponse(_note_data(note))

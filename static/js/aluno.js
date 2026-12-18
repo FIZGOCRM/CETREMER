@@ -114,13 +114,14 @@
 
   // Vimeo: o servidor calcula todo o crédito; posição nunca concede tempo.
   var frame = document.querySelector('iframe[data-vimeo]');
+  var position = Number(frame && frame.dataset.position) || 0;
+  window.esPlayerTime = function () { return position; };
   var connected = false;
   function connectVimeo() {
     if (connected || !frame || !window.Vimeo || !window.Vimeo.Player) return;
     connected = true;
     var player = new window.Vimeo.Player(frame);
     var playing = false;
-    var position = Number(frame.dataset.position) || 0;
     var inFlight = false;
     var accessEnded = false;
     function videoError() {

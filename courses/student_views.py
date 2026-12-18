@@ -66,7 +66,6 @@ def member_section(request, section):
 
 @login_required
 def lesson_detail(request, course_slug, lesson_id):
-    from .models import LessonLike, SavedLesson
     course = get_object_or_404(Course, slug=course_slug, is_published=True)
     lesson = get_object_or_404(Lesson, id=lesson_id, module__course=course)
     if request.user.role != "STUDENT":
@@ -92,64 +91,38 @@ def lesson_detail(request, course_slug, lesson_id):
         enrollment.last_accessed_at = timezone.now()
         enrollment.last_lesson = lesson
         enrollment.save(update_fields=["last_accessed_at", "last_lesson"])
-    lessons = ordered_lessons(course)
-    info = progress_info(student, course, lessons)
-    completed_ids = set(
-        Progress.objects.filter(
-            student=student, lesson__in=lessons, is_completed=True
-        ).values_list("lesson_id", flat=True)
-    )
-    modules = course_modules(enrollment)
-    for position, item in enumerate(lessons, 1):
-        item.position = position
-    by_id = {item.id: item for item in lessons}
-    for module in modules:
-        module.lessons_list = [
-            by_id[item.id] for item in module.lessons.all() if item.id in by_id
-        ]
-        module.total_count = len(module.lessons_list)
-        module.done_count = sum(
-            item.id in completed_ids for item in module.lessons_list
-        )
-    index = next(i for i, item in enumerate(lessons) if item.id == lesson.id)
-    posts = (
-        CommunityPost.objects.filter(lesson=lesson, is_hidden=False)
-        .select_related("author", "course")
-        .prefetch_related("comments")
-    )
-    quiz_context = lesson_quiz_state(student, lesson)
+    from .area_aluno import course_context
+    from .models import LessonLike
+    content = course_context(enrollment, detail_slug=request.GET.get("detalhe"))
+    cards = content["cards"]
+    index = next(i for i, card in enumerate(cards) if card["id"] == lesson.pk)
+    current = cards[index]
+    module = content["modules"][current["module_index"]]
+    for card in module["lessons"]:
+        card["is_current"] = card["id"] == lesson.pk
+    sheet = content["sheet"]
+    sheet["module_index"] = module["index"]
+    previous = next((card for card in reversed(cards[:index]) if not card["is_locked"]), None)
+    following = next((card for card in cards[index + 1:] if not card["is_locked"]), None)
+    # Keep the previous lesson object for integrations that use its primary key.
+    previous_lesson = previous["lesson"] if previous else None
+    if previous_lesson:
+        previous_lesson.url = previous["url"]
     progress = Progress.objects.filter(student=student, lesson=lesson).first()
-    return render(
-        request,
-        "courses/lesson_detail.html",
-        {
-            "course": course,
-            "lesson": lesson,
-            'progress': progress,
-            **quiz_context,
-            'watched_pct': min(100, round(100*progress.watched_seconds/lesson.duration_seconds)) if progress and lesson.duration_seconds else 0,
-            'notes': lesson.notes.filter(student=student),
-            "modules": modules,
-            "completed_ids": completed_ids,
-            "completed_count": info["completed"],
-            "total": info["total"],
-            "remaining": info["total"] - info["completed"],
-            "pct": info["pct"],
-            "total_seconds": sum(item.duration_seconds for item in lessons),
-            "prev_lesson": next((l for l in reversed(lessons[:index]) if lesson_availability(enrollment, l, completed_ids=completed_ids).state == 'available'), None),
-            "next_lesson_nav": next((l for l in lessons[index+1:] if lesson_availability(enrollment, l, completed_ids=completed_ids).state == 'available'), None),
-            'next_release': info.get('next_release'),
-            "lesson_index": index + 1,
-            "is_completed": lesson.id in completed_ids,
-            "is_liked": LessonLike.objects.filter(student=student, lesson=lesson).exists(),
-            "is_saved": SavedLesson.objects.filter(student=student, lesson=lesson).exists(),
-            "materials": lesson.materials.order_by('order', 'pk'),
-            "posts": posts,
-            "completed_lesson_ids": completed_ids,
-            "total_lessons": info["total"],
-            "completed_percent": info["pct"],
-        },
-    )
+    return render(request, "area_aluno/aula.html", {
+        "course": course, "lesson": lesson, "lesson_title": current["title"],
+        "progress": progress, "is_completed": current["is_done"], "is_saved": current["saved"],
+        "module": module, "sheet": sheet, "prev_lesson": previous_lesson, "next_lesson": following,
+        "next_lesson_nav": following["lesson"] if following else None,
+        "is_liked": LessonLike.objects.filter(student=student, lesson=lesson).exists(),
+        "kicker": f"{course.title} · Módulo {module['n']} · Aula {current['n']}",
+        "lesson_index": index + 1, "total": len(cards),
+        "watched_pct": min(100, round(100 * progress.watched_seconds / lesson.duration_seconds))
+            if progress and lesson.duration_seconds else 0,
+        "notes": lesson.notes.filter(student=student).order_by("-created_at", "-pk"),
+        "materials": lesson.materials.order_by("order", "pk"),
+        "nav_current": "", **lesson_quiz_state(student, lesson),
+    })
 
 
 @login_required

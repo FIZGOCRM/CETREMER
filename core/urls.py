@@ -52,6 +52,7 @@ urlpatterns = [
     path('quizzes/tentativas/<int:attempt_id>/finish/', quiz_views.finish, name='quiz_finish'),
     path('quizzes/tentativas/<int:attempt_id>/', quiz_views.result, name='quiz_result'),
     path('courses/lesson/<int:lesson_id>/notes/', note_views.notes, name='lesson_notes'),
+    path('courses/lesson/<int:lesson_id>/notes/<int:note_id>/edit/', note_views.edit_note, name='edit_lesson_note'),
     path('courses/lesson/<int:lesson_id>/notes/<int:note_id>/delete/', note_views.delete_note, name='delete_lesson_note'),
     path('courses/lesson/<int:lesson_id>/heartbeat/', player_views.heartbeat, name='lesson_heartbeat'),
     path('courses/lesson/<int:lesson_id>/ended/', player_views.ended, name='lesson_ended'),

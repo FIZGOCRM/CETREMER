@@ -7,6 +7,8 @@
   const body = root.querySelector('[data-quiz-body]');
   const errorBox = root.querySelector('[data-quiz-error]');
   const start = root.querySelector('[data-quiz-start]');
+  const preview = document.body.dataset.memberPreview === 'true';
+  if (preview) start.disabled = true;
   let attempt = null;
   function node(tag, text, className) { const element = document.createElement(tag); if (text !== undefined) element.textContent = text; if (className) element.className = className; return element; }
   function csrf() { const field = document.querySelector('[name=csrfmiddlewaretoken]'); return field ? field.value : ''; }
@@ -34,7 +36,8 @@
   }
   function ready() { const guide = document.getElementById('lesson-guide'); return guide ? guide.dataset.completed === 'true' : root.dataset.ready === 'true'; }
   document.addEventListener('lesson-progress-changed', event => {
-    start.disabled = !event.detail.is_completed;
+    root.dataset.ready = String(!!event.detail.is_completed);
+    start.disabled = preview || !event.detail.is_completed;
     root.querySelector('[data-quiz-blocked]').hidden = !!event.detail.is_completed;
   });
   async function begin() {
@@ -46,7 +49,7 @@
       showWorkspace();
     }
     catch (problem) { error(problem.message); }
-    finally { start.disabled = !ready(); }
+    finally { start.disabled = preview || !ready(); }
   }
   start.addEventListener('click', begin);
   const quizTab = document.getElementById('tab-quiz');
@@ -61,7 +64,7 @@
     body.replaceChildren(node('h2', 'Responda todas as perguntas'));
     const answers = {};
     const count = node('p', `0 de ${attempt.questions.length} respondidas`, 'muted');
-    const submit = node('button', 'Enviar respostas', 'btn btn--red'); submit.type = 'button'; submit.disabled = true;
+    const submit = node('button', 'Enviar respostas', 'es-btn es-btn--red'); submit.type = 'button'; submit.disabled = true;
     attempt.questions.forEach((question, index) => {
       const section = node('fieldset', undefined, 'quiz-review');
       section.append(node('legend', `${index + 1}. ${question.text}`));
@@ -82,7 +85,7 @@
   }
   function renderLessonQuestions() {
     body.replaceChildren();
-    const finish = node('button', 'Ver resultado', 'btn btn--light');
+    const finish = node('button', 'Ver resultado', 'es-btn es-btn--light');
     finish.type = 'button';
     finish.disabled = true;
     let answered = 0;
@@ -102,12 +105,12 @@
   function lessonQuestion(question, index, onAnswer) {
     const section = node('section', undefined, 'q');
     section.append(node('p', `Pergunta ${index + 1} de ${attempt.questions.length}`, 'eyebrow'), node('h3', question.text));
-    const options = node('div', undefined, 'q__opts');
+    const options = node('div', undefined, 'es-quiz-options');
     question.choices.forEach((choice, index) => {
-      const button = node('button', undefined, 'q__opt');
+      const button = node('button', undefined, 'es-opt');
       button.type = 'button';
       button.dataset.choiceId = choice.id;
-      button.append(node('i', String.fromCharCode(65 + index)), node('span', choice.text));
+      button.append(node('span', String.fromCharCode(65 + index), 'es-opt__l'), node('span', choice.text));
       options.append(button);
     });
     const feedback = node('div'); feedback.setAttribute('role', 'status');
@@ -121,8 +124,8 @@
         const result = await api(root.dataset.attemptPrefix + attempt.id + '/answer/', {question_id: question.id, choice_id: Number(selected.dataset.choiceId)});
         buttons.forEach(button => {
           const correct = Number(button.dataset.choiceId) === result.correct_choice_id;
-          button.classList.toggle('is-right', correct);
-          button.classList.toggle('is-wrong', button === selected && !correct);
+          button.classList.toggle('is-ok', correct);
+          button.classList.toggle('is-bad', button === selected && !correct);
         });
         appendFeedback(feedback, question, result);
         onAnswer();
@@ -145,7 +148,7 @@
   function renderResult(result) {
     body.replaceChildren(node('h3', root.dataset.kind === 'final' ? 'Avaliação concluída' : 'Quiz concluído'), node('p', `${result.correct}/${result.total} respostas corretas · ${result.score_pct}%`), node('p', `Melhor nota: ${result.best_score}%`));
     const summary = root.querySelector('[data-quiz-summary]');
-    const review = node('button', 'Revisar tentativa', 'btn btn--outline');
+    const review = node('button', 'Revisar tentativa', 'es-btn es-btn--outline');
     review.type = 'button';
     review.dataset.quizReview = root.dataset.attemptPrefix + result.id + '/';
     summary.replaceChildren(node('p', `Última tentativa: ${result.score_pct}% · Melhor nota: ${result.best_score}%`), review);
@@ -163,9 +166,9 @@
       appendFeedback(section, question, question);
       body.append(section);
     });
-    const close = node('button', 'Fechar resultado', 'btn btn--outline'); close.type = 'button'; close.addEventListener('click', closeWorkspace); body.append(close);
-    if (root.dataset.kind === 'final' && result.best_score >= 70) { const certificate = node('a', 'Ver requisitos do certificado', 'btn btn--red'); certificate.href = '/certificados/'; body.append(certificate); }
-    if (guide && guide.dataset.nextUrl) { const next = node('a', 'Próxima aula', 'btn btn--red'); next.href = guide.dataset.nextUrl; body.append(next); }
+    const close = node('button', 'Fechar resultado', 'es-btn es-btn--outline'); close.type = 'button'; close.addEventListener('click', closeWorkspace); body.append(close);
+    if (root.dataset.kind === 'final' && result.best_score >= 70) { const certificate = node('a', 'Ver requisitos do certificado', 'es-btn es-btn--red'); certificate.href = '/certificados/'; body.append(certificate); }
+    if (guide && guide.dataset.nextUrl) { const next = node('a', 'Próxima aula', 'es-btn es-btn--red'); next.href = guide.dataset.nextUrl; body.append(next); }
   }
   root.querySelector('[data-quiz-summary]').addEventListener('click', async event => {
     const review = event.target.closest('[data-quiz-review]');

@@ -1,0 +1,19 @@
+.es-quiz-options, [data-quiz-body] { display: grid; gap: 12px; }
+.es-opt:disabled { opacity: 1; cursor: default; }
+.es-opt:hover:disabled { border-color: #4d4d4d; }
+.es-opt.is-ok:disabled { border-color: #46d369; }
+.es-opt.is-bad:disabled { border-color: #eb3942; }
+[data-quiz-root] { max-width: 72ch; }
+[data-quiz-root] .is-right { color: #78e497; }
+[data-quiz-root] .is-wrong { color: #ff989e; }
+.es-note { flex-wrap: wrap; }
+.es-note__text { min-width: min(12rem,100%); overflow-wrap: anywhere; }
+.es-note__actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.es-note__editor { flex: 1 1 16rem; }
+.es-note__editor textarea { display: block; margin-bottom: 8px; }
+.es-note [hidden], [data-quiz-root] [hidden] { display: none; }
+.es-side__item[aria-disabled=true] { opacity: .65; }
+.es-side__item .es-dot svg { width: 14px; height: 14px; }
+.es-tab { flex-shrink: 0; }
+.es-tabs { overflow-x: auto; }
+.es-file { flex-wrap: wrap; }

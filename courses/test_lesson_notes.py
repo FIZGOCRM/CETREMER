@@ -81,3 +81,32 @@ class LessonExperienceTests(TestCase):
         response = self.client.get(reverse('lesson_detail', args=[self.course.slug, self.lesson.pk]))
         self.assertContains(response, '&lt;script&gt;alert(1)&lt;/script&gt;')
         self.assertNotContains(response, '<script>alert(1)</script>')
+
+    def test_edit_is_private_keeps_the_original_minute_and_requires_access(self):
+        from courses.models import LessonNote
+        data = self.client.post(self.url, {'position_seconds': 42, 'text': 'Antes'},
+                                HTTP_ACCEPT='application/json').json()
+        note = LessonNote.objects.get(pk=data['id'])
+        self.assertEqual(self.client.get(data['edit_url']).status_code, 405)
+        self.assertEqual(self.client.post(data['edit_url'], {'text': '  '}).status_code, 400)
+        edited = self.client.post(data['edit_url'], {'text': ' Depois ', 'position_seconds': 8})
+        self.assertEqual(edited.status_code, 200)
+        self.assertEqual(edited.json()['position_seconds'], 42)
+        self.assertEqual(edited.json()['text'], 'Depois')
+        note.refresh_from_db()
+        self.assertIsNotNone(note.updated_at)
+        self.client.force_login(self.other)
+        self.assertEqual(self.client.post(data['edit_url'], {'text': 'Outro'}).status_code, 404)
+        self.client.force_login(self.user)
+        Enrollment.objects.filter(student=self.user.student_profile).delete()
+        self.assertEqual(self.client.post(data['edit_url'], {'text': 'Outro'}).status_code, 403)
+
+    def test_notes_render_newest_first_with_minutes_and_actions(self):
+        for seconds, text in ((65, 'Primeira'), (9, 'Segunda')):
+            self.client.post(self.url, {'position_seconds': seconds, 'text': text})
+        response = self.client.get(reverse('lesson_detail', args=[self.course.slug, self.lesson.pk]))
+        self.assertTemplateUsed(response, 'area_aluno/aula.html')
+        self.assertEqual([note.position_label for note in response.context['notes']], ['0:09', '1:05'])
+        notes = list(self.lesson.notes.all())
+        for note in notes:
+            self.assertContains(response, reverse('edit_lesson_note', args=[self.lesson.pk, note.pk]))
