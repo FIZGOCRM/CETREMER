@@ -44,17 +44,8 @@ def member_course(request, course_slug):
     decision = access_decision(enrollment)
     if not decision.allowed:
         return render(request, "courses/access_pending.html", {"course": course, "access": decision, "plan": plan_status(enrollment) if enrollment else None}, status=403)
-    lessons = ordered_lessons(course)
-    info = progress_info(request.user.student_profile, course, lessons)
-    info['certificate'] = getattr(enrollment, 'certificate', None)
-    modules = course_modules(enrollment)
-    done = set(Progress.objects.filter(student=request.user.student_profile, lesson__module__course=course, is_completed=True).values_list("lesson_id", flat=True))
-    return render(request, "courses/course_detail.html", {
-        "course": course, "modules": modules, "item": info,
-        "community_posts": visible_posts(request.user).filter(course=course)[:8], "completed_ids": done,
-        "total_seconds": sum(lesson.duration_seconds for lesson in lessons),
-        "access": decision, "plan": plan_status(enrollment),
-    })
+    from .area_aluno import detail_url
+    return redirect(detail_url(course))
 
 
 @login_required

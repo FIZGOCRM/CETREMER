@@ -32,45 +32,35 @@ class TrailAndLibraryTests(TestCase):
     def pdf(self, lesson, title, order):
         return LessonMaterial.objects.create(lesson=lesson, title=title, order=order, url="https://example.org/book.pdf")
 
-    def test_filter_by_theme_restricts_lessons_and_pdfs_and_preserves_global_number(self):
-        response = self.client.get(self.trail, {"tema": self.second.pk})
-        self.assertContains(response, "Todas as áreas")
-        self.assertContains(response, "Aula 2")
-        self.assertContains(response, self.b.title)
-        self.assertNotContains(response, self.a.title)
-        self.assertContains(response, "10 min")
-        self.assertContains(response, "Em andamento · 30%")
-        self.assertContains(response, "cover--teal")
-        self.assertContains(response, 'class="cover__title">Exame da marcha')
-        self.assertContains(response, self.primary.title)
-        self.assertContains(response, self.extra.title)
-        self.assertEqual(self.client.get(self.trail, {"tema": "inexistente"}).status_code, 404)
+    def test_old_trail_opens_the_course_sheet_with_ordered_modules(self):
+        response = self.client.get(self.trail, {"tema": self.second.pk}, follow=True)
+        self.assertEqual(response.redirect_chain, [(reverse("dashboard") + "?detalhe=urgencia", 302)])
+        sheet = response.context["sheets"][0]
+        self.assertTrue(sheet["open"])
+        self.assertEqual([m["title"] for m in sheet["modules"]], [self.first.title, self.second.title, self.locked.title])
+        episode = sheet["modules"][1]["lessons"][0]
+        self.assertEqual(episode["id"], self.b.pk)
+        self.assertEqual(episode["pct"], 30)
+        self.assertEqual(episode["dur_label"], "10 min")
 
-    def test_library_counts_actual_pdfs_and_displays_primary_first(self):
-        response = self.client.get(self.library)
-        self.assertContains(response, "Um e-book para cada aula")
-        self.assertContains(response, "Os próximos chegam junto com as aulas de cada semana")
-        self.assertEqual(response.context["available_books"], 2)
-        self.assertEqual(response.context["total_books"], 3)
-        self.assertContains(response, "Aula 2 · Exame da marcha")
-        self.assertContains(response, "Material extra", count=1)
-        content = response.content.decode()
-        self.assertLess(content.index(self.primary.title), content.index(self.extra.title))
+    def test_legacy_course_library_uses_the_filtered_library_and_protected_links(self):
+        response = self.client.get(self.library, follow=True)
+        self.assertEqual(response.redirect_chain, [(reverse("ebooks") + "?curso=urgencia", 302)])
+        self.assertEqual(response.context["selected_course"], self.course.pk)
         for material in (self.primary, self.extra):
-            self.assertContains(response, reverse("material_open", args=["lesson", material.pk])+"?download=1")
+            self.assertContains(response, material.title)
+            self.assertContains(response, reverse("material_open", args=["lesson", material.pk]))
         self.assertNotContains(response, "https://example.org/book.pdf")
+        self.assertNotContains(response, self.closed_pdf.title)
+        self.assertNotContains(response, "PDF em edição")
 
-    def test_locked_module_is_dated_with_no_links_titles_or_materials_even_for_historical_completion(self):
-        Progress.objects.create(student=self.enrollment.student, lesson=self.future, is_completed=True)
-        for path in (self.trail, self.library):
-            response = self.client.get(path)
-            self.assertNotContains(response, "?tema="+str(self.locked.pk))
-            self.assertNotContains(response, self.future.title)
-            self.assertNotContains(response, self.closed_pdf.title)
-            self.assertNotContains(response, reverse("lesson_detail", args=[self.course.slug, self.future.pk]))
-            self.assertNotContains(response, reverse("material_open", args=["lesson", self.closed_pdf.pk]))
-            self.assertNotContains(response, "PDF em edição")
-        self.assertContains(self.client.get(self.trail), module_release_date(self.enrollment, self.locked).strftime("%d/%m/%Y"))
+    def test_locked_module_is_dated_and_protected(self):
+        response = self.client.get(self.trail, follow=True)
+        self.assertContains(response, module_release_date(self.enrollment, self.locked).strftime("%d/%m"))
+        self.assertNotContains(response, reverse("lesson_detail", args=[self.course.slug, self.future.pk]))
+        self.assertNotContains(response, reverse("material_open", args=["lesson", self.closed_pdf.pk]))
+        self.assertNotContains(response, "Rascunho de gravação")
+        self.assertEqual(self.client.get(reverse("material_open", args=["lesson", self.closed_pdf.pk])).status_code, 403)
 
     def test_cover_falls_back_from_lesson_to_module_to_course(self):
         self.course.cover_image = "courses/base.jpg"
@@ -79,11 +69,10 @@ class TrailAndLibraryTests(TestCase):
         self.second.save()
         self.b.cover = "lessons/especifica.jpg"
         self.b.save()
-        response = self.client.get(self.trail)
+        response = self.client.get(self.trail, follow=True)
         self.assertContains(response, "lessons/especifica.jpg")
         self.assertContains(response, "courses/base.jpg")
         self.b.cover = ""
         self.b.save()
-        home = self.client.get(reverse("course_home", args=[self.course.slug]))
-        self.assertContains(home, "modules/trilha.jpg")
-        self.assertEqual(home.context["resume"]["cover"], self.second.cover)
+        response = self.client.get(reverse("course_home", args=[self.course.slug]), follow=True)
+        self.assertEqual(response.context["sheets"][0]["modules"][1]["lessons"][0]["cover_url"], self.second.cover.url)

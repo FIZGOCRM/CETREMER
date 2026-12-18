@@ -103,35 +103,95 @@
   /* -------------------------------------------- modal de detalhes (?detalhe=slug)
      <dialog class="es-sheet" id="detalhe-<slug>"> pré-renderizado por curso.
      Gatilhos: <a href="?detalhe=<slug>" data-es-sheet="<slug>"> (sem JS, a view abre o modal pelo parâmetro). */
-  function openSheet(slug, push) {
-    const dlg = document.getElementById('detalhe-' + slug);
-    if (!dlg || dlg.open) return;
-    dlg.showModal();
-    if (push) { const u = new URL(location.href); u.searchParams.set('detalhe', slug); history.pushState({ sheet: slug }, '', u); }
+  let sheetTrigger = null;
+  function selectModule(dialog, value) {
+    const select = dialog.querySelector('[data-es-module-select]');
+    if (!select || !select.options.length) return;
+    const options = [...select.options];
+    select.value = options.some(option => option.value === value) ? value : dialog.dataset.defaultModule;
+    $$('ol[data-es-module]', dialog).forEach(list => { list.hidden = list.dataset.esModule !== select.value; });
   }
-  $$('[data-es-sheet]').forEach((a) => a.addEventListener('click', (e) => {
-    if (e.metaKey || e.ctrlKey) return;
-    e.preventDefault(); closePop(false); openSheet(a.dataset.esSheet, true);
-    const mod = a.dataset.esModule; if (mod) { const sel = $('#detalhe-' + a.dataset.esSheet + ' select[data-es-module-select]'); if (sel) { sel.value = mod; sel.dispatchEvent(new Event('change')); } }
+  function syncSheet() {
+    const params = new URL(location.href).searchParams;
+    const slug = params.get('detalhe');
+    const dialog = slug && document.getElementById('detalhe-' + slug);
+    $$('dialog.es-sheet[open]').forEach(other => {
+      if (other !== dialog) other.close();
+    });
+    if (!dialog) return;
+    selectModule(dialog, params.get('modulo'));
+    if (!dialog.open) {
+      dialog.showModal();
+      dialog.scrollTop = 0;
+    }
+  }
+  function dismissSheet(dialog) {
+    dialog.close();
+    if (sheetTrigger && sheetTrigger.isConnected) sheetTrigger.focus({preventScroll: true});
+    if (history.state?.esSheet) {
+      history.back();
+    } else {
+      const url = new URL(location.href);
+      url.searchParams.delete('detalhe');
+      url.searchParams.delete('modulo');
+      history.replaceState(history.state, '', url);
+    }
+  }
+  $$('[data-es-sheet]').forEach(link => link.addEventListener('click', event => {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey ||
+        !document.getElementById('detalhe-' + link.dataset.esSheet)) return;
+    event.preventDefault();
+    closePop(false);
+    sheetTrigger = link;
+    const url = new URL(location.href);
+    url.searchParams.set('detalhe', link.dataset.esSheet);
+    if (link.hasAttribute('data-es-module')) url.searchParams.set('modulo', link.dataset.esModule);
+    else url.searchParams.delete('modulo');
+    history.pushState({ ...history.state, esSheet: true }, '', url);
+    syncSheet();
   }));
-  $$('dialog.es-sheet').forEach((dlg) => {
-    dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
-    $$('[data-es-close]', dlg).forEach((b) => b.addEventListener('click', () => dlg.close()));
-    dlg.addEventListener('close', () => {
-      const u = new URL(location.href);
-      if (u.searchParams.has('detalhe')) { u.searchParams.delete('detalhe'); history.replaceState({}, '', u); }
+  $$('dialog.es-sheet').forEach(dialog => {
+    // Upgrade the server-rendered, nonmodal deep link into a native modal.
+    if (dialog.open) dialog.close();
+    dialog.addEventListener('cancel', event => { event.preventDefault(); dismissSheet(dialog); });
+    dialog.querySelector('[data-es-close]').addEventListener('click', event => {
+      event.preventDefault();
+      dismissSheet(dialog);
     });
-    const sel = $('select[data-es-module-select]', dlg);
-    if (sel) sel.addEventListener('change', () => {
-      $$('[data-es-module]', dlg).forEach((list) => { list.hidden = list.dataset.esModule !== sel.value; });
+    dialog.addEventListener('click', event => {
+      if (event.target !== dialog) return;
+      const rect = dialog.getBoundingClientRect();
+      if (event.clientX < rect.left || event.clientX > rect.right ||
+          event.clientY < rect.top || event.clientY > rect.bottom) dismissSheet(dialog);
+    });
+    const select = dialog.querySelector('[data-es-module-select]');
+    if (select) select.addEventListener('change', () => {
+      selectModule(dialog, select.value);
+      const url = new URL(location.href);
+      url.searchParams.set('modulo', select.value);
+      history.replaceState(history.state, '', url);
     });
   });
-  addEventListener('popstate', () => {
-    const slug = new URL(location.href).searchParams.get('detalhe');
-    $$('dialog.es-sheet[open]').forEach((d) => { if (d.id !== 'detalhe-' + slug) d.close(); });
-    if (slug) openSheet(slug, false);
+  addEventListener('popstate', syncSheet);
+  syncSheet();
+
+  document.querySelector('[data-es-live-reminder]')?.addEventListener('submit', async event => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const button = form.querySelector('button');
+    button.disabled = true;
+    try {
+      const response = await fetch(form.action, {
+        method: 'POST', body: new FormData(form), credentials: 'same-origin',
+        headers: { 'X-Requested-With': 'XMLHttpRequest' }
+      });
+      if (!response.ok) throw new Error();
+      const {active} = await response.json();
+      button.querySelector('span').textContent = active ? 'Lembrete ativo' : 'Me lembrar';
+      button.setAttribute('aria-pressed', active);
+    } catch { toast('Não foi possível atualizar o lembrete'); }
+    finally { button.disabled = false; }
   });
-  { const slug = new URL(location.href).searchParams.get('detalhe'); if (slug) openSheet(slug, false); }
 
   /* ------------------------------------------------------------- abas
      role=tablist > role=tab[aria-controls]; painéis inativos com inert (não hidden: base.css força display:none !important) */

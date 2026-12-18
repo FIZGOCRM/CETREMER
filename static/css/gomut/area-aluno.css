@@ -351,3 +351,22 @@ body:has(.es) { margin: 0; }
 .es-preview a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 8px; text-decoration: underline; }
 .es-nav a, .es-brand, .es-tabbar a, .es-panel button { min-height: 44px; }
 .es-tabbar a { color: #b3b3b3; }
+
+
+.es-sheet[open] { position: fixed; inset: 0; max-height: calc(100dvh - 64px); overflow-y: auto; overscroll-behavior: contain; z-index: 50; }
+.es-ep__desc { display: block; }
+.es-switch { max-width: 30%; overflow-x: auto; padding: 4px; }
+.es-switch a { flex: 0 0 min(168px, 45%); }
+.es-hero:has(.es-switch) .es-hero__body { max-width: min(720px, 65%); }
+@media (max-width: 899px) {
+  .es-hero { flex-direction: column; align-items: flex-start; }
+  .es-hero:has(.es-switch) .es-hero__body { max-width: 100%; }
+  .es-switch { position: relative; inset: auto; display: flex; max-width: 100%; margin-top: 16px; }
+  .es-switch a { flex: 0 0 96px; }
+  .es-rail--rank { --n: 2; }
+}
+@media (max-width: 599px) {
+  .es-sheet[open] { max-height: 100dvh; }
+  .es-ep__desc { display: none; }
+  .es-rail--rank { --n: 1; }
+}

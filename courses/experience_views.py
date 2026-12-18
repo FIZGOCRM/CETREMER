@@ -107,15 +107,8 @@ def live(request, enrollment):
 
 @enrolled_page
 def trail(request, enrollment):
-    library = shelves.module_library(enrollment)
-    modules = library["modules"]
-    selected = request.GET.get("tema", "")
-    groups = [g for g in modules if str(g["module"].pk) == selected] if selected else modules
-    if selected and not groups:
-        raise Http404
-    return render(request, "courses/course_trail.html", {
-        "course": enrollment.course, "themes": modules, "groups": groups, "selected": selected,
-    })
+    from .area_aluno import detail_url
+    return redirect(detail_url(enrollment.course))
 
 
 @enrolled_page

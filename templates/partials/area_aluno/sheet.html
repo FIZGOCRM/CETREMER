@@ -1,24 +1,25 @@
 {# Modal de detalhes do curso. Contexto: s = Sheet (ver MAPEAMENTO.md §3). Um <dialog> por curso matriculado, no bloco "sheets". #}
-<dialog class="es-sheet" id="detalhe-{{ s.course.slug }}"{% if s.open %} open{% endif %} aria-labelledby="detalhe-{{ s.course.slug }}-t">
+<dialog class="es-sheet" id="detalhe-{{ s.course.slug }}"{% if s.open %} open{% endif %} data-default-module="{{ s.module_index }}" aria-labelledby="detalhe-{{ s.course.slug }}-t">
 <div class="es-sheet__hero es-art" style="--h:{{ s.hue }}">
 {% if s.cover_url %}<img src="{{ s.cover_url }}" alt="" width="960" height="480">{% endif %}
 <svg class="es-ecg" aria-hidden="true"><use href="#ecg"></use></svg>
-<form method="dialog"><button class="es-sheet__close" data-es-close aria-label="Fechar"><svg class="es-ico" aria-hidden="true"><use href="#i-close"></use></svg></button></form>
+<a href="{{ request.path }}" class="es-sheet__close" data-es-close aria-label="Fechar"><svg class="es-ico" aria-hidden="true"><use href="#i-close"></use></svg></a>
 <div class="es-sheet__over">
 <p class="es-eyebrow">{{ s.eyebrow }}</p>
 <h2 class="es-sheet__title es-disp" id="detalhe-{{ s.course.slug }}-t">{{ s.course.title }}</h2>
-<div class="es-actions" style="margin-top:0"><a class="es-btn es-btn--light es-btn--lg" href="{{ s.resume_url }}"><svg class="es-ico" aria-hidden="true"><use href="#i-play"></use></svg>{{ s.resume_label }}</a></div>
+{% if s.resume_url %}<div class="es-actions" style="margin-top:0"><a class="es-btn es-btn--light es-btn--lg" href="{{ s.resume_url }}"><svg class="es-ico" aria-hidden="true"><use href="#i-play"></use></svg>{{ s.resume_label }}</a></div>{% endif %}
 </div></div>
 <div class="es-sheet__body">
 <div class="es-sheet__grid">
 <div>
 <p style="margin:0;display:flex;flex-wrap:wrap;gap:8px;align-items:center" class="es-muted"><strong style="color:#46d369">{{ s.pct }}% concluído</strong><span aria-hidden="true" style="color:rgba(255,255,255,.4)">•</span>{{ s.meta }}{% if s.badge %}<span class="es-badge">{{ s.badge }}</span>{% endif %}</p>
+<div class="es-progress" style="margin-top:12px"><i data-course-progress style="width:{{ s.pct }}%"></i></div>
 <p style="margin:16px 0 0;line-height:1.65">{{ s.course.description|linebreaksbr }}</p>
 </div>
 <dl class="es-sheet__facts">{% for f in s.facts %}<div><dt>{{ f.label }}: </dt><dd>{{ f.value }}</dd></div>{% endfor %}</dl>
 </div>
 <div class="es-sheet__sec"><h3 class="es-h2" style="font-size:24px">Aulas</h3>
-<label class="es-select"><span class="es-sr">Módulo</span><select data-es-module-select>{% for m in s.modules %}<option value="{{ forloop.counter0 }}"{% if forloop.counter0 == s.module_index %} selected{% endif %}>Módulo {{ forloop.counter }} · {{ m.title }} ({{ m.lessons|length }} aulas)</option>{% endfor %}</select></label></div>
+<form method="get"><input type="hidden" name="detalhe" value="{{ s.course.slug }}"><label class="es-select"><span class="es-sr">Módulo</span><select name="modulo" data-es-module-select>{% for m in s.modules %}<option value="{{ forloop.counter0 }}"{% if forloop.counter0 == s.module_index %} selected{% endif %}>Módulo {{ forloop.counter }} · {{ m.title }} ({{ m.lessons|length }} aulas)</option>{% endfor %}</select></label><noscript><button class="es-btn">Ver aulas</button></noscript></form></div>
 {% for m in s.modules %}
 <ol class="es-eps" data-es-module="{{ forloop.counter0 }}"{% if forloop.counter0 != s.module_index %} hidden{% endif %}>
 {% for e in m.lessons %}{% include "partials/area_aluno/ep_row.html" %}{% endfor %}
