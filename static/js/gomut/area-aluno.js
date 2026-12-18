@@ -72,8 +72,22 @@
   document.addEventListener('click', (e) => { if (openPop && !openPop.panel.contains(e.target)) closePop(false); });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closePop(true); });
   $$('[data-es-read-all]').forEach((b) => b.addEventListener('click', async () => {
-    try { await post(b.dataset.esReadAll); $$('.es-notif.is-new').forEach((n) => n.classList.remove('is-new')); $$('.es-count').forEach((c) => c.remove()); toast('Notificações marcadas como lidas'); }
-    catch { toast('Não foi possível marcar agora'); }
+    b.disabled = true;
+    try {
+      await post(b.dataset.esReadAll);
+      $$('.es-notif.is-new').forEach(notice => notice.classList.remove('is-new'));
+      $$('.es-count, [data-es-unread-label]').forEach(label => label.remove());
+      const trigger = $('[data-es-pop="notif"]');
+      trigger.setAttribute('aria-label', 'Notificações');
+      trigger.focus();
+      b.hidden = true;
+      const form = $('[data-es-read-all-form]');
+      if (form) form.hidden = true;
+      toast('Notificações marcadas como lidas');
+    } catch {
+      b.disabled = false;
+      toast('Não foi possível marcar agora');
+    }
   }));
 
   /* ------------------------------------------------------ fileiras paginadas

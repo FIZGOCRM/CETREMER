@@ -383,3 +383,17 @@ body:has(.es) { margin: 0; }
   .es-ep__desc { display: none; }
   .es-rail--rank { --n: 1; }
 }
+
+.es-notices { max-width: 760px; margin-inline: auto; }
+.es-notices .es-notif { display: block; margin-block: 8px; padding: 16px; background: var(--c-surface-1); }
+.es-notices h3 { margin: 4px 0; }
+.es-notices .es-notif.is-new { border-left: 3px solid var(--c-red); }
+.es-notices .es-notif .es-btn { margin-top: 8px; }
+.es-panel { max-height: calc(100dvh - var(--hdr) - 20px); overflow-y: auto; }
+@media (max-width: 599px) {
+  .es-panel--wide { position: fixed; top: var(--hdr); inset-inline: 12px; width: auto; }
+}
+.es-notif__art { display: grid; place-items: center; }
+
+.es :is(.es-btn--sm, .es-chip, .es-tab, .es-rail__btn, .es-mi, [data-es-module-select]) { min-width: 44px; min-height: 44px; }
+.es a.es-chip { display: inline-flex; align-items: center; }

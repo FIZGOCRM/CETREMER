@@ -4,7 +4,7 @@ from unittest.mock import patch
 from django.test import TestCase, override_settings
 from django.utils import timezone
 
-from courses.models import Course, Enrollment, HomeFeature, Lesson, LessonMaterial, LiveEvent, LiveReminder, Module
+from courses.models import Course, Enrollment, Lesson, LessonMaterial, LiveEvent, LiveReminder, Module
 from users.models import EmailLog, Notification, User
 from users.notifications import email_is_current, run_daily_notifications, run_live_reminders
 
@@ -42,7 +42,7 @@ class CourseNewsTests(TestCase):
         self.enrollment.save()
         self.assertFalse(any(email_is_current(log) for log in EmailLog.objects.all()))
 
-    @override_settings(DEBUG=True)
+    @override_settings(DEBUG=True, NOTIFICATION_EMAIL_ENABLED=True, NOTIFICATION_EMAIL_FROM=None)
     def test_local_preview_is_written_once_and_is_never_marked_delivered(self):
         from contextlib import redirect_stdout
         from io import StringIO
@@ -63,17 +63,16 @@ class CourseNewsTests(TestCase):
         self.assertEqual(Notification.objects.filter(kind="new_lesson").count(), 1)
         self.assertEqual(EmailLog.objects.filter(kind="new_lesson").count(), 1)
 
-    def test_older_attachment_triggers_notification_and_appears_in_news_when_selected(self):
+    def test_older_attachment_triggers_notification_and_news_opens_the_history(self):
         from django.urls import reverse
         self.material.created_at = timezone.now() - timedelta(days=20)
         self.material.save()
         run_live_reminders()
         self.assertTrue(Notification.objects.filter(kind="new_ebook").exists())
         self.client.force_login(self.user)
-        self.assertNotContains(self.client.get(reverse("course_news", args=[self.course.slug])),
-                               reverse("material_open", args=["lesson", self.material.pk]))
-        HomeFeature.objects.create(course=self.course, material=self.material)
-        response = self.client.get(reverse("course_news", args=[self.course.slug]))
+        response = self.client.get(reverse("course_news", args=[self.course.slug]), follow=True)
+        self.assertEqual(response.redirect_chain, [(reverse("notifications"), 302)])
+        self.assertTemplateUsed(response, "users/notifications.html")
         self.assertContains(response, reverse("material_open", args=["lesson", self.material.pk]))
 
     def test_unreleased_ebook_and_opt_out(self):

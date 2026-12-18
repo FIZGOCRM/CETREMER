@@ -1,1 +1,30 @@
-{% extends 'base_membros.html' %}{% block title %}Notificações · {{ site.school_name }}{% endblock %}{% block content %}<div class="page"><header class="page__head"><div><p class="eyebrow">Fique por dentro</p><h1 class="page__title">Notificações</h1><p class="page__sub">Novas aulas, respostas e prazos de acesso dos seus cursos.</p></div><form method="post" action="{% url 'notifications_read_all' %}">{% csrf_token %}<button class="btn btn--outline">Marcar como lidas</button></form></header><div class="community-list">{% for notice in notifications %}<article class="panel panel__body {% if not notice.read_at %}notice-unread{% endif %}"><p class="eyebrow">{% if not notice.read_at %}● Não lida · {% endif %}{{ notice.created_at|date:'d/m/Y H:i' }}</p>{% if notice.kind == 'expiry' %}<p class="notification-topic">{% include 'partials/gomut/icon.html' with name='clock' %}Prazo de acesso</p>{% endif %}<h3>{{ notice.title }}</h3><p class="muted">{{ notice.body }}</p>{% if notice.url %}<a class="btn btn--outline btn--sm" href="{{ notice.url }}">{% if notice.kind == 'expiry' %}Ver meu plano{% else %}Ver detalhes{% endif %}</a>{% endif %}</article>{% empty %}<p class="empty">Você está em dia. Seus avisos aparecerão aqui.</p>{% endfor %}</div></div>{% endblock %}
+{% extends 'base_area_aluno.html' %}
+{% block title %}Notificações{% endblock %}
+{% block content %}
+<main class="es-main es-notices">
+  <h1 class="es-page-title es-disp">Notificações</h1>
+  {% if unread_count and not request.member_preview %}
+    <form data-es-read-all-form method="post" action="{% url 'notifications_read_all' %}">{% csrf_token %}
+      <button class="es-btn es-btn--ghost">Marcar todas como lidas</button>
+    </form>
+  {% endif %}
+  {% for label, notices in groups %}
+    {% if notices %}
+    <section>
+      <h2>{{ label }}</h2>
+      {% for n in notices %}
+        <article class="es-notif{% if not n.read_at %} is-new{% endif %}">
+          <div><time datetime="{{ n.created_at|date:'c' }}">{{ n.created_at|date:'d/m/Y H:i' }}</time>
+            {% if not n.read_at %}<span class="es-eyebrow" data-es-unread-label> · Não lida</span>{% endif %}
+            {% if n.kind == 'expiry' %}<p>Prazo de acesso</p>{% endif %}
+            <h3>{{ n.title }}</h3><p>{{ n.body }}</p>
+            {% if n.url %}<a class="es-btn es-btn--ghost" href="{{ n.url }}">{% if n.kind == 'expiry' %}Ver meu plano{% else %}Ver detalhes{% endif %}</a>{% endif %}
+          </div>
+        </article>
+      {% endfor %}
+    </section>
+    {% endif %}
+  {% endfor %}
+  {% if not header_notifications %}<p>Nada novo por aqui.</p>{% endif %}
+</main>
+{% endblock %}

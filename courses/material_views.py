@@ -63,7 +63,11 @@ def ebooks(request):
     if request.user.role != 'STUDENT':
         return redirect('painel:dashboard')
     student = request.user.student_profile
-    form = MaterialFilterForm(request.GET)
+    params = request.GET.copy()
+    if params.get("curso"):
+        course = get_object_or_404(Course, slug=params["curso"], is_published=True, enrollments__student=student)
+        params["course"] = course.pk
+    form = MaterialFilterForm(params)
     valid = form.is_valid()
     filters = form.cleaned_data if valid else {}
     return render(request, 'courses/ebooks.html', {'items':library_items(student, **filters) if valid else [],

@@ -6,7 +6,7 @@ from django.shortcuts import get_object_or_404,redirect,render
 from django.http import JsonResponse
 from django.utils import timezone
 from django.views.decorators.http import require_POST,require_GET
-from .models import LiveEvent
+from .models import Course, LiveEvent
 from .live_selectors import live_agenda
 from .live_services import require_event_access,room_available,toggle_reminder
 
@@ -14,7 +14,11 @@ from .live_services import require_event_access,room_available,toggle_reminder
 @require_GET
 def agenda(request):
     if request.user.role!='STUDENT':return redirect('painel:live')
-    upcoming,past=live_agenda(request.user.student_profile)
+    student = request.user.student_profile
+    course = None
+    if request.GET.get("curso"):
+        course = get_object_or_404(Course, slug=request.GET["curso"], is_published=True, enrollments__student=student)
+    upcoming, past = live_agenda(student, course=course)
     return render(request,'courses/live_classes.html',{'upcoming':upcoming,'past':past})
 
 @login_required

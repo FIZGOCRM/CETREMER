@@ -12,6 +12,9 @@ from users.models import User
 
 class MaterialLibraryTests(TestCase):
     def test_each_pdf_has_its_own_optional_library_cover(self):
+        other = Course.objects.create(is_published=True, title='Segundo curso', slug='segundo', creator=self.owner.creator_profile)
+        Enrollment.objects.create(student=self.user.student_profile, course=other)
+        other_material = models.CourseMaterial.objects.create(course=other, title='Caderno de outro curso', cover='courses/ebooks/outra-capa.png')
         extra = LessonMaterial.objects.create(lesson=self.lesson, title='Leitura complementar', url='https://example.org/leitura.pdf', order=2)
         general = models.CourseMaterial.objects.create(course=self.course, title='Caderno',
             file=SimpleUploadedFile('caderno.pdf', b'%PDF-1.4\n%%EOF', content_type='application/pdf'))
@@ -26,7 +29,12 @@ class MaterialLibraryTests(TestCase):
             material.refresh_from_db()
             self.client.force_login(self.user)
             for path in (reverse('course_ebooks', args=[self.course.slug]), reverse('ebooks')):
-                page = self.client.get(path)
+                page = self.client.get(path, follow=True)
+                if path == reverse('ebooks'):
+                    self.assertContains(page, other_material.cover.url)
+                else:
+                    self.assertEqual(page.redirect_chain, [(f"{reverse('ebooks')}?curso={self.course.slug}", 302)])
+                    self.assertNotContains(page, other_material.cover.url)
                 self.assertContains(page, material.cover.url)
                 self.assertContains(page, self.material.title)
         self.material.refresh_from_db()
@@ -53,7 +61,7 @@ class MaterialLibraryTests(TestCase):
         self.lesson.save(update_fields=['status'])
         self.client.force_login(self.user)
         for path in (reverse('course_ebooks', args=[self.course.slug]), reverse('ebooks')):
-            self.assertNotContains(self.client.get(path), self.material.cover.url)
+            self.assertNotContains(self.client.get(path, follow=True), self.material.cover.url)
 
     def setUp(self):
         self.folder = TemporaryDirectory(); self.addCleanup(self.folder.cleanup)
