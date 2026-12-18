@@ -5,7 +5,7 @@ GROUPS = (
     ("", (("dashboard", "Início", "home"),)),
     ("Conteúdo", (("courses", "Cursos", "book"), ("live", "Ao vivo", "radio"), ("certificates", "Certificados", "award"))),
     ("Alunos", (("students", "Alunos", "users"), ("expirations", "Vencimentos", "calendar"))),
-    ("Divulgação", (("landing", "Landing page", "layers"), ("in_person_classes", "Turmas presenciais", "calendar"))),
+    ("Divulgação", (("mentorship_report", "Métricas de jornada", "chart"), ("landing", "Landing page", "layers"), ("in_person_classes", "Turmas presenciais", "calendar"))),
     ("Atendimento", (("community", "Comunidade", "message"), ("tickets", "Chamados", "help"))),
     ("Negócio", (("commercial_dashboard", "Financeiro", "chart"), ("reports", "Relatórios", "chart"), ("settings", "Configurações", "settings"))),
 )

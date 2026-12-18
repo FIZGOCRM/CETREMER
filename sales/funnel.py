@@ -24,7 +24,8 @@ logger = logging.getLogger(__name__)
 TOKEN_SALT = "cetremer.sales-funnel.v1"
 TOKEN_MAX_AGE = 2 * 60 * 60
 RETENTION_DAYS = 90
-PROGRAMS = (InPersonClass.Program.ACLS, InPersonClass.Program.PALS)
+PLANTAO = "psgt"
+PROGRAMS = (PLANTAO, InPersonClass.Program.ACLS, InPersonClass.Program.PALS)
 STAGE = SalesFunnelEvent.Stage
 ORIGIN = SalesJourney.Origin
 MAX_BODY = 2048
@@ -90,7 +91,7 @@ def _start(payload, site):
             referrer=_referrer(payload.get("referrer")),
         )
         if site == ORIGIN.LANDING:
-            _record(journey.pk, STAGE.LP_VIEW)
+            _record(journey.pk, STAGE.LP_VIEW, PLANTAO if program == PLANTAO else "")
         else:
             _record(journey.pk, STAGE.CHECKOUT_VIEW, program)
     return JsonResponse({"token": signing.dumps(str(journey.pk), salt=TOKEN_SALT)}, status=201)
@@ -103,19 +104,28 @@ def _event(payload, site):
     detail = payload.get("detail", "")
     if program not in PROGRAMS or type(class_number) is not int or not 0 <= class_number < 2**31:
         return HttpResponse(status=400)
-    if site == ORIGIN.LANDING:
+    if program == PLANTAO:
+        allowed = {
+            STAGE.VIDEO_PROGRESS: ("25", "50", "75", "100"), STAGE.VIDEO_PLAY: ("",), STAGE.OFFER_VIEW: ("",), STAGE.ENROLL_CLICK: ("vsl", "fixo-celular"),
+        } if site == ORIGIN.LANDING else {STAGE.CHECKOUT_VIEW: ("",), STAGE.CHECKOUT_EXIT: ("",), STAGE.PAYMENT_SELECTED: ("PIX", "BOLETO")}
+        if class_number or not isinstance(stage, str) or detail not in allowed.get(stage, ()):
+            return HttpResponse(status=400)
+    elif site == ORIGIN.LANDING:
         if stage != STAGE.ENROLL_CLICK or class_number or detail not in CTA_POSITIONS:
             return HttpResponse(status=400)
     else:
-        if stage not in (STAGE.CHECKOUT_VIEW, STAGE.CLASS_SELECTED, STAGE.PAYMENT_SELECTED, STAGE.GATEWAY_OPEN):
+        if stage not in (STAGE.CHECKOUT_VIEW, STAGE.CLASS_SELECTED, STAGE.PAYMENT_SELECTED, STAGE.GATEWAY_OPEN, STAGE.CHECKOUT_EXIT):
             return HttpResponse(status=400)
-        if stage != STAGE.CHECKOUT_VIEW and not class_number:
+        if stage not in (STAGE.CHECKOUT_VIEW, STAGE.CHECKOUT_EXIT) and not class_number:
             return HttpResponse(status=400)
         if (stage == STAGE.PAYMENT_SELECTED and detail not in METHODS) or (stage != STAGE.PAYMENT_SELECTED and detail != ""):
             return HttpResponse(status=400)
     journey = _journey_id(payload.get("token"))
     if not journey or not SalesJourney.objects.filter(pk=journey).exists():
         return HttpResponse(status=404)
+    mentorship_journey = SalesFunnelEvent.objects.filter(journey_id=journey, program=PLANTAO).exists()
+    if mentorship_journey != (program == PLANTAO):
+        return HttpResponse(status=400)
     if class_number and not InPersonClass.objects.filter(pk=class_number, program=program).exists():
         return HttpResponse(status=400)
     if stage == STAGE.GATEWAY_OPEN and not HostedCheckout.objects.filter(
@@ -189,8 +199,22 @@ def attribute_order(purchase_id, program, token):
         if journey and SalesFunnelEvent.objects.filter(
             journey_id=journey, stage=STAGE.CHECKOUT_VIEW, program=program,
         ).exists():
+            product = {"course__slug": "plantao-sem-gpt", "mentorship_term_months__gt": 0} if program == PLANTAO else {"in_person_class__program": program}
             HostedCheckout.objects.filter(
-                pk=purchase_id, funnel_journey__isnull=True, in_person_class__program=program,
+                pk=purchase_id, funnel_journey__isnull=True, **product,
             ).update(funnel_journey_id=journey)
     except DatabaseError:
         logger.warning("Sales funnel order attribution temporarily unavailable")
+
+
+def record_mentorship_redirect(purchase, token):
+    if not settings.SALES_FUNNEL_ENABLED:
+        return
+    journey = _journey_id(token)
+    if not journey:
+        return
+    try:
+        if HostedCheckout.objects.filter(pk=purchase.pk, funnel_journey_id=journey).exists():
+            _record(journey, STAGE.GATEWAY_OPEN, PLANTAO)
+    except DatabaseError:
+        logger.warning("Sales funnel redirect tracking temporarily unavailable")

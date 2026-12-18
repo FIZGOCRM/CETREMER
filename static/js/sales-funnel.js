@@ -6,7 +6,7 @@
   if (!["landing", "checkout", "status"].includes(site) || !script.dataset.funnelEndpoint) return;
 
   const endpoint = new URL(script.dataset.funnelEndpoint, location.href);
-  const programs = new Set(["acls", "pals"]);
+  const programs = new Set(["acls", "pals", "psgt"]);
   const positions = new Set(["curso", "turmas", "final"]);
   const methods = new Set(["PIX", "BOLETO", "CREDIT_CARD"]);
   const program = script.dataset.funnelProgram || "";
@@ -14,7 +14,7 @@
   if (site !== "landing" && (!programs.has(program) || endpoint.origin !== location.origin)) return;
 
   const preferenceKey = "cetremer-funnel-preference-v1";
-  const journeyKey = "cetremer-funnel-journey-v1";
+  const journeyKey = program === "psgt" ? "cetremer-plantao-journey-v1" : "cetremer-funnel-journey-v1";
   const preferenceAge = 180 * 24 * 60 * 60 * 1000;
   const journeyAge = 2 * 60 * 60 * 1000;
   const pageURL = new URL(location.href);
@@ -105,7 +105,7 @@
   const style = document.createElement("link");
   style.rel = "stylesheet";
   style.href = new URL("../css/sales-funnel.css", script.src);
-  style.crossOrigin = "anonymous";
+  if (program !== "psgt") style.crossOrigin = "anonymous";
   style.referrerPolicy = "no-referrer";
   document.head.append(style);
 
@@ -141,13 +141,15 @@
   const formToken = site === "checkout" ? document.querySelector("input[name=funnel_token]") : null;
   const links = new Map();
   if (site === "landing") {
-    for (const link of document.querySelectorAll("a[data-funnel-program][data-funnel-position]")) {
-      const { funnelProgram, funnelPosition } = link.dataset;
+    for (const link of document.querySelectorAll(program === "psgt" ? "a.checkout[data-cta]" : "a[data-funnel-program][data-funnel-position]")) {
+      const funnelProgram = link.dataset.funnelProgram || program;
+      const funnelPosition = link.dataset.funnelPosition || link.dataset.cta;
       const href = link.getAttribute("href");
       const url = new URL(link.href, location.href);
       if (
-        programs.has(funnelProgram) && positions.has(funnelPosition) &&
-        url.origin === endpoint.origin && url.pathname === `/inscricoes/${funnelProgram}/`
+        url.origin === endpoint.origin && (program === "psgt"
+          ? ["vsl", "fixo-celular"].includes(funnelPosition) && url.pathname === "/mentoria/plantao-sem-gpt/"
+          : programs.has(funnelProgram) && positions.has(funnelPosition) && url.pathname === `/inscricoes/${funnelProgram}/`)
       ) links.set(link, { href, url, funnelProgram, funnelPosition });
     }
   }
@@ -192,6 +194,32 @@
         link.href = target.href;
       }
     }
+  }
+
+  function syncVideo() {
+    if (site !== "landing" || program !== "psgt" || !activeToken()) return;
+    const video = document.querySelector("video");
+    if (video && !video.paused && !video.muted) track("video_play");
+    const offer = document.querySelector('a.checkout[data-cta="vsl"]');
+    if (offer && offer.getClientRects().length && getComputedStyle(offer).visibility === "visible") track("offer_view");
+  }
+
+  if (site === "landing" && program === "psgt") {
+    const video = document.querySelector("video");
+    const milestones = new Set();
+    video?.addEventListener("timeupdate", () => {
+      if (!activeToken() || video.muted || video.paused || !video.duration) return;
+      const percent = 100 * video.currentTime / video.duration;
+      for (const mark of [25, 50, 75, 100]) {
+        if (percent >= mark - 0.5 && !milestones.has(mark)) {
+          milestones.add(mark);
+          track("video_progress", program, 0, String(mark));
+        }
+      }
+    });
+    video?.addEventListener("playing", syncVideo);
+    video?.addEventListener("volumechange", syncVideo);
+    new MutationObserver(syncVideo).observe(document.body, {attributes: true, attributeFilter: ["class"]});
   }
 
   function setJourney(value) {
@@ -256,8 +284,9 @@
         return;
       }
       const response = await send({
-        action: "start", program, source: utm("source"), medium: utm("medium"),
-        campaign: utm("campaign"), content: utm("content"), referrer: referrerHost(),
+        action: "start", program,
+        ...(program === "psgt" ? {} : {source: utm("source"), medium: utm("medium"),
+          campaign: utm("campaign"), content: utm("content"), referrer: referrerHost()}),
       });
       token = await responseToken(response);
       if (version !== requestVersion) {
@@ -269,6 +298,7 @@
 
     const expiresAt = token === cached ? journey.expiresAt : Date.now() + journeyAge;
     setJourney({ token, expiresAt, inherited: !preference });
+    syncVideo();
     if (!preference && !preferenceOpened) showChoices(false);
     if (site === "checkout" && classNumber > 0) track("class_selected");
   }
@@ -322,6 +352,19 @@
 
   if (site === "checkout") {
     formToken?.form?.addEventListener("submit", syncLinksAndForm);
+    if (formToken?.form) {
+      let submitted = false;
+      formToken.form.addEventListener("change", ({target}) => {
+        if (program === "psgt" && target.name === "method" && methods.has(target.value)) track("payment_selected", program, 0, target.value);
+      });
+      formToken.form.addEventListener("submit", (e) => {
+        submitted = !e.defaultPrevented;
+      });
+      window.addEventListener("pageshow", () => { submitted = false; });
+      window.addEventListener("pagehide", () => {
+        if (!submitted) track("checkout_exit");
+      });
+    }
     window.addEventListener("cetremer:payment-method-selected", (change) => {
       if (classNumber > 0 && methods.has(change.detail)) {
         refreshOnInteraction();

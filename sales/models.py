@@ -227,6 +227,10 @@ class SalesJourney(models.Model):
 class SalesFunnelEvent(models.Model):
     class Stage(models.TextChoices):
         LP_VIEW = "lp_view", "Visita à landing page"
+        VIDEO_PLAY = "video_play", "Reprodução com som"
+        VIDEO_PROGRESS = "video_progress", "Progresso do vídeo"
+        CHECKOUT_EXIT = "checkout_exit", "Saída do formulário sem envio"
+        OFFER_VIEW = "offer_view", "Oferta liberada"
         ENROLL_CLICK = "enroll_click", "Clique em inscrição"
         CHECKOUT_VIEW = "checkout_view", "Entrada no checkout"
         CLASS_SELECTED = "class_selected", "Turma escolhida"

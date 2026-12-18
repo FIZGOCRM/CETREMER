@@ -4,6 +4,7 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_safe
 
 from core.decorators import painel_required
+from painel.mentorship_reporting import mentorship_metrics
 from painel.sales_reporting import SalesReportFilters, filtered_sales_orders, order_rows, sales_funnel
 
 from .common import page
@@ -34,3 +35,19 @@ def sales_report(request, tab="funnel"):
         else:
             context["funnel"] = sales_funnel(filters)
     return page(request, "sales_funnel", **context)
+
+
+@never_cache
+@painel_required
+@require_safe
+def mentorship_report(request):
+    periods = {"1": "Hoje", "7": "Últimos 7 dias", "30": "Últimos 30 dias", "90": "Últimos 90 dias"}
+    period = request.GET.get("periodo", "1")
+    if period not in periods:
+        period = "1"
+    landings = {"plantao": "Plantão Sem GPT", "acls": "ACLS", "pals": "PALS"}
+    landing = request.GET.get("lp", "plantao")
+    if landing not in landings:
+        landing = "plantao"
+    return page(request, "mentorship_report", periods=periods, period=period, landings=landings,
+                landing=landing, **mentorship_metrics(int(period), landing))

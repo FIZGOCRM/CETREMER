@@ -10,6 +10,10 @@
   {% if form %}
     <form method="post" class="registration-grid">
       {% csrf_token %}
+      {% if measure_checkout %}
+        <input type="hidden" name="funnel_token" value="">
+        <script defer src="{% static 'js/sales-funnel.js' %}" data-funnel-site="checkout" data-funnel-program="psgt" data-funnel-endpoint="{% url 'sales_funnel_event' %}"></script>
+      {% endif %}
       {{ form.total }}
       <div class="registration-details">
         {% if form.non_field_errors %}<div class="registration-alert" role="alert">{{ form.non_field_errors }}</div>{% endif %}

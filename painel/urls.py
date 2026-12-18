@@ -1,4 +1,5 @@
 ﻿from django.urls import path
+from django.views.generic import RedirectView
 from . import views
 from .views import plans
 from .views import quizzes
@@ -6,7 +7,7 @@ from .views import materials
 from .views import preview
 from .views import reports
 from .views.commercial import commercial_dashboard
-from .views.sales_reporting import sales_report
+from .views.sales_reporting import mentorship_report, sales_report
 from .views import weekly
 from .views import home_features
 from .views import certificates
@@ -34,6 +35,8 @@ urlpatterns = [
     path('relatorios/',reports.reports,name='reports'),
     path('vendas/', commercial_dashboard, name='commercial_dashboard'),
     path('relatorios/aulas/', reports.lesson_report, name='lesson_metrics'),
+    path('metricas/jornada/', mentorship_report, name='mentorship_report'),
+    path('relatorios/plantao-sem-gpt/', RedirectView.as_view(pattern_name='painel:mentorship_report', query_string=True)),
     path('relatorios/funil-de-vendas/', sales_report, name='sales_funnel'),
     path('relatorios/funil-de-vendas/pedidos/', sales_report, {'tab': 'orders'}, name='sales_funnel_orders'),
     path('cursos/<int:course_id>/top-10/', weekly.weekly_selection, name='weekly_selection'),

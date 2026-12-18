@@ -105,6 +105,8 @@ def remembers_payment(request, purchase):
 
 
 def payment_redirect(request, purchase, target):
+    from .funnel import record_mentorship_redirect
+    record_mentorship_redirect(purchase, request.POST.get("funnel_token"))
     response = redirect(target)
     response.set_signed_cookie(
         PAYMENT_COOKIE, str(purchase.pk), salt="mentorship-payment", max_age=PAYMENT_COOKIE_AGE,
@@ -190,6 +192,7 @@ def mentorship_checkout(request, invite=None):
         initial={"name": buyer.get_full_name() if buyer else "", "email": buyer.email if buyer else "", "installments": 1},
     )
     context["form"] = form
+    context["measure_checkout"] = settings.SALES_FUNNEL_ENABLED and not test_id
     if buyer:
         form.fields["email"].disabled = True
     if request.method != "POST":
@@ -267,6 +270,9 @@ def mentorship_checkout(request, invite=None):
             form.add_error(None, "A troca ainda não foi confirmada. Aguarde um instante e tente novamente.")
             return render(request, "sales/mentorship_checkout.html", context, status=503)
     if created:
+        from .funnel import PLANTAO, attribute_order
+        if not test_id:
+            attribute_order(purchase.pk, PLANTAO, request.POST.get("funnel_token"))
         try:
             open_catalog_checkout(purchase, document=data["cpf"])
         except AsaasError:

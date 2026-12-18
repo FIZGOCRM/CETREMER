@@ -214,6 +214,7 @@ def sales_funnel(filters):
     orders = _orders(filters)
     started = _period_start(filters["periodo"])
     journeys = _filter_marketing(SalesJourney.objects.filter(started_at__gte=started), filters)
+    journeys = journeys.exclude(events__program="psgt")
     by_course = SalesFunnelEvent.objects.all()
     program = filters["curso"] or (filters["turma"].program if filters["turma"] else "")
     if program:
