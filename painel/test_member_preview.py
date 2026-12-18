@@ -26,7 +26,7 @@ class MemberPreviewTests(TestCase):
  def test_preview_gets_do_not_change_access_dates_visits_or_position(self):
   self.assertEqual(self.start().status_code,302);self.client.get(f'/courses/{self.course.slug}/lessons/{self.lesson.pk}/')
   self.enrollment.refresh_from_db();self.progress.refresh_from_db();self.student.refresh_from_db()
-  self.assertIsNone(self.enrollment.last_accessed_at);self.assertEqual(self.progress.last_position_seconds,12)
+  self.assertIsNone(self.enrollment.last_lesson_id);self.assertIsNone(self.enrollment.last_accessed_at);self.assertEqual(self.progress.last_position_seconds,12)
   self.assertFalse(StudentVisit.objects.exists());self.assertIsNone(self.student.last_login)
  def test_all_member_posts_including_player_and_logout_are_blocked(self):
   self.start()
@@ -47,7 +47,7 @@ class MemberPreviewTests(TestCase):
   self.client.force_login(self.other)
   self.assertEqual(self.start().status_code,403)
   session=self.client.session;session['member_preview']={'admin_id':self.admin.pk,'student_id':self.student.pk,'log_id':999};session.save()
-  response=self.client.get('/dashboard/');self.assertEqual(response.context['user'].pk,self.other.pk)
+  response=self.client.get('/dashboard/',follow=True);self.assertEqual(response.context['user'].pk,self.other.pk)
   self.assertNotContains(response,'Aluno escolhido')
  def test_preview_respects_target_access_period_and_switch_closes_previous_log(self):
   from users.models import MemberPreviewLog

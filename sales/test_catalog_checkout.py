@@ -136,7 +136,13 @@ class CatalogCheckoutTests(TestCase):
         self.assertEqual(student.student_profile.enrollments.count(), 2)
         student.refresh_from_db()
         self.assertTrue(student.check_password("OnlyForCatalogTest-2026!"))
-        self.assertRedirects(self.client.get(self.path), reverse("course_home", args=[self.course.slug]))
+        page = self.client.get(self.path, follow=True)
+        self.assertEqual(page.redirect_chain, [
+            (reverse("course_home", args=[self.course.slug]), 302),
+            (reverse("dashboard"), 302),
+        ])
+        self.assertTemplateUsed(page, "area_aluno/inicio.html")
+        self.assertEqual(self.client.session["active_course_slug"], self.course.slug)
 
     @patch("sales.catalog_checkout.client_for_connection")
     def test_accepts_card_only_after_confirming_exact_installment_group(self, gateway):

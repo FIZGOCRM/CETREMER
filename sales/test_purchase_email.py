@@ -79,7 +79,9 @@ class PurchaseConfirmationTests(TestCase):
         })
         self.assertRedirects(response, reverse("password_reset_complete"), fetch_redirect_response=False)
         self.assertTrue(self.client.login(username=self.user.email, password="A strong password #981"))
-        self.assertEqual(self.client.get(reverse("member_course", args=[self.course.slug])).status_code, 200)
+        page = self.client.get(reverse("member_course", args=[self.course.slug]), follow=True)
+        self.assertEqual(page.redirect_chain, [(f"{reverse('dashboard')}?detalhe={self.course.slug}", 302)])
+        self.assertContains(page, f'id="detalhe-{self.course.slug}" open')
         self.client.logout()
         self.assertContains(self.client.get(activation), "Link indisponível")
 

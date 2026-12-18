@@ -35,7 +35,7 @@ class Qa105209Tests(TestCase):
             time = datetime.max.time() if day == last_day else datetime.min.time()
             now = timezone.make_aware(datetime.combine(day, time))
             with self.subTest(day=day), patch('django.utils.timezone.now', return_value=now):
-                detail = self.client.get(reverse('member_course', args=[self.course.slug]))
+                detail = self.client.get(reverse('member_course', args=[self.course.slug]), follow=True)
                 account = self.client.get(reverse('settings'))
                 self.assertEqual(detail.status_code, 200)
                 self.assertIn('Acesso até '+expected, text(detail))
@@ -50,7 +50,7 @@ class Qa105209Tests(TestCase):
             self.assertIn('Acesso até: '+expected, text(self.client.get(reverse('settings'))))
 
     def test_unrestricted_access_does_not_display_an_invented_deadline(self):
-        response = self.client.get(reverse('member_course', args=[self.course.slug]))
+        response = self.client.get(reverse('member_course', args=[self.course.slug]), follow=True)
         self.assertEqual(response.status_code, 200)
         self.assertNotIn('Acesso até', text(response))
 

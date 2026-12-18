@@ -10,6 +10,8 @@ from django.urls import reverse
 from django.utils import timezone
 
 from .access import access_decision, lesson_availability
+from .demo_study import is_demo_student
+from .services import plan_status
 from .models import Enrollment, Lesson, LiveEvent, LiveReminder, Module, Progress, Quiz, SavedLesson
 
 HUES = (356, 18, 200, 280, 160, 34, 8, 262)
@@ -33,7 +35,7 @@ def cover_url(*fields):
 
 def enrollments_for(student):
     return (Enrollment.objects.filter(student=student, course__is_published=True)
-            .select_related("student", "course__category").prefetch_related("access_periods")
+            .select_related("student", "course__category").prefetch_related("access_periods", "access_changes")
             .order_by("-enrolled_at", "pk"))
 
 
@@ -128,7 +130,8 @@ def course_contexts(enrollments, detail_slug=None, module_index=None):
             requested = int(module_index)
             if requested < len(modules):
                 selected = requested
-        sheet = dict(base, module_index=selected, modules=modules, open=detail_slug == course.slug, facts=[
+        access_until = plan_status(enrollment, on=today).get("access_last_day") if enrollment.access_policy == "periods" else None
+        sheet = dict(base, access_until=access_until, module_index=selected, modules=modules, open=detail_slug == course.slug, facts=[
             {"label": "Carga horária", "value": f"{course.workload_hours} h" if course.workload_hours else duration},
             {"label": "Formato", "value": "Online"},
             {"label": "Certificado", "value": "Concluir as aulas" + (" e atingir 70% na avaliação final" if course.pk in finals else "")},
@@ -171,7 +174,7 @@ def home_context(request, enrollments, active):
                       "items": [c for c in other["cards"] if not c["is_done"]][:12]})
     live = (LiveEvent.objects.filter(Q(course=course) | Q(course__isnull=True), is_active=True, starts_at__gt=timezone.now())
             .order_by("starts_at", "pk").first())
-    return {"hero": current["hero"], "rails": rails, "sheets": [ctx["sheet"] for ctx in contexts],
+    return {"is_demo": is_demo_student(request.user), "hero": current["hero"], "rails": rails, "sheets": [ctx["sheet"] for ctx in contexts],
             "switcher": [dict(slug=ctx["hero"]["course"].slug, title=ctx["hero"]["course"].title,
                               cover_url=ctx["hero"]["cover_url"], hue=ctx["hero"]["hue"]) for ctx in contexts],
             "live": live, "live_reminded": bool(live and LiveReminder.objects.filter(event=live, student_id=active.student_id).exists()),

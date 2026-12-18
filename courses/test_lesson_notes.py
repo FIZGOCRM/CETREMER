@@ -110,3 +110,14 @@ class LessonExperienceTests(TestCase):
         notes = list(self.lesson.notes.all())
         for note in notes:
             self.assertContains(response, reverse('edit_lesson_note', args=[self.lesson.pk, note.pk]))
+
+    def test_lesson_sheet_respects_another_selected_module_without_javascript(self):
+        other = Module.objects.create(course=self.course, title='Outro módulo', order=2)
+        Lesson.objects.create(module=other, title='Outra aula')
+        url = reverse('lesson_detail', args=[self.course.slug, self.lesson.pk])
+        default = self.client.get(url, {'detalhe': self.course.slug})
+        self.assertEqual(default.context['sheet']['module_index'], 0)
+        selected = self.client.get(url, {'detalhe': self.course.slug, 'modulo': '1'})
+        self.assertTrue(selected.context['sheet']['open'])
+        self.assertEqual(selected.context['sheet']['module_index'], 1)
+        self.assertEqual(selected.context['module']['index'], 0)

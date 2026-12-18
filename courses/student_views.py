@@ -5,13 +5,11 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
-from community.models import CommunityPost
-from community.selectors import visible_posts
 from core.http import json_error
 
-from .access import access_decision, accessible_courses, lesson_availability
-from .models import Course, Enrollment, Lesson, Module, Progress
-from .selectors import ordered_lessons, progress_info, course_modules, member_summary, lesson_quiz_state
+from .access import access_decision, lesson_availability
+from .models import Course, Enrollment, Lesson, Progress
+from .selectors import lesson_quiz_state
 from .services import set_lesson_progress, plan_status
 
 
@@ -34,7 +32,6 @@ def dashboard(request):
     return render(request, "area_aluno/inicio.html", home_context(request, active, enrollment))
 
 
-
 @login_required
 def member_course(request, course_slug):
     course = get_object_or_404(Course, slug=course_slug, is_published=True)
@@ -49,29 +46,14 @@ def member_course(request, course_slug):
 
 
 @login_required
-def member_section(request, section):
-    if request.user.role != "STUDENT":
-        return redirect("painel:dashboard")
-    redirects={'notificacoes':'notifications','ajuda':'support'}
-    if section in redirects:return redirect(redirects[section])
-    if section != 'progresso':raise Http404
-    if section == "progresso":
-        summary = member_summary(request.user.student_profile)
-        items = summary['items']
-        return render(request, "courses/member_progress.html", {
-            'summary': summary, "progress_items": items, "completed_count": summary['completed'],
-        })
-    raise Http404
-
-
-@login_required
 def lesson_detail(request, course_slug, lesson_id):
     course = get_object_or_404(Course, slug=course_slug, is_published=True)
     lesson = get_object_or_404(Lesson, id=lesson_id, module__course=course)
     if request.user.role != "STUDENT":
         return redirect("course_preview", course_slug=course.slug)
     student = request.user.student_profile
-    enrollment = Enrollment.objects.filter(student=student, course=course).first()
+    enrollment = (Enrollment.objects.filter(student=student, course=course)
+                  .select_related("course__category").prefetch_related("access_periods").first())
     if not enrollment:
         return render(request,"courses/access_pending.html",{"course":course,"access":access_decision(None)},status=403)
     decision = access_decision(enrollment)
@@ -93,7 +75,9 @@ def lesson_detail(request, course_slug, lesson_id):
         enrollment.save(update_fields=["last_accessed_at", "last_lesson"])
     from .area_aluno import course_context
     from .models import LessonLike
-    content = course_context(enrollment, detail_slug=request.GET.get("detalhe"))
+    detail_slug = request.GET.get("detalhe")
+    selected_module = request.GET.get("modulo")
+    content = course_context(enrollment, detail_slug=detail_slug, module_index=selected_module)
     cards = content["cards"]
     index = next(i for i, card in enumerate(cards) if card["id"] == lesson.pk)
     current = cards[index]
@@ -101,7 +85,8 @@ def lesson_detail(request, course_slug, lesson_id):
     for card in module["lessons"]:
         card["is_current"] = card["id"] == lesson.pk
     sheet = content["sheet"]
-    sheet["module_index"] = module["index"]
+    if detail_slug != course.slug or selected_module is None:
+        sheet["module_index"] = module["index"]
     previous = next((card for card in reversed(cards[:index]) if not card["is_locked"]), None)
     following = next((card for card in cards[index + 1:] if not card["is_locked"]), None)
     # Keep the previous lesson object for integrations that use its primary key.
@@ -150,38 +135,3 @@ def _progress_response(request, lesson_id, *, completed=None):
     except PermissionDenied as exc:
         return json_error(str(exc), status=403, code="enrollment_required")
     return JsonResponse(result)
-
-
-@login_required
-def live_classes(request):
-    if request.user.role != "STUDENT":
-        return redirect("painel:dashboard")
-    courses = accessible_courses(request.user.student_profile).select_related(
-        "category"
-    )
-    return render(
-        request,
-        "courses/live_classes.html",
-        {
-            "live_courses": [
-                c for c in courses if c.live_meet_url or c.live_calendar_url
-            ],
-            "other_enrolled": [
-                c for c in courses if not c.live_meet_url and not c.live_calendar_url
-            ],
-        },
-    )
-
-
-@login_required
-def my_courses(request):
-    if request.user.role!='STUDENT':return redirect('painel:courses')
-    from .selectors import member_course_items
-    return render(request,'courses/my_courses.html',{'my_courses':member_course_items(request.user.student_profile)})
-
-@login_required
-def search(request):
-    if request.user.role!='STUDENT':return redirect('painel:courses')
-    from .selectors import search_lessons
-    term=request.GET.get('q','').strip()[:100]
-    return render(request,'courses/search.html',{'results':search_lessons(request.user.student_profile,term) if term else [],'term':term})

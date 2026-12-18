@@ -13,6 +13,7 @@
 <div class="es-sheet__grid">
 <div>
 <p style="margin:0;display:flex;flex-wrap:wrap;gap:8px;align-items:center" class="es-muted"><strong style="color:#46d369">{{ s.pct }}% concluído</strong><span aria-hidden="true" style="color:rgba(255,255,255,.4)">•</span>{{ s.meta }}{% if s.badge %}<span class="es-badge">{{ s.badge }}</span>{% endif %}</p>
+{% if s.access_until %}<p>Acesso até {{ s.access_until|date:"d/m/Y" }}</p>{% endif %}
 <div class="es-progress" style="margin-top:12px"><i data-course-progress style="width:{{ s.pct }}%"></i></div>
 <p style="margin:16px 0 0;line-height:1.65">{{ s.course.description|linebreaksbr }}</p>
 </div>

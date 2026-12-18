@@ -124,7 +124,8 @@ class AccessPeriodTests(TestCase):
         )
         self.assertTrue(Progress.objects.filter(lesson=self.lesson).exists())
         response = self.client.get(reverse("dashboard"))
-        self.assertContains(response, "Encerrado")
+        self.assertNotContains(response, self.course.title)
+        self.assertContains(self.client.get(reverse("my_courses")), "Plano encerrado")
 
     def test_live_and_community_read_access_are_also_restricted(self):
         from community.models import CommunityPost
@@ -142,7 +143,7 @@ class AccessPeriodTests(TestCase):
             self.client.get(reverse("live_classes")), "private-course-link"
         )
         self.assertNotContains(
-            self.client.get(reverse("dashboard")), "private-course-link"
+            self.client.get(reverse("dashboard"), follow=True), "private-course-link"
         )
         self.assertContains(
             self.client.get(reverse("community_hub"), {"curso": "todos"}),

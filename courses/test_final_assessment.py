@@ -53,7 +53,7 @@ class FinalAssessmentTests(TestCase):
         self.quiz.is_active = False; self.quiz.save()
         services.set_lesson_progress(self.student, self.lesson, completed=True)
         self.assertIsNotNone(services.issue_enrollment_certificate(self.enrollment))
-        response = self.client.get(reverse('member_course', args=[self.course.slug]))
+        response = self.client.get(reverse('member_course', args=[self.course.slug]), follow=True)
         self.assertNotContains(response, 'Fazer avaliação final')
 
     def test_qualified_before_end_can_issue_after_end(self):

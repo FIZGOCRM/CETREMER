@@ -1,5 +1,5 @@
 /* CETREMER · página da aula
-   Carregar só em courses/lesson_detail.html, depois do player.js do Vimeo.
+   Integra o player Vimeo na página de aula da área do aluno.
    Contrato com o template (ver HANDOFF.md, tela "Página da aula"):
    - .module__toggle[aria-controls] abre/fecha a lista do módulo (lista com id igual ao aria-controls)
    - .btn-toggle-complete[data-lesson-id][data-url] alterna concluída (POST, resposta JSON)

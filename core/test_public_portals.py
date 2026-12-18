@@ -82,6 +82,8 @@ class PublicPortalTests(TestCase):
         self.client.force_login(self.admin)
         session=self.client.session;session[SESSION_KEY]=begin_preview(self.admin,self.student);session.save()
         response=self.get('/dashboard/',PRODUCER)
+        self.assertEqual(response.url, reverse('my_courses'))
+        response=self.get(response.url,PRODUCER)
         self.assertEqual(response.status_code,200)
         self.assertContains(response,'Modo visualização')
         self.assertEqual(self.client.post('/courses/lesson/1/heartbeat/',{},HTTP_HOST=PRODUCER,secure=True,content_type='application/json').status_code,403)

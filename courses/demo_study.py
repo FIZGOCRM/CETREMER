@@ -15,8 +15,12 @@ RECENT_MINUTES = (18, 26, 12, 32, 0, 15, 8, 10, 0, 14, 9, 0, 8, 6)
 HISTORY_MINUTES = (0, 0, 3, 5, 8, 12, 18, 24, 32, 38, 0)
 
 
+def is_demo_student(user):
+    return settings.GOMUT_DEMO_MODE and user.username == "gomut-demo-student" and user.email == "aluno@gomut.example"
+
+
 def prepare_study_history(user):
-    if not settings.GOMUT_DEMO_MODE or user.username != 'gomut-demo-student' or user.email != 'aluno@gomut.example':
+    if not is_demo_student(user):
         raise CommandError('O histórico ilustrativo é exclusivo da conta fictícia na base de demonstração.')
     student = user.student_profile
     today = timezone.localdate()

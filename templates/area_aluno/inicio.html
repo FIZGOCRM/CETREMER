@@ -24,6 +24,7 @@
 {% endif %}
 </section>
 <div class="es-rails">
+{% if is_demo %}<p class="es-muted" style="margin:0 var(--g) 16px">Dados ilustrativos de demonstração</p>{% endif %}
 {% for rail in rails %}{% include "partials/area_aluno/rail.html" %}{% endfor %}
 {% if live %}
 <section class="es-live" aria-labelledby="live-t">

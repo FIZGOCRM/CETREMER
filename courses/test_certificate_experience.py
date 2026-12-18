@@ -18,7 +18,7 @@ class CertificateExperienceTests(TestCase):
 
     def test_list_uses_member_layout_and_inline_personal_data(self):
         response = self.client.get(reverse('certificates'))
-        self.assertTemplateUsed(response, 'base_membros.html')
+        self.assertTemplateUsed(response, 'base_area_aluno.html')
         self.assertContains(response, 'Nome completo')
         self.assertContains(response, 'CPF')
         self.assertNotContains(response, 'css/cetremer.css')
@@ -34,6 +34,8 @@ class CertificateExperienceTests(TestCase):
         self.assertNotContains(response, '529.982.247-25')
         self.assertContains(response, 'Copiar código')
         self.assertContains(response, 'Baixar PDF')
+        self.assertContains(response, 'css/gomut/certificado-privado.css')
+        self.assertNotContains(response, 'css/gomut/members.css')
         self.assertContains(response, cert.code)
 
     def test_invalid_cpf_does_not_issue_or_change_profile(self):
