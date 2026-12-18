@@ -1,0 +1,23 @@
+{% extends "base_area_aluno.html" %}
+{# Contexto: courses [CourseCard], sheets [Sheet] #}
+{% block title %}Meus cursos{% endblock %}
+{% block content %}
+<main class="es-main">
+<h1 class="es-page-title es-disp">Meus cursos</h1>
+<p class="es-page-sub">Escolha um curso para ver os módulos e continuar de onde parou.</p>
+<div class="es-two">
+{% for c in courses %}
+<article class="es-course">
+<a class="es-course__media es-art" style="--h:{{ c.hue }}" {% if c.access_blocked %}href="{{ c.resume_url }}" aria-label="Ver situação de {{ c.course.title }}"{% else %}href="?detalhe={{ c.course.slug }}" data-es-sheet="{{ c.course.slug }}" aria-label="Ver módulos de {{ c.course.title }}"{% endif %}>{% if c.cover_url %}<img src="{{ c.cover_url }}" alt="" width="960" height="480" loading="lazy">{% endif %}<span class="es-course__label"><span class="es-eyebrow" style="display:block;margin:0">{{ c.eyebrow }}</span><span class="es-course__title es-disp">{{ c.course.title }}</span></span></a>
+<div class="es-course__body">
+<p class="es-muted" style="margin:0">{{ c.meta }}</p>
+{% if c.access_blocked %}<p style="margin:16px 0 0;color:#e8b339">{{ c.access_message }}</p>{% else %}
+<div style="margin:16px 0 8px;display:flex;justify-content:space-between;font-size:14px"><span>{{ c.done }} de {{ c.total }} aulas</span><strong>{{ c.pct }}%</strong></div>
+<div class="es-progress"><i style="width:{{ c.pct }}%"></i></div>{% endif %}
+<div class="es-actions" style="margin-top:22px">{% if c.resume_url %}<a class="es-btn es-btn--red" href="{{ c.resume_url }}"><svg class="es-ico" aria-hidden="true"><use href="#{% if c.access_blocked %}i-lock{% else %}i-play{% endif %}"></use></svg>{{ c.resume_label }}</a>{% endif %}{% if not c.access_blocked %}<a class="es-btn es-btn--outline" href="?detalhe={{ c.course.slug }}" data-es-sheet="{{ c.course.slug }}">Ver módulos</a>{% endif %}</div>
+</div></article>
+{% empty %}{% url "support" as support_url %}{% include "partials/area_aluno/empty.html" with icon="i-courses" cta_url=support_url cta_label="Falar com o suporte" title="Você ainda não tem cursos" text="Quando sua matrícula for liberada, o curso aparece aqui." %}{% endfor %}
+</div>
+</main>
+{% endblock %}
+{% block sheets %}{% for s in sheets %}{% include "partials/area_aluno/sheet.html" %}{% endfor %}{% endblock %}

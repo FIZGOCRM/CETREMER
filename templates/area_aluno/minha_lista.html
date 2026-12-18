@@ -1,0 +1,11 @@
+{% extends "base_area_aluno.html" %}
+{# Contexto: items [Card] (todas as aulas salvas, de todos os cursos, mais recentes primeiro) #}
+{% block title %}Minha lista{% endblock %}
+{% block content %}
+<main class="es-main">
+<h1 class="es-page-title es-disp">Minha lista</h1>
+<p class="es-page-sub" data-es-list-count>{% if items %}{{ items|length }} aula{{ items|length|pluralize }} guardada{{ items|length|pluralize }} para assistir depois.{% else %}Aulas que você guardar aparecem aqui.{% endif %}</p>
+<div class="es-grid" data-es-saved-grid{% if not items %} hidden{% endif %}>{% for c in items %}{% include "partials/area_aluno/card.html" with remove_on_unsave=True %}{% endfor %}</div>
+<div data-es-list-empty{% if items %} hidden{% endif %}>{% url 'dashboard' as home_url %}{% include "partials/area_aluno/empty.html" with icon="i-plus" title="Sua lista está vazia" text="Toque no + em qualquer aula para guardá-la aqui e assistir depois." cta_url=home_url cta_label="Explorar aulas" %}</div>
+</main>
+{% endblock %}

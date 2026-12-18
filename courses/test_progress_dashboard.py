@@ -57,10 +57,12 @@ class ProgressDashboardTests(TestCase):
         create_plan(enrollment, starts_on=self.today-timedelta(days=5), actor=self.owner)
         end_plan_early(enrollment, end_date=self.today, reason='withdrawal', actor=self.owner)
         response = self.client.get(reverse('member_section', args=['progresso']))
-        self.assertContains(response, 'Últimas 12 semanas')
+        self.assertTemplateUsed(response, 'area_aluno/progresso.html')
+        self.assertContains(response, 'Horas de estudo')
         self.assertNotContains(response, 'Necessita de backend')
-        self.assertContains(response, 'Assista sua primeira aula para ver seu ritmo aqui.')
-        self.assertContains(response, 'Encerrado')
+        self.assertContains(response, 'Certificado bloqueado')
+        self.assertContains(response, 'Ver situação')
+        self.assertTrue(response.context['courses'][0]['access_blocked'])
 
     def test_next_steps_are_limited_and_continue_precedes_new_course(self):
         Progress.objects.create(student=self.student, lesson=self.lesson, last_position_seconds=20)

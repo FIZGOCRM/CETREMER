@@ -49,30 +49,31 @@ class MemberCatalogTests(TestCase):
     def make_course(self, title, slug, *, published=True):
         return Course.objects.create(title=title, slug=slug, is_published=published, creator=self.creator.creator_profile)
 
-    def test_published_main_and_extra_courses_use_the_existing_checkout(self):
-        response = self.client.get(reverse("course_catalog"))
-        self.assertContains(response, reverse("checkout", args=[self.main.slug]))
-        self.assertContains(response, reverse("checkout", args=[self.extra.slug]))
-        self.assertContains(response, "R$ 129,90")
-        self.assertContains(response, reverse("course_home", args=[self.owned.slug]))
-        self.assertNotContains(response, reverse("checkout", args=[self.owned.slug]))
-        self.assertNotContains(response, self.hidden.title)
-        self.assertContains(response, "https://wa.me/5567999990000?")
-        self.assertNotContains(response, reverse("checkout", args=[self.unavailable.slug]))
+    def test_catalog_redirect_preserves_enrollments_and_keeps_other_offers_out_of_courses(self):
+        response = self.client.get(reverse("course_catalog"), follow=True)
+        self.assertEqual(response.redirect_chain, [(reverse("my_courses"), 302)])
+        self.assertContains(response, self.owned.title)
+        for other in (self.main, self.extra, self.hidden, self.unavailable):
+            self.assertNotContains(response, other.title)
+            self.assertNotContains(response, reverse("checkout", args=[other.slug]))
+        # Public purchase links remain usable outside the member's course library.
+        for course in (self.main, self.extra):
+            self.assertContains(self.client.get(reverse("checkout", args=[course.slug])), course.title)
 
-    def test_available_from_active_home_account_and_home_without_enrollment(self):
-        catalog = reverse("course_catalog")
-        self.assertContains(self.client.get(reverse("dashboard")), f'href="{catalog}"')
-        self.assertContains(self.client.get(reverse("settings")), f'href="{catalog}"')
+    def test_courses_available_from_active_home_account_and_home_without_enrollment(self):
+        courses = reverse("my_courses")
+        for name in ("dashboard", "settings"):
+            self.assertContains(self.client.get(reverse(name)), f'href="{courses}"')
         Enrollment.objects.filter(student=self.student.student_profile).delete()
-        self.assertContains(self.client.get(reverse("dashboard")), f'href="{catalog}"')
+        response = self.client.get(reverse("dashboard"), follow=True)
+        self.assertEqual(response.redirect_chain, [(courses, 302)])
+        self.assertContains(response, "Você ainda não tem cursos")
+        self.assertNotContains(response, self.main.title)
 
-    def test_catalog_requires_student_login_and_off_mode_has_no_purchase(self):
+    def test_catalog_requires_student_login_and_off_mode_keeps_my_courses(self):
         catalog = reverse("course_catalog")
         with self.settings(ASAAS_CHECKOUT_MODE="off"):
-            response = self.client.get(catalog)
-            self.assertNotContains(response, reverse("checkout", args=[self.extra.slug]))
-            self.assertContains(response, "https://wa.me/5567999990000?")
+            self.assertRedirects(self.client.get(catalog), reverse("my_courses"))
         self.client.logout()
         self.assertRedirects(self.client.get(catalog), f'{reverse("login")}?next={catalog}')
         self.client.force_login(self.creator)

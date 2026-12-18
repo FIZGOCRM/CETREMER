@@ -1,0 +1,20 @@
+{% extends "base_area_aluno.html" %}
+{# Contexto: term, results [Card], suggestions [str], recent [str] (histórico do aluno, opcional) #}
+{% block title %}Buscar{% endblock %}
+{% block content %}
+<main class="es-main" style="padding-top:40px">
+<form method="get" action="{% url 'member_search' %}" data-es-search role="search">
+<label for="busca" class="es-stat__label" style="margin-bottom:10px">Buscar aulas e módulos</label>
+<div style="position:relative;max-width:760px"><svg class="es-ico" aria-hidden="true" style="position:absolute;left:16px;top:16px;width:22px;height:22px;color:#b3b3b3"><use href="#i-search"></use></svg>
+<input id="busca" class="es-input" type="search" name="q" maxlength="100" value="{{ term }}" placeholder="Ex.: choque séptico, via aérea, desfibrilação" autocomplete="off" style="height:54px;padding-left:50px;font-size:18px"{% if not term %} autofocus{% endif %}></div>
+</form>
+{% if suggestions or recent %}<div data-es-suggestions style="display:flex;flex-wrap:wrap;gap:8px;margin:16px 0 36px"><span class="es-muted" style="align-self:center;font-size:14px;margin-right:4px">{% if recent %}Buscas recentes:{% else %}Sugestões:{% endif %}</span>
+{% for s in recent|default:suggestions %}<a class="es-chip" style="display:inline-flex;align-items:center" href="?q={{ s|urlencode }}" {% if s|lower == term|lower %}aria-current="true"{% endif %}>{{ s }}</a>{% endfor %}</div>{% endif %}
+<div data-es-results aria-live="polite">
+{% if term %}<h2 class="es-h2" style="margin-bottom:16px">{{ results|length }} resultado{{ results|length|pluralize }} para “{{ term }}”</h2>
+{% if results %}<div class="es-grid">{% for c in results %}{% include "partials/area_aluno/card.html" %}{% endfor %}</div>
+{% else %}{% url "member_search" as search_url %}{% include "partials/area_aluno/empty.html" with cta_url=search_url cta_label="Limpar busca" icon="i-search" title="Nada encontrado" text="Tente outra palavra, como “ritmos” ou “choque”." %}{% endif %}
+{% elif results %}<h2 class="es-h2" style="margin-bottom:16px">Comece por aqui</h2><div class="es-grid">{% for c in results %}{% include "partials/area_aluno/card.html" %}{% endfor %}</div>{% else %}{% url "my_courses" as courses_url %}{% include "partials/area_aluno/empty.html" with icon="i-search" title="Nenhuma aula por aqui" text="Confira os módulos e as aulas dos seus cursos." cta_url=courses_url cta_label="Ver meus cursos" %}{% endif %}
+</div>
+</main>
+{% endblock %}

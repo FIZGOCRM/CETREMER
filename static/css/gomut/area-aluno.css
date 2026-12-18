@@ -104,7 +104,7 @@ html:has(.es) { scrollbar-gutter: stable; background: var(--c-bg, #141414); }
 .es-save[aria-pressed="true"] .es-ico--off { display: none; }
 .es-chip { height: 40px; padding: 0 18px; border-radius: 999px; background: rgba(128,128,128,.2); font-size: 14px; font-weight: 500; color: var(--c-text-2, #e5e5e5); }
 .es-chip:hover { background: rgba(128,128,128,.4); color: #fff; }
-.es-chip[aria-pressed="true"] { background: #fff; color: #000; font-weight: 600; }
+.es-chip[aria-pressed="true"], .es-chip[aria-current="true"] { background: #fff; color: #000; font-weight: 600; }
 .es-badge { padding: 0 7px; border-radius: 3px; box-shadow: inset 0 0 0 1px rgba(255,255,255,.45); font-size: 13px; color: var(--c-text-2, #e5e5e5); white-space: nowrap; }
 
 /* ---------------------------------------------------------- arte e capas */
@@ -276,12 +276,26 @@ textarea.es-input { height: 110px; padding: 12px 16px; line-height: 1.5; resize:
 /* ---------------------------------------------------- cursos e progresso */
 .es-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
 .es-course { border-radius: 10px; overflow: hidden; background: var(--c-surface-1, #181818); }
-.es-course__media { aspect-ratio: 16/8; display: block; }
+.es-course__media { aspect-ratio: 16/8; display: block; container-type: inline-size; }
+.es-course__title { display: block; margin-top: 6px; font-size: clamp(28px, 9.6cqw, 80px); overflow-wrap: anywhere; }
 .es-course__media::after { content: ""; position: absolute; inset: 0; background: linear-gradient(0deg, var(--c-surface-1, #181818), transparent 55%); }
 .es-course__label { position: absolute; z-index: 1; left: 28px; right: 28px; bottom: 20px; }
 .es-course__body { padding: 4px 28px 28px; }
 .es-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin-bottom: 40px; }
 .es-stat { padding: 22px; border-radius: 10px; background: #1b1b1b; }
+.es-progress-course { padding: 28px; }
+.es-progress-course__head { display: flex; align-items: center; gap: 22px; }
+.es-progress-course__head > div:last-child { container-type: inline-size; flex: 1; }
+.es-progress-course__head h2 { margin: 0; font-size: clamp(24px, 12.6cqw, 44px); overflow-wrap: anywhere; }
+@media (max-width: 599px) {
+  .es-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .es-progress-course { padding: 18px; }
+  .es-progress-course__head { gap: 12px; }
+  .es-course__body .es-actions { gap: 8px; }
+  .es-course__body .es-btn { padding-inline: 14px; }
+  .es-progress-course .es-ring { width: 64px; height: 64px; }
+  .es-progress-course .es-ring span { width: 52px; height: 52px; font-size: 16px; }
+}
 .es-stat__label { display: block; font-size: 13px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--c-text-3, #b3b3b3); }
 .es-stat__value { display: block; margin-top: 8px; font-size: 56px; }
 .es-stat__note { font-size: 14px; color: #808080; }
@@ -351,7 +365,6 @@ body:has(.es) { margin: 0; }
 .es-preview a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 8px; text-decoration: underline; }
 .es-nav a, .es-brand, .es-tabbar a, .es-panel button { min-height: 44px; }
 .es-tabbar a { color: #b3b3b3; }
-
 
 .es-sheet[open] { position: fixed; inset: 0; max-height: calc(100dvh - 64px); overflow-y: auto; overscroll-behavior: contain; z-index: 50; }
 .es-ep__desc { display: block; }

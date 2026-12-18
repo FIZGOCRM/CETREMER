@@ -14,7 +14,7 @@ from sales.in_person_checkout import in_person_checkout
 from sales.funnel import sales_funnel_event
 from sales.webhook_views import asaas_webhook
 from community import views as community_views
-from courses import student_views
+from courses import area_sections, student_views
 from courses import certificate_views
 from courses import player_views
 from courses import note_views
@@ -31,9 +31,9 @@ urlpatterns = [
     re_path(r'^media/landing(?:/|$)', landing_views.private_media),
     path('', include('courses.experience_urls')),
     path('courses/lesson/<int:lesson_id>/reaction/<slug:kind>/', player_views.lesson_reaction, name='lesson_reaction'),
-    path('dashboard/minha-lista/', RedirectView.as_view(url='/dashboard/escolher/minha-lista/'), name='minha_lista'),
-    path('dashboard/meus-cursos/',student_views.my_courses,name='my_courses'),
-    path('buscar/',student_views.search,name='member_search'),
+    path('dashboard/minha-lista/', area_sections.saved_lessons, name='minha_lista'),
+    path('dashboard/meus-cursos/',area_sections.my_courses,name='my_courses'),
+    path('buscar/',area_sections.search,name='member_search'),
     path('notificacoes/',notification_views.notifications,name='notifications'),
     path('notificacoes/lidas/',notification_views.read_all,name='notifications_read_all'),
     path('ao-vivo/<int:event_id>/lembrete/',live_views.remind,name='live_remind'),
@@ -99,7 +99,7 @@ urlpatterns = [
     # Student Area & Player
     path('dashboard/', student_views.dashboard, name='dashboard'),
     path('dashboard/cursos/<slug:course_slug>/', student_views.member_course, name='member_course'),
-    path('dashboard/recursos/<slug:section>/', student_views.member_section, name='member_section'),
+    path('dashboard/recursos/<slug:section>/', area_sections.member_section, name='member_section'),
     path('settings/', user_views.settings_view, name='settings'),
     path('courses/<slug:course_slug>/lessons/<int:lesson_id>/', student_views.lesson_detail, name='lesson_detail'),
     path('courses/lesson/<int:lesson_id>/toggle-progress/', student_views.toggle_progress, name='toggle_progress'),

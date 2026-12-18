@@ -119,6 +119,14 @@ def member_course_items(student):
         historical_ok = bool(qualification and times and historical_access(enrollment, on=timezone.localdate(max(times))).allowed)
         academic_ok = item['all_lessons'] and (not item['has_final'] or item['final_best_score'] is not None and item['final_best_score'] >= 70)
         item['certificate_ready'] = bool(academic_ok and (item['access'].allowed or historical_ok) and data_ok and not item['certificate'])
+        item['certificate_access_ok'] = item['access'].allowed or historical_ok
+        item['certificate_data_ok'] = data_ok
+        item['duration_seconds'] = sum(lesson.duration_seconds for lesson in lessons_by_course[enrollment.course_id])
+        item['in_progress'] = sum(
+            not record.is_completed and bool(record.started_at or record.last_heartbeat_at or record.watched_seconds
+                                             or record.last_position_seconds or record.max_position_seconds)
+            for record in records
+        )
         item['ring_offset'] = round(194.78*(1-item['pct']/100), 2)
         course_quizzes = [q for q in quizzes if q.course_id == enrollment.course_id]
         item['quizzes_total'] = len(course_quizzes)

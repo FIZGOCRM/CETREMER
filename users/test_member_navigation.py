@@ -20,7 +20,9 @@ class MemberNavigationTests(TestCase):
             self.assertEqual(response.status_code,200,path)
             self.assertNotContains(response,'css/cetremer.css')
             self.assertContains(response,'Minha lista')
-            self.assertContains(response,'>Trilha<')
+            self.assertContains(response,'css/gomut/area-aluno.css')
+            self.assertContains(response,'href="/dashboard/minha-lista/"')
+            self.assertContains(response,'href="/dashboard/meus-cursos/"')
             self.assertNotContains(response,'>Trilhas<')
             self.assertContains(response,'Suporte')
 
@@ -69,7 +71,10 @@ class MemberNavigationTests(TestCase):
 
     def test_old_public_catalog_routes_no_longer_expose_sales_ui(self):
         self.assertRedirects(self.client.get('/'),'/dashboard/')
-        self.assertRedirects(self.client.get(f'/courses/{self.course.slug}/'),f'/dashboard/cursos/{self.course.slug}/')
+        response = self.client.get(f'/courses/{self.course.slug}/', follow=True)
+        self.assertEqual(response.redirect_chain, [(f'/dashboard/cursos/{self.course.slug}/', 302),
+                                                   (f'/dashboard/?detalhe={self.course.slug}', 302)])
+        self.assertContains(response, f'id="detalhe-{self.course.slug}" open')
         self.client.logout()
         self.assertRedirects(self.client.get('/'),'/login/')
         self.assertRedirects(self.client.get(f'/courses/{self.course.slug}/'),'/login/')

@@ -222,9 +222,10 @@
      <button class="es-rb es-save" data-es-save="{% url 'lesson_reaction' lesson.id 'saved' %}" aria-pressed="true|false"> */
   document.addEventListener('click', async (e) => {
     const btn = e.target.closest('[data-es-save]');
-    if (!btn) return;
+    if (!btn || btn.disabled) return;
     e.preventDefault(); e.stopPropagation();
     const want = btn.getAttribute('aria-pressed') !== 'true';
+    btn.disabled = true;
     btn.setAttribute('aria-pressed', want);
     try {
       const r = await post(btn.dataset.esSave, { active: want });
@@ -234,23 +235,55 @@
         const label = b.querySelector('[data-es-save-label]'); if (label) label.textContent = r.active ? 'Na minha lista' : 'Minha lista';
       });
       toast(r.active ? 'Adicionada à minha lista' : 'Removida da minha lista');
-      if (!r.active && btn.closest('[data-es-remove-on-unsave]')) btn.closest('[data-es-remove-on-unsave]').remove();
+      const card = btn.closest('[data-es-remove-on-unsave]');
+      if (!r.active && card) {
+        const adjacent = card.nextElementSibling || card.previousElementSibling;
+        card.remove();
+        const grid = $('[data-es-saved-grid]');
+        const count = grid.children.length;
+        grid.hidden = !count;
+        const empty = $('[data-es-list-empty]');
+        empty.hidden = !!count;
+        $('[data-es-list-count]').textContent = count ? count + (count === 1
+          ? ' aula guardada para assistir depois.' : ' aulas guardadas para assistir depois.')
+          : 'Aulas que você guardar aparecem aqui.';
+        (adjacent?.querySelector('a') || empty.querySelector('a'))?.focus();
+      }
     } catch { btn.setAttribute('aria-pressed', !want); toast('Não foi possível salvar agora'); }
+    finally { btn.disabled = false; }
   });
 
   /* ------------------------------------------------ busca com resultados ao digitar
      <form data-es-search> GET; o servidor devolve a página toda; trocamos só [data-es-results] */
   $$('form[data-es-search]').forEach((form) => {
-    const input = $('input[name=q]', form); let t;
+    const input = $('input[name=q]', form);
+    let timer, controller;
     if (!input) return;
     input.addEventListener('input', () => {
-      clearTimeout(t);
-      t = setTimeout(async () => {
-        const u = new URL(form.action, location.href); u.searchParams.set('q', input.value.trim());
-        const html = await (await fetch(u, { credentials: 'same-origin' })).text();
-        const fresh = new DOMParser().parseFromString(html, 'text/html').querySelector('[data-es-results]');
-        const cur = $('[data-es-results]'); if (fresh && cur) cur.replaceWith(fresh);
-        history.replaceState({}, '', u);
+      clearTimeout(timer);
+      controller?.abort();
+      timer = setTimeout(async () => {
+        controller = new AbortController();
+        const signal = controller.signal;
+        const u = new URL(form.action, location.href);
+        const term = input.value.trim();
+        if (term) u.searchParams.set('q', term);
+        try {
+          const response = await fetch(u, { credentials: 'same-origin', signal });
+          if (!response.ok) throw new Error();
+          const doc = new DOMParser().parseFromString(await response.text(), 'text/html');
+          const fresh = doc.querySelector('[data-es-results]');
+          if (signal.aborted) return;
+          if (!fresh) throw new Error();
+          $('[data-es-results]').replaceWith(fresh);
+          document.querySelectorAll('[data-es-suggestions] a').forEach((chip) => {
+            if (chip.textContent.toLocaleLowerCase() === term.toLocaleLowerCase()) chip.setAttribute('aria-current', 'true');
+            else chip.removeAttribute('aria-current');
+          });
+          history.replaceState({}, '', u);
+        } catch (error) {
+          if (!signal.aborted) toast('Não foi possível atualizar a busca. Pressione Enter para tentar novamente.');
+        }
       }, 350);
     });
   });

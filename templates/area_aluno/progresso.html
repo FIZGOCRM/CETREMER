@@ -1,0 +1,26 @@
+{% extends "base_area_aluno.html" %}
+{# Contexto: stats [{label, value, note}], courses [ProgressCourse] #}
+{% block title %}Progresso{% endblock %}
+{% block content %}
+<main class="es-main">
+<h1 class="es-page-title es-disp">Progresso</h1>
+<p class="es-page-sub">Tudo o que você já concluiu e o que falta para cada certificado.</p>
+<div class="es-stats">{% for s in stats %}<div class="es-stat"><span class="es-stat__label">{{ s.label }}</span><span class="es-stat__value es-disp">{{ s.value }}</span><span class="es-stat__note">{{ s.note }}</span></div>{% endfor %}</div>
+<div class="es-two">
+{% for p in courses %}
+<article class="es-stat es-progress-course">
+<div class="es-progress-course__head"><div class="es-ring" style="--p:{{ p.pct }}" role="img" aria-label="{{ p.pct }}% concluído"><span>{{ p.pct }}%</span></div>
+<div style="min-width:0"><h2 class="es-disp">{{ p.course.title }}</h2><p class="es-muted" style="margin:4px 0 0">{{ p.done }} de {{ p.total }} aulas{% if p.duration_label %} · {{ p.duration_label }}{% endif %}</p></div></div>
+<h3 style="margin:26px 0 10px;font-size:16px">Para liberar o certificado</h3>
+<ul style="margin:0;padding:0;list-style:none;display:grid;gap:8px">{% for r in p.requirements %}<li class="es-req{% if r.ok %} is-ok{% endif %}"><span class="es-req__dot"><svg class="es-ico" aria-hidden="true" style="width:14px;height:14px"><use href="#{% if r.ok %}i-check{% else %}i-warn{% endif %}"></use></svg></span><span>{{ r.label }}</span><span class="es-req__state">{{ r.state }}</span></li>{% endfor %}</ul>
+<div class="es-actions" style="margin-top:22px">
+{% if p.certificate %}<a class="es-btn es-btn--red" href="{{ p.certificate_url }}"><svg class="es-ico" aria-hidden="true"><use href="#i-award"></use></svg>Ver certificado</a>
+{% elif p.can_issue and not request.member_preview %}<form method="post" action="{% url 'issue_certificate' p.course.slug %}">{% csrf_token %}<button class="es-btn es-btn--red"><svg class="es-ico" aria-hidden="true"><use href="#i-award"></use></svg>Emitir certificado</button></form>
+{% else %}<button class="es-btn es-btn--outline" disabled>Certificado bloqueado</button>{% endif %}
+{% if p.needs_assessment %}<a class="es-btn es-btn--outline" href="{% url 'final_assessment' p.course.slug %}">Fazer a avaliação final</a>{% elif not p.data_ok and not p.certificate and not request.member_preview %}<a class="es-btn es-btn--outline" href="{% url 'certificates' %}">Conferir dados do certificado</a>{% endif %}
+<a class="es-btn es-btn--outline" href="{{ p.resume_url }}">{% if p.access_blocked %}Ver situação{% else %}Continuar curso{% endif %}</a></div>
+</article>
+{% empty %}{% url "support" as support_url %}{% include "partials/area_aluno/empty.html" with icon="i-courses" title="Você ainda não tem cursos" text="Seu progresso aparecerá aqui quando uma matrícula for liberada." cta_url=support_url cta_label="Falar com o suporte" %}{% endfor %}
+</div>
+</main>
+{% endblock %}
